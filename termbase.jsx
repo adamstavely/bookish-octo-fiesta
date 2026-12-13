@@ -198,7 +198,8 @@ function LangPair({src, tgt}){
 }
 
 function TermbaseWorkspace({setPage, flash}){
-  const [tab,setTab]=React.useState('glossary');
+  const [tab,setTab]=React.useState(()=>{ const t = window.__tbTab; window.__tbTab = null; return t || 'glossary'; });   // D-130: the queue card opens 'le'
+  const leWait = (typeof useTermReqs==='function' ? useTermReqs() : []).filter(r=>r.status==='pending').length;
   const [glossaryId,setGlossaryId]=React.useState(null);   // null = overview
   const [cat,setCat]=React.useState('all');
   const [status,setStatus]=React.useState('any');
@@ -230,11 +231,12 @@ function TermbaseWorkspace({setPage, flash}){
           <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',gap:'var(--space-6)',marginTop:'var(--space-1-5)'}}>
             <div style={{display:'flex',alignItems:'flex-end',gap:'var(--space-6)',minWidth:0}}>
               <div style={{display:'flex',gap:'var(--space-6)'}}>
-                {[['glossary','Glossaries','book'],['queue','Review Queue','clock']].map(([id,label,icon])=>(
+                {[['glossary','Glossaries','book'],['le','Term requests','termbase'],['queue','Review Queue','clock']].map(([id,label,icon])=>(
                   <button key={id} onClick={()=>setTab(id)} style={{display:'flex',alignItems:'center',gap:'var(--space-2)',border:0,background:'transparent',
                     padding:'var(--space-3-5) 0',cursor:'pointer',fontSize:'var(--text-base)',fontWeight:tab===id?600:500,position:'relative',
                     color:tab===id?'var(--accent)':'var(--muted-foreground)'}}>
                     <Icon name={icon} size={15}/>{label}
+                    {id==='le' && leWait>0 && <span style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',background:'var(--accent-subtle)',color:'var(--accent)',borderRadius:999,padding:'1px var(--space-2)'}}>{leWait}</span>}
                     {id==='queue' && <span style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',background:'var(--warning-subtle)',color:'var(--brand-gold)',borderRadius:999,padding:'1px var(--space-2)'}}>{TB_QUEUE.length}</span>}
                     {tab===id && <span style={{position:'absolute',left:0,right:0,bottom:-1,height:2.5,background:'var(--accent)',borderRadius:2}}></span>}
                   </button>
@@ -248,7 +250,7 @@ function TermbaseWorkspace({setPage, flash}){
         </div>
       </div>
 
-      {tab==='queue'
+      {tab==='le' ? <LeTermRequests flash={flash}/> : tab==='queue'
         ? <TermReviewQueue setTab={setTab} setSel={setSel} setStatus={setStatus} flash={flash}/>
         : glossary
           ? <GlossaryBrowser glossary={glossary} onBack={backToIndex} {...{cat,setCat,status,setStatus,tb,setTb,q,setQ,sort,setSort,sel,setSel,flash}}/>

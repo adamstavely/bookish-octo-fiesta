@@ -925,17 +925,18 @@ function Dialog({onClose, size='md', side, label, labelledBy, describedBy, role=
     </div>, document.body);
 }
 
+// D-120: when the actions don't fit beside the title, they wrap onto their own line; the title never squeezes below 240px
 function SectionHead({title, sub, action, icon}){
   return (
-    <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',marginBottom:'var(--space-2-5)',gap:'var(--space-3)'}}>
-      <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)'}}>
+    <div className="sec-head">
+      <div className="sec-head__title">
         {icon && <span style={{display:'inline-flex',color:'var(--muted-foreground)'}}><Icon name={icon} size={17}/></span>}
         <div>
           <h2 className="card-title" style={{margin:0}}>{title}</h2>
           {sub && <div className="muted" style={{fontSize:'var(--text-sm)',lineHeight:'var(--leading-sm)',marginTop:'var(--space-0-5)'}}>{sub}</div>}
         </div>
       </div>
-      {action}
+      {action && <div className="sec-head__actions">{action}</div>}
     </div>
   );
 }
@@ -984,7 +985,9 @@ function PageHeader({crumbs=[], title, extra, action, setPage, tour, tourRoot, t
 
 // Segmented Control (DESIGN_SYSTEM 4.15): options are [id, label, icon?, count?, {agent}?]
 // overflow (D-068): when the options don't fit, the last ones fold into a ⋮ menu one at a time; the chosen one always stays visible
-function SegControl({ value, onChange, options, label, size, tour, iconOnly, fill, tabs, labelAt = 100, overflow }) {
+// D-118: every SegControl folds into ⋮ when it runs out of room (was opt-in). Pass overflow={false} to opt out; icon-only controls don't fold.
+// variant="underline": the same control drawn as underlined tabs (panel and page tab strips), with the same folding (D-119)
+function SegControl({ value, onChange, options, label, size, tour, iconOnly, fill, tabs, labelAt = 100, overflow = !iconOnly, variant }) {
   const widths = React.useRef([]);
   const [fit, setFit] = React.useState(options.length);
   const refs = React.useRef([]);
@@ -1012,7 +1015,14 @@ function SegControl({ value, onChange, options, label, size, tour, iconOnly, fil
         return Math.ceil(rg.getBoundingClientRect().width + Math.max(12, parseFloat(cs.paddingLeft)) + Math.max(12, parseFloat(cs.paddingRight))); });   // never less than 12px each side (D-075)
       const w = widths.current, gap = 2, pad = 8, more = 34;
       // the host's content width (its own padding doesn't count) minus the control's padding
-      const hs = getComputedStyle(host), avail = host.clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight) - pad;
+      const hs = getComputedStyle(host);
+      let avail = host.clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight) - pad;
+      // in a one-line flex row, the other items take their share first (D-118)
+      if (hs.display.includes('flex') && hs.flexWrap === 'nowrap' && hs.flexDirection.startsWith('row')) {
+        const sib = [...host.children].filter((c) => c !== boxRef.current && getComputedStyle(c).position !== 'absolute');
+        const g = parseFloat(hs.columnGap) || 0;
+        avail -= sib.reduce((a, c) => a + (c.style.flex === '1' || getComputedStyle(c).flexGrow !== '0' ? 0 : c.getBoundingClientRect().width) + g, 0);
+      }
       const total = w.reduce((a, b) => a + b + gap, 0) + 4;   // +4: a little breathing room so labels never touch
       if (total <= avail) { if (fit !== options.length) setFit(options.length); return; }
       // show the first n options plus ⋮; the chosen one may take the last slot, so allow for the widest
@@ -1037,7 +1047,7 @@ function SegControl({ value, onChange, options, label, size, tour, iconOnly, fil
     onChange(options[n][0]); refs.current[n] && refs.current[n].focus();
   }
   return (
-    <div ref={boxRef} className={'seg-control' + (size === 'sm' ? ' seg-control--sm' : '') + (hide ? ' seg-control--icon' : '') + (fill ? ' seg-control--fill' : '') + (overflow ? ' seg-control--overflow' : '')} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} data-tour={tour}>
+    <div ref={boxRef} className={'seg-control' + (size === 'sm' ? ' seg-control--sm' : '') + (hide ? ' seg-control--icon' : '') + (fill ? ' seg-control--fill' : '') + (overflow ? ' seg-control--overflow' : '') + (variant === 'underline' ? ' seg-control--underline' : '')} role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} data-tour={tour}>
       {options.map(([id, lb, icon, count, opt], i) => {
         if (!shownIdx.includes(i)) return null;
         const on = value === id;

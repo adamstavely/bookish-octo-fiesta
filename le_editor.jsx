@@ -2,7 +2,7 @@
 // Opened from the LE queue (Preview, Continue, Review) with window.__leWork(requestId, taskN).
 // Documents and email: paragraph segments by page. Audio, video and voice notes: ~8-second cues with a player.
 // Each segment carries its own machine translation and a confidence score; "Copy" puts it in the target box.
-// (Planned: a setting that auto-fills targets when confidence is 85% or higher.)
+// Documents show the file itself in LeDocViewer, with segment highlights (D-126). Segment settings live in LeSegSettings.
 
 const LE_SEG_BANK = {
   Spanish:[['Condiciones de pago','Payment terms'],['El pago vence a los treinta días de la fecha de la factura.','Payment is due thirty days from the invoice date.'],
@@ -34,6 +34,10 @@ const LE_REGIONS = [{label:'Title', box:[8,6,84,12]},{label:'Header', box:[8,22,
 const LE_AUTOFILL_AT = 85;   // auto-fill confidence threshold (D-061)
 const LE_AUTOFILL_KEY = 'imin_le_autofill';
 const LE_RTL = {Arabic:true};
+// segment settings (D-126): one popover in the segment bar, remembered per translator
+const LE_SEGSET_KEY = 'imin_le_segset';
+const LE_SEGSET_DEF = {layout:'stack', hl:'status', sync:'follow', after:'next'};
+function leSegSetLoad(){ try{ return {...LE_SEGSET_DEF, ...JSON.parse(localStorage.getItem(LE_SEGSET_KEY)||'{}')}; }catch(e){ return {...LE_SEGSET_DEF}; } }
 const leHash = s=>{ let h=0; for(const c of String(s)) h=(h*31+c.charCodeAt(0))|0; return Math.abs(h); };
 const leClockShort = s=>{ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
 
@@ -70,6 +74,84 @@ const leSegWords = s=>(s.trim()?s.trim().split(/\s+/).length:0);
 // fill empty to-do segments the machine is sure about (marked so turning auto-fill off can undo it)
 function leAutofill(list){ return list.map(s=>s.status==='todo' && !s.target && s.conf>=LE_AUTOFILL_AT ? {...s, target:s.mt, status:'draft', auto:true} : s); }
 function leUnfill(list){ return list.map(s=>s.auto && s.status==='draft' && s.target===s.mt ? {...s, target:'', status:'todo', auto:false} : s); }
+// ---- translation memory (D-128) ----
+// Past confirmed translations. Privilege: a task only sees its own matter (caseId) plus the approved library
+// of generic phrases cleared for reuse anywhere. Other matters' translations are never shown, not even as a count.
+const LE_TM = {
+  Spanish:[
+    {src:'Condiciones de pago', tgt:'Payment terms', from:'LX-2041', caseId:'22-1187'},
+    {src:'El pago vence a los treinta días de la fecha de la factura.', tgt:'Payment falls due thirty days after the invoice date.', from:'LX-2041', caseId:'22-1187'},
+    {src:'Los pagos atrasados estarán sujetos al tipo de interés especificado en la Sección 9.', tgt:'Late payments will be subject to the interest rate specified in Section 9.', from:'LX-2041', caseId:'22-1187'},
+    {src:'Cada parte cumplirá sus obligaciones de buena fe.', tgt:'Each party shall perform its obligations in good faith.', from:'Library', lib:true},
+    {src:'La transferencia se realizará a la cuenta de Helios en Chipre.', tgt:'The transfer shall be made to the Helios account in Cyprus.', from:'LX-1873', caseId:'19-0042'}],
+  French:[
+    {src:'Conditions générales', tgt:'General terms', from:'Library', lib:true},
+    {src:'Merci de confirmer le montant avant 16 heures.', tgt:'Please confirm the amount before 4 p.m.', from:'LX-2033', caseId:'22-1187'}],
+  German:[
+    {src:'Allgemeine Bedingungen', tgt:'General conditions', from:'Library', lib:true},
+    {src:'Die Zahlung ist innerhalb von vierzehn Tagen fällig.', tgt:'Payment is due within fourteen days.', from:'LX-2019', caseId:'22-1187'}],
+  Russian:[
+    {src:'Совет директоров состоит из трёх человек.', tgt:'The board of directors consists of three members.', from:'LX-2007', caseId:'22-1187'}],
+};
+const LE_TM_MIN = 70;   // below this a past translation is more distraction than help
+function leSim(a, b){   // word overlap, 0–100
+  const x = a.toLowerCase().split(/\s+/).filter(Boolean), y = b.toLowerCase().split(/\s+/).filter(Boolean);
+  if(!x.length || !y.length) return 0; if(a.trim()===b.trim()) return 100;
+  const L = Array.from({length:x.length+1},()=>new Array(y.length+1).fill(0));
+  for(let i=x.length-1;i>=0;i--) for(let j=y.length-1;j>=0;j--) L[i][j] = x[i]===y[j] ? L[i+1][j+1]+1 : Math.max(L[i+1][j], L[i][j+1]);
+  return Math.min(99, Math.round(200*L[0][0]/(x.length+y.length)));
+}
+function leTmMatch(item, src){
+  let best = null;
+  (LE_TM[item.lang]||[]).filter(e=>e.lib || e.caseId===item.caseId).forEach(e=>{ const pct = leSim(e.src, src); if(pct>=LE_TM_MIN && (!best || pct>best.pct)) best = {...e, pct}; });
+  return best;
+}
+// demo: a returned task carries the text QC objected to (t.seedTargets), applied once
+function leSeedFix(t, list){ if(!t || !t.seedTargets || t.seedDone) return list;
+  return list.map((s,i)=>t.seedTargets[i]!=null ? {...s, target:t.seedTargets[i], status:'draft', fill:null, auto:false} : s); }
+// fill empty to-dos from an identical sentence already translated in this file
+function leRepeats(list){
+  return list.map((s,i)=>{ if(s.status!=='todo' || s.target) return s;
+    const j = list.findIndex((x,k)=>k!==i && x.src===s.src && x.target.trim() && x.status!=='todo');
+    return j<0 ? s : {...s, target:list[j].target, status:'draft', fill:'repeat', repOf:j, fillText:list[j].target}; });
+}
+// at task start: exact memory matches, then repeats. Drafts only: nothing is ever confirmed for the translator.
+function lePrefill(item, list){
+  return leRepeats(list.map(s=>{ if(s.status!=='todo' || s.target) return s; const m = leTmMatch(item, s.src);
+    return m && m.pct===100 ? {...s, target:m.tgt, status:'draft', fill:'exact', fillFrom:m.lib?'the approved library':m.from, fillText:m.tgt} : s; }));
+}
+// where a draft came from, for the meta line and the review screen
+function leFillTag(s){
+  if(s.status!=='draft') return '';
+  if(s.fill && s.target!==s.fillText) return 'edited';
+  if(s.fill==='exact') return 'exact match';
+  if(s.fill==='repeat') return 'repeat of '+(s.repOf+1);
+  if(s.auto && s.target===s.mt) return 'auto-filled';
+  return '';
+}
+// open where the work is: the segment a QC note names, then the first to do, then the first draft
+function leResume(list, t){
+  const q = t && t.qcNote && /segment (\d+)/i.exec(t.qcNote.text||''); if(q && list[+q[1]-1]) return +q[1]-1;
+  let k = list.findIndex(s=>s.status==='todo'); if(k>=0) return k;
+  k = list.findIndex(s=>s.status==='draft'); return k<0 ? 0 : k;
+}
+
+// ---- quality checks (D-131): run on every translated segment, shown on it and at Submit for QC ----
+const leNums = t=>(t.match(/\d[\d.,]*\d|\d/g)||[]).map(n=>n.replace(/[.,](?=\d{3}\b)/g,'').replace(',','.'));   // 142.500,00 and 142,500.00 compare equal
+function leQa(s, hits){
+  const out = [], tgt = (s.target||'').trim(); if(!tgt) return out;
+  const low = tgt.toLowerCase();
+  hits.forEach(h=>{ const want = h.tgt.replace(/\s*\(.*\)\s*$/,'').trim();
+    if(!low.includes(want.toLowerCase())) out.push({kind:'term', text:'“'+h.src+'” should be “'+want+'”', fix:want}); });
+  const a = leNums(s.src), b = leNums(tgt);
+  a.filter(n=>!b.includes(n)).forEach(n=>out.push({kind:'number', text:n+' is in the original but not in the translation'}));
+  b.filter(n=>!a.includes(n)).forEach(n=>out.push({kind:'number', text:n+' is in the translation but not in the original'}));
+  if(tgt===s.src.trim() && leSegWords(tgt)>2) out.push({kind:'same', text:'The translation is the same as the original'});
+  return out;
+}
+const LE_KEYS = [['⌘/Ctrl + Enter','Confirm'],['Alt + ↓ / ↑','Next / previous segment'],['Alt + 1–9','Insert term 1–9 at the cursor'],
+  ['Alt + M','Copy the machine translation'],['Alt + P','Use the past translation'],['Alt + I','Go to the next segment with an issue'],['?','Show these shortcuts (outside a text box)']];
+
 // word-level diff: what the translator changed from the machine translation
 function leDiff(a, b){
   const x = a.split(/(\s+)/).filter(Boolean), y = b.split(/(\s+)/).filter(Boolean);
@@ -100,17 +182,29 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
   const preview = t && mineToTranslate && !t.started && !(t.progress>0);   // anyone accepting their own task previews first
   const canReview = t && t.stage==='qc' && (!translatorView || t.qc===LE_ME);
   const [autofill,setAutofillState] = React.useState(()=>{ try{ return localStorage.getItem(LE_AUTOFILL_KEY)!=='0'; }catch(e){ return true; } });
-  const [segs,setSegs] = React.useState(()=>{ if(!t) return []; if(t.segs) return t.segs;
+  const [segs,setSegs] = React.useState(()=>{ if(!t) return []; if(t.segs) return leSeedFix(t, t.segs);
     let base = leMakeSegs(item, t);
     // a task that already had progress before segments were stored: its earlier share counts as confirmed
     const k = Math.round(base.length*(t.progress||0)/100); base = base.map((s,i)=>i<k ? {...s, target:s.mt, status:'confirmed'} : s);
+    base = lePrefill(item, leSeedFix(t, base));   // D-128
     return autofill ? leAutofill(base) : base; });
   const [commenting,setCommenting] = React.useState(false);
   const [comment,setComment] = React.useState('');
   const [freeText,setFreeText] = React.useState(()=> t && t.freeText || '');
-  const [active,setActive] = React.useState(0);
+  const [active,setActive] = React.useState(()=>leResume(segs, t));   // D-128: open where the work is
+  const [reviewing,setReviewing] = React.useState(false);
+  const treqs = useTermReqs();   // approved terms only (D-130)
+  const [termPrefill,setTermPrefill] = React.useState(null);
+  const [keysOpen,setKeysOpen] = React.useState(false);
+  const [gate,setGate] = React.useState(false);   // Submit for QC with open issues
   const [filter,setFilter] = React.useState('all');
-  const [side,setSide] = React.useState(true);
+  const [side,setSide] = React.useState(false);   // Terms · Request · History start closed (D-126)
+  const docMode = !media && !image && !msgs;
+  const [set,setSetState] = React.useState(leSegSetLoad);
+  function upSet(p){ setSetState(s=>{ const nx={...s, ...p}; try{ localStorage.setItem(LE_SEGSET_KEY, JSON.stringify(nx)); }catch(e){} return nx; }); }
+  const [fileOpen,setFileOpen] = React.useState(()=>window.innerWidth>=1280);   // narrower: the file starts as a rail
+  const docRef = React.useRef(null);
+  const ignore = React.useRef({list:0, doc:0});   // lock scroll: skip the echo of our own scrolling
   const [sideTab,setSideTab] = React.useState('terms');
   const [srcTab,setSrcTab] = React.useState('original');
   const [reviewEdit,setReviewEdit] = React.useState(false);
@@ -147,21 +241,59 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
     leTaskUpdate(itemRef.current, n, {segs:list, progress:Math.round(done/list.length*100)}, null);
   }
   React.useEffect(()=>()=>{ clearTimeout(saveT.current); if(dirty.current) flush(); },[]);
+  React.useEffect(()=>{ if(t && t.seedTargets && !t.seedDone){ dirty.current = true; leTaskUpdate(item, n, {seedDone:true, segs:segsRef.current}, null); } },[]);   // demo seed applied once
   // the QC reviewer opening the review counts as starting it (My team: Assigned → In work)
   React.useEffect(()=>{ if(t && t.stage==='qc' && t.qc===LE_ME && !t.qcStarted) leTaskUpdate(item, n, {qcStarted:true}, null); },[]);
   function change(i, patch){ setSegs(ss=>{ const nx = ss.map((s,k)=>k===i?{...s,...patch}:s); persist(nx); return nx; }); }
   function setTarget(i, v){ change(i, {target:v, status: v.trim() ? 'draft' : 'todo'}); }
-  function confirm(i){ if(!segs[i] || !segs[i].target.trim()) return; change(i, {status:'confirmed'}); go(i+1); }
+  // put text where the cursor is in the open segment's text box (D-130); spaces added where needed
+  function insertAt(i, text){ const s0 = segs[i]; if(!s0) return; const el = document.getElementById('lew-t-'+s0.id);
+    const v = s0.target, a = el && document.activeElement===el ? el.selectionStart : v.length, b = el && document.activeElement===el ? el.selectionEnd : v.length;
+    const pre = v.slice(0,a), post = v.slice(b), sp1 = pre && !/\s$/.test(pre) ? ' ' : '', sp2 = post && !/^[\s.,;:!?)]/.test(post) ? ' ' : '';
+    setTarget(i, pre+sp1+text+sp2+post);
+    requestAnimationFrame(()=>{ const e2 = document.getElementById('lew-t-'+s0.id); if(e2){ const c = (pre+sp1+text).length; e2.focus(); e2.setSelectionRange(c,c); } }); }
+  function confirm(i){ if(!segs[i] || !segs[i].target.trim()) return;
+    // confirming fills identical sentences that are empty (or still hold an older repeat) as drafts (D-128)
+    const tgt = segs[i].target; let reps = 0;
+    const nx = segs.map((x,k)=>{ if(k===i) return {...x, status:'confirmed'};
+      if(x.src===segs[i].src && ((x.status==='todo' && !x.target) || (x.fill==='repeat' && x.status==='draft' && x.target===x.fillText && x.target!==tgt))){
+        reps++; return {...x, target:tgt, status:'draft', fill:'repeat', repOf:i, fillText:tgt}; }
+      return x; });
+    setSegs(nx); persist(nx);
+    if(reps && flash) flash('Filled '+reps+' repeat'+(reps===1?'':'s')+' of this '+unit+' as draft'+(reps===1?'':'s'));
+    if(set.after==='open'){   // next unconfirmed after this one, then from the top
+      const open = k=>k!==i && segs[k].status!=='confirmed';
+      let k = segs.findIndex((s,j)=>j>i && open(j)); if(k<0) k = segs.findIndex((s,j)=>open(j));
+      go(k<0 ? i+1 : k);
+    } else go(i+1); }
   function go(i){ const max = segs.length-1; setActive(Math.max(0, Math.min(max, i))); setCommenting(false); setComment(''); }
-  React.useEffect(()=>{ const el = listRef.current && listRef.current.querySelector('[data-active="1"]'); el && el.scrollIntoView({block:'nearest', behavior:'smooth'}); },[active]);
+  function pick(i){ if(filter!=='all' && segs[i] && segs[i].status!==filter) setFilter('all'); go(i); }
+  React.useEffect(()=>{ const el = listRef.current && listRef.current.querySelector('[data-active="1"]'); if(!el) return;
+    ignore.current.list = Date.now()+400; el.scrollIntoView({block:'nearest', behavior:'smooth'}); },[active]);
+  // lock scroll (D-126): whichever pane you scroll, the other follows to the same segment
+  const lockOn = docMode && fileOpen && set.sync==='lock';
+  function firstShown(box, sel){ const top = box.getBoundingClientRect().top+8;
+    for(const el of box.querySelectorAll(sel)) if(el.getBoundingClientRect().bottom>top) return el; return null; }
+  function onListScroll(){ const L = listRef.current, D = docRef.current;
+    if(!lockOn || !L || !D || Date.now()<ignore.current.list) return;
+    const row = firstShown(L, '[data-idx]'); if(!row) return; const k = +row.dataset.idx, s = segs[k];
+    const at = D.querySelector('[data-seg="'+k+'"]') || (s && D.querySelector('[data-page="'+s.page+'"]')); if(!at) return;
+    ignore.current.doc = Date.now()+150; D.scrollTop += at.getBoundingClientRect().top - D.getBoundingClientRect().top - 24; }
+  function onDocScroll(){ const L = listRef.current, D = docRef.current;
+    if(!lockOn || !L || !D || Date.now()<ignore.current.doc) return;
+    const sp = firstShown(D, '[data-seg]'); if(!sp) return;
+    const row = L.querySelector('[data-idx="'+sp.dataset.seg+'"]'); if(!row) return;
+    ignore.current.list = Date.now()+150; L.scrollTop += row.getBoundingClientRect().top - L.getBoundingClientRect().top - 12; }
 
   if(!t) return <div className="page" style={{paddingTop:'var(--space-8)'}}><div className="card"><EmptyState icon="file" title="This task isn’t here any more"
     action={<button className="btn btn-secondary" onClick={onBack}><Icon name="chevron_left" size={15}/>{backTo}</button>}/></div></div>;
 
   const done = segs.filter(s=>s.status==='confirmed').length, drafts = segs.filter(s=>s.status==='draft').length, todo = segs.length-done-drafts;
-  const shown = segs.map((s,i)=>[s,i]).filter(([s])=>filter==='all' || s.status===filter);
-  const terms = (typeof LE_GLOSS!=='undefined' && LE_GLOSS[item.lang]) || [];
-  const termsIn = src=>terms.filter(x=>src.toLowerCase().includes(x.src.toLowerCase()));
+  const terms = leTermsFor(item.lang, treqs);
+  const issuesOf = s=>leQa(s, termsIn(s.src));
+  const issueIx = segs.map((s,i)=>issuesOf(s).length ? i : -1).filter(i=>i>=0);
+  const shown = segs.map((s,i)=>[s,i]).filter(([s,i])=>filter==='all' || (filter==='issues' ? issueIx.includes(i) : s.status===filter));
+  function termsIn(src){ return terms.filter(x=>src.toLowerCase().includes(x.src.toLowerCase())); }
   const scope = leRange(item, t.start, t.end);
   const multi = item.tasks.length>1;
   const qcName = t.qc && LE_TEAM_BY_ID[t.qc] ? LE_TEAM_BY_ID[t.qc].name : null;
@@ -193,6 +325,11 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
     if((e.metaKey||e.ctrlKey) && e.key==='Enter'){ e.preventDefault(); if(canEdit) confirm(active); }
     else if(e.altKey && e.key==='ArrowDown'){ e.preventDefault(); go(active+1); }
     else if(e.altKey && e.key==='ArrowUp'){ e.preventDefault(); go(active-1); }
+    else if(e.altKey && /^Digit[1-9]$/.test(e.code)){ const h = termsIn(segs[active].src)[+e.code.slice(5)-1]; if(h && canEdit){ e.preventDefault(); insertAt(active, h.tgt.replace(/\s*\(.*\)\s*$/,'')); } }
+    else if(e.altKey && e.code==='KeyM'){ if(canEdit){ e.preventDefault(); setTarget(active, segs[active].mt); } }
+    else if(e.altKey && e.code==='KeyP'){ const m = leTmMatch(item, segs[active].src); if(m && canEdit){ e.preventDefault(); setTarget(active, m.tgt); } }
+    else if(e.altKey && e.code==='KeyI'){ e.preventDefault(); const k = issueIx.find(x=>x>active); const to = k!=null ? k : issueIx[0]; if(to!=null){ setReviewing(false); go(to); } }
+    else if(e.key==='?' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable){ e.preventDefault(); setKeysOpen(true); }
   }
 
   const header = (
@@ -211,7 +348,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
         ? <button className="btn btn-primary" disabled={!freeText.trim()} onClick={()=>{ leTaskUpdate(item, n, {stage:'qc', freeText, progress:100, qcNote:null, submittedAt:Date.now()}, (multi?'Task '+n+' ':'')+'submitted for QC'); flash&&flash('Sent to QC'); onBack(); }}><Icon name="send" size={15}/>Submit for QC</button>
         : <button className="btn btn-primary" aria-disabled={done<segs.length||undefined}
         title={done<segs.length ? (segs.length-done)+' '+unit+(segs.length-done===1?'':'s')+' still to confirm' : 'Send this task to QC'}
-        onClick={()=>{ if(done<segs.length){ setFilter('all'); go(segs.findIndex(s=>s.status!=='confirmed')); return; } submitQC(); }}><Icon name="send" size={15}/>Submit for QC</button>)}
+        onClick={()=>{ if(done<segs.length){ setFilter('all'); go(segs.findIndex(s=>s.status!=='confirmed')); return; } if(issueIx.length){ setGate(true); return; } submitQC(); }}><Icon name="send" size={15}/>Submit for QC</button>)}
       {canReview && <React.Fragment>
         <button className="btn btn-secondary" onClick={()=>setReturning(true)}><Icon name="undo" size={15}/>Return to translator</button>
         <button className="btn btn-primary" onClick={approve}><Icon name="check" size={15}/>Approve QC</button>
@@ -261,8 +398,14 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
       {statusLine && <div className="lew-status" role="status"><Icon name="info" size={15}/>{statusLine}
         {canReview && <button className="btn btn-ghost" style={{marginLeft:'auto'}} onClick={()=>setReviewEdit(v=>!v)}><Icon name={reviewEdit?'eye':'pen'} size={14}/>{reviewEdit?'Stop editing':'Edit'}</button>}</div>}
       {t.qcNote && t.stage==='translation' && <div className="lew-feedback" role="status"><Icon name="undo" size={15}/><div><b>QC feedback from {(LE_TEAM_BY_ID[t.qcNote.by]||{name:'the reviewer'}).name}:</b> {t.qcNote.text}</div></div>}
-      <div className={'lew-grid'+(side?'':' lew-grid--noside')}>
-        {/* source */}
+      <div className={'lew-grid'+(side?'':' lew-grid--noside')+(docMode && !segFail && !free?' lew-grid--doc'+(fileOpen?'':' lew-grid--rail'):'')}>
+        {/* source: documents get the file viewer (D-126); media, images and messages keep their own views */}
+        {docMode && !segFail && !free ? (fileOpen
+          ? <LeDocViewer item={item} segs={segs} active={active} hl={set.hl} follow={set.sync!=='off'} onPick={pick}
+              bodyRef={docRef} onScroll={onDocScroll} onCollapse={()=>setFileOpen(false)} ignore={ignore}/>
+          : <aside className="lew-rail" aria-label="File">
+              <button className="btn btn-ghost btn-icon" aria-label="Show the file" title="Show the file" onClick={()=>setFileOpen(true)}><Icon name="file" size={17}/></button>
+            </aside>) : (
         <section className="lew-src" aria-label="Source">
           <div className="lew-bar">
             <SegControl size="sm" label="Source view" value={srcTab} onChange={setSrcTab} options={[['original','Original · '+item.lang],['machine','Machine translation']]}/>
@@ -302,7 +445,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
                 </div>))
             )}
           </div>
-        </section>
+        </section>)}
         {/* workbench (or the can't-segment pane / free text) */}
         {segFail ? (
           <section className="lew-work" aria-label="Can’t segment">
@@ -331,33 +474,74 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
         ) : (
         <section className="lew-work" aria-label="Segments">
           <div className="lew-bar">
-            <SegControl size="sm" label="Show" value={filter} onChange={setFilter}
-              options={[['all','All',null,segs.length],['todo','To do',null,todo],['draft','Draft',null,drafts],['confirmed','Confirmed',null,done]]}/>
+            {reviewing ? <b style={{fontSize:'var(--text-sm)',whiteSpace:'nowrap'}}>Review drafts</b> : <SegControl size="sm" label="Show" value={filter} onChange={setFilter}
+              options={[['all','All',null,segs.length],['todo','To do',null,todo],['draft','Draft',null,drafts],['confirmed','Confirmed',null,done],...(issueIx.length||filter==='issues'?[['issues','Issues',null,issueIx.length]]:[])]}/>}
             <div className="lew-progress" title={done+' of '+segs.length+' confirmed'}>
               <span className="muted" style={{fontSize:'var(--text-xs)',whiteSpace:'nowrap'}}>{done} of {segs.length} confirmed</span>
               <span className="lew-progress__bar"><span style={{width:(done/segs.length*100)+'%'}}/></span>
             </div>
-            {mineToTranslate && !preview && <label className="lew-auto" title={'Fill empty '+unit+'s from the machine translation when it’s at least '+LE_AUTOFILL_AT+'% confident. They stay drafts until you confirm.'}>
-              <input type="checkbox" checked={autofill} onChange={e=>setAutofill(e.target.checked)}/>Auto-fill ≥{LE_AUTOFILL_AT}%</label>}
+            {canEdit && drafts>0 && !reviewing && <button className="btn btn-ghost btn-sm" onClick={()=>setReviewing(true)} title={'Read your '+drafts+' draft'+(drafts===1?'':'s')+' together, then confirm them'}><Icon name="check" size={15}/>Review drafts<span className="lew-count">{drafts}</span></button>}
+            <LeSegSettings set={set} upSet={upSet} unit={unit} doc={docMode} autofill={mineToTranslate && !preview ? {on:autofill, set:setAutofill} : null}/>
             {canEdit && <Menu label="Bulk actions" width={280} align="end" trigger={({props})=><button {...props} className="btn btn-ghost btn-icon" aria-label="Bulk actions" title="Bulk actions"><Icon name="dots-vertical" size={16}/></button>}
               items={[{icon:'copy', label:'Copy machine translation into empty '+unit+'s', description:todo+' to do', onSelect:()=>bulk('copy')},
-                      {icon:'check', label:'Confirm all drafts', description:drafts+' draft'+(drafts===1?'':'s')+' · check them first', onSelect:()=>bulk('confirm')}]}/>}
+                      {icon:'check', label:'Review and confirm drafts', description:drafts+' draft'+(drafts===1?'':'s')+' to read', onSelect:()=>setReviewing(true)}]}/>}
             <button className="btn btn-ghost btn-icon" aria-label={side?'Hide side panel':'Show side panel'} title={side?'Hide side panel':'Show side panel'} aria-pressed={side} onClick={()=>setSide(v=>!v)}><Icon name="columns" size={16}/></button>
           </div>
-          <div className="lew-list" ref={listRef}>
-            {shown.length===0 && <EmptyState size="sm" title={'No '+(filter==='todo'?'to do':filter)+' '+unit+'s.'}/>}
+          {reviewing ? <LeReview segs={segs} item={item} unit={unit} issuesOf={issuesOf} onBack={()=>setReviewing(false)}
+              onOpen={i=>{ setReviewing(false); setFilter('all'); go(i); }}
+              onConfirm={ix=>{ const nx = segs.map((x,k)=>ix.includes(k) ? {...x, status:'confirmed'} : x); setSegs(nx); persist(nx); setReviewing(false);
+                flash && flash('Confirmed '+ix.length+' '+unit+(ix.length===1?'':'s')); }}/> :
+          <div className={'lew-list'+(set.layout==='side'?' lew-list--side':'')} ref={listRef} onScroll={onListScroll}>
+            {shown.length===0 && <EmptyState size="sm" title={filter==='issues' ? 'No issues left.' : 'No '+(filter==='todo'?'to do':filter)+' '+unit+'s.'}/>}
             {shown.map(([s,i])=>{
               const on = i===active, st = {todo:'To do', draft:'Draft', confirmed:'Confirmed'}[s.status];
               if(!on) return (
-                <button key={s.id} className={'lew-seg lew-seg--'+s.status} onClick={()=>go(i)}>
+                <button key={s.id} data-idx={i} className={'lew-seg lew-seg--'+s.status} onClick={()=>go(i)}>
                   <span className="lew-seg__dot" aria-hidden="true"></span>
-                  <span className="lew-seg__meta">{i+1} · {media?leClockShort(s.at):image?s.region:msgs?'message '+s.msg:'page '+s.page} · {st}{s.auto?' · auto-filled':''}{(s.comments||[]).length?' · '+s.comments.length+' comment'+(s.comments.length>1?'s':''):''}</span>
-                  <span className="lew-seg__src" dir={LE_RTL[item.lang]?'rtl':'ltr'}>{s.src}</span>
-                  {s.target && <span className="lew-seg__tgt">{s.target}</span>}
+                  <span className="lew-seg__meta">{i+1} · {media?leClockShort(s.at):image?s.region:msgs?'message '+s.msg:'page '+s.page} · {st}{leFillTag(s)?' · '+leFillTag(s):''}{(()=>{ const q = issuesOf(s).length; return q ? <span className="lew-issue-n"> · {q} issue{q>1?'s':''}</span> : null; })()}{(s.comments||[]).length?' · '+s.comments.length+' comment'+(s.comments.length>1?'s':''):''}</span>
+                  <span className="lew-seg__pair">
+                    <span className="lew-seg__src" dir={LE_RTL[item.lang]?'rtl':'ltr'}>{s.src}</span>
+                    {s.target ? <span className="lew-seg__tgt">{s.target}</span> : set.layout==='side' && <span className="lew-seg__tgt muted">Not translated yet</span>}
+                  </span>
                 </button>);
               const hits = termsIn(s.src);
+              const srcCol = <div className="lew-seg__col">
+                  <div className="lew-src-box" dir={LE_RTL[item.lang]?'rtl':'ltr'}><LeHl text={s.src} terms={hits}/></div>
+                  {(hits.length>0 || canEdit) && <div className="lew-terms"><span className="muted" style={{fontSize:'var(--text-xs)'}}>Terms</span>
+                    {hits.map((h,k)=><button key={h.src} className="chip" disabled={!canEdit} onMouseDown={e=>e.preventDefault()} onClick={()=>insertAt(i, h.tgt.replace(/\s*\(.*\)\s*$/,''))}
+                      title={canEdit?'Insert “'+h.tgt+'” at the cursor'+(k<9?' (Alt+'+(k+1)+')':''):undefined}>{canEdit && k<9 && <kbd className="lew-kbd">{k+1}</kbd>}{h.src} → {h.tgt}</button>)}
+                    {hits.length===0 && <span className="muted" style={{fontSize:'var(--text-xs)'}}>None in this {unit}.</span>}
+                    {canEdit && <button className="btn btn-ghost btn-sm lew-terms__add" onMouseDown={e=>e.preventDefault()}
+                      onClick={()=>{ const sel = String(window.getSelection()||'').trim(); setTermPrefill({src:s.src.includes(sel)?sel:'', ctx:s.src}); setSideTab('terms'); setSide(true); }}
+                      title="Select words in the original first to fill them in"><Icon name="plus" size={13}/>Propose a term</button>}</div>}
+                </div>;
+              const mtBox = <div className="lew-mt">
+                    <div className="lew-mt__head"><span className="lew-mt__label">Machine translation</span>
+                      <span className={'attr attr--sm'+(s.conf<75?' attr--tone':'')} style={s.conf<75?{color:'var(--warning-foreground)'}:undefined} title="How sure the machine is about this segment">{s.conf}% confidence</span>
+                      {(()=>{ const used = hits.filter(h=>s.mt.toLowerCase().includes(h.tgt.replace(/\s*\(.*\)\s*$/,'').toLowerCase())).length;
+                        return used ? <span className="muted" style={{fontSize:'var(--text-xs)'}} title="Approved terms are sent with the text, so the machine uses them">Uses {used} approved term{used>1?'s':''}</span> : null; })()}
+                      {canEdit && <button className="btn btn-ghost lew-mt__copy" onClick={()=>setTarget(i, s.mt)} title="Alt+M"><Icon name="copy" size={14}/>Copy</button>}</div>
+                    <div className="lew-mt__text">{s.mt}</div>
+                  </div>;
+              const tm = leTmMatch(item, s.src), issues = issuesOf(s);
+              const tmBox = tm && <div className="lew-mt lew-tm">
+                    <div className="lew-mt__head"><span className="lew-mt__label">Past translation</span>
+                      <span className="attr attr--sm" style={tm.pct===100?{color:'var(--success-foreground)'}:undefined}>{tm.pct===100?'Exact match':tm.pct+'% match'}</span>
+                      <span className="muted" style={{fontSize:'var(--text-xs)'}}>{tm.lib?'Approved library':tm.from+' · this matter'}</span>
+                      {canEdit && <button className="btn btn-ghost lew-mt__copy" onClick={()=>setTarget(i, tm.tgt)} title="Alt+P"><Icon name="copy" size={14}/>Use</button>}</div>
+                    {tm.pct<100 && <div className="lew-tm__diff"><span className="lew-mt__label">Original then → now</span><LeDiff mt={tm.src} target={s.src}/></div>}
+                    <div className="lew-mt__text">{tm.tgt}</div>
+                  </div>;
+              const targetBox = <React.Fragment>
+                  <label htmlFor={'lew-t-'+s.id} className="sr-only">Translation of {media?'cue':'segment'} {i+1}</label>
+                  <textarea id={'lew-t-'+s.id} className="tr-input tr-input--area lew-target" rows={3} value={s.target} readOnly={!canEdit} autoFocus={canEdit}
+                    onChange={e=>setTarget(i, e.target.value)} placeholder={canEdit?'Type the English, or copy the machine translation and edit it':'Not translated yet'}/>
+                  {issues.length>0 && <ul className="lew-qa" aria-label="Issues">{issues.map((q,k)=><li key={k}><Icon name="alert" size={14}/><span>{q.text}</span>
+                    {q.fix && canEdit && <button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={()=>insertAt(i, q.fix)}>Insert “{q.fix}”</button>}</li>)}</ul>}
+                </React.Fragment>;
+              const diffBox = canReview && !reviewEdit && <div className="lew-diff"><div className="lew-mt__label">Changes from the machine translation</div><LeDiff mt={s.mt} target={s.target}/></div>;
               return (
-                <div key={s.id} className="lew-seg lew-seg--active" data-active="1">
+                <div key={s.id} data-idx={i} className="lew-seg lew-seg--active" data-active="1">
                   <div className="lew-seg__head">
                     <span className="lew-seg__pos">{media?'Cue':image?'Region':msgs?'Message':'Segment'} {i+1} of {segs.length} · {media?leClockShort(s.at)+'–'+leClockShort(s.to):image?s.region:msgs?'message '+s.msg:'page '+s.page+(s.heading?' · heading':'')}</span>
                     <span className="attr attr--sm">{st}{s.auto && s.status==='draft'?' · auto-filled':''}</span>
@@ -365,19 +549,10 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
                       <button className="btn btn-ghost btn-icon btn-sm" aria-label={'Previous '+unit} disabled={i===0} onClick={()=>go(i-1)}><Icon name="chevron_up" size={15}/></button>
                       <button className="btn btn-ghost btn-icon btn-sm" aria-label={'Next '+unit} disabled={i===segs.length-1} onClick={()=>go(i+1)}><Icon name="chevron_down" size={15}/></button></span>
                   </div>
-                  <div className="lew-src-box" dir={LE_RTL[item.lang]?'rtl':'ltr'}><LeHl text={s.src} terms={hits}/></div>
-                  {hits.length>0 && <div className="lew-terms"><span className="muted" style={{fontSize:'var(--text-xs)'}}>Terms</span>
-                    {hits.map(h=><button key={h.src} className="chip" disabled={!canEdit} onClick={()=>setTarget(i, (s.target?s.target.replace(/\s*$/,' '):'')+h.tgt)} title={canEdit?'Insert “'+h.tgt+'”':undefined}>{h.src} → {h.tgt}</button>)}</div>}
-                  <div className="lew-mt">
-                    <div className="lew-mt__head"><span className="lew-mt__label">Machine translation</span>
-                      <span className={'attr attr--sm'+(s.conf<75?' attr--tone':'')} style={s.conf<75?{color:'var(--warning-foreground)'}:undefined} title="How sure the machine is about this segment">{s.conf}% confidence</span>
-                      {canEdit && <button className="btn btn-ghost lew-mt__copy" onClick={()=>setTarget(i, s.mt)}><Icon name="copy" size={14}/>Copy</button>}</div>
-                    <div className="lew-mt__text">{s.mt}</div>
-                  </div>
-                  {canReview && !reviewEdit && <div className="lew-diff"><div className="lew-mt__label">Changes from the machine translation</div><LeDiff mt={s.mt} target={s.target}/></div>}
-                  <label htmlFor={'lew-t-'+s.id} className="sr-only">Translation of {media?'cue':'segment'} {i+1}</label>
-                  <textarea id={'lew-t-'+s.id} className="tr-input tr-input--area lew-target" rows={3} value={s.target} readOnly={!canEdit} autoFocus={canEdit}
-                    onChange={e=>setTarget(i, e.target.value)} placeholder={canEdit?'Type the English, or copy the machine translation and edit it':'Not translated yet'}/>
+                  {set.layout==='side'
+                    ? <div className="lew-seg__pair">{srcCol}<div className="lew-seg__col">{targetBox}{tmBox}{mtBox}</div></div>
+                    : <React.Fragment>{srcCol}{tmBox}{mtBox}{targetBox}</React.Fragment>}
+                  {diffBox}
                   {((s.comments||[]).length>0 || commenting) && <div className="lew-comments">
                     {(s.comments||[]).map((c,k)=><div key={k} className="lew-comment"><span className="lew-comment__who">{(LE_TEAM_BY_ID[c.by]||{name:c.by}).name} · {leAgo(c.t)}</span>{c.text}</div>)}
                     {commenting && canComment && <div className="lew-comment__add">
@@ -386,21 +561,25 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
                       <button className="btn btn-secondary" disabled={!comment.trim()} onClick={()=>addComment(i)}><Icon name="send" size={15}/>Add</button></div>}
                   </div>}
                   <div className="lew-seg__foot">
-                    <span className="muted" style={{fontSize:'var(--text-xs)'}}>{leSegWords(s.target)} words{canEdit?' · ⌘/Ctrl+Enter to confirm':''}</span>
+                    <span className="muted" style={{fontSize:'var(--text-xs)'}}>{leSegWords(s.target)} words{canEdit?' · ⌘/Ctrl+Enter to confirm · ':''}{canEdit && <button className="linkish lew-keys-link" onClick={()=>setKeysOpen(true)}>Shortcuts</button>}</span>
                     {canComment && <button className="btn btn-ghost" onClick={()=>setCommenting(v=>!v)} aria-pressed={commenting}><Icon name="comment" size={14}/>Comment</button>}
-                    {canEdit && <><button className="btn btn-ghost" style={{marginLeft:'auto'}} onClick={()=>go(i+1)}>Skip</button>
-                      <button className="btn btn-primary" disabled={!s.target.trim()} onClick={()=>confirm(i)}><Icon name="check" size={15}/>{s.status==='confirmed'?'Re-confirm':'Confirm'} & next</button></>}
+                    {canEdit && (s.status==='confirmed'
+                      // D-129: confirmed shows a status, not a button; editing the text makes it a draft and Confirm comes back
+                      ? <><span className="lew-done" role="status" style={{marginLeft:'auto'}}><Icon name="check" size={15}/>Confirmed</span>
+                          <button className="btn btn-ghost" onClick={()=>go(i+1)}>Next</button></>
+                      : <><button className="btn btn-ghost" style={{marginLeft:'auto'}} onClick={()=>go(i+1)}>Skip</button>
+                          <button className="btn btn-primary" disabled={!s.target.trim()} onClick={()=>confirm(i)} title={'Confirm (⌘/Ctrl+Enter), then open the '+(set.after==='open'?'next unconfirmed '+unit:'next '+unit)}><Icon name="check" size={15}/>Confirm</button></>)}
                   </div>
                 </div>);
             })}
-          </div>
+          </div>}
         </section>)}
         {/* side panel */}
         {side && <aside className="lew-side" aria-label="Task panel">
           <div className="lew-bar"><SegControl size="sm" tabs label="Panel" value={sideTab} onChange={setSideTab}
             options={[['terms','Terms',null,terms.length],['request','Request'],['history','History',null,(item.history||[]).length]]}/></div>
           <div className="lew-side__body">
-            {sideTab==='terms' && <LeTermPanel item={item} flash={flash}/>}
+            {sideTab==='terms' && <LeTermPanel item={item} flash={flash} ctx={segs.map(x=>x.src).join(' ')} prefill={termPrefill} onPrefillUsed={()=>setTermPrefill(null)}/>}
             {sideTab==='request' && <LeTaskFacts item={item} t={t} scope={scope}/>}
             {sideTab==='history' && ((item.history||[]).length ? <ul className="rhist">{item.history.slice().reverse().map((h,k)=><li key={k}><span>{h.what}</span><span className="muted">{leAgo(h.t)}</span></li>)}</ul>
               : <EmptyState size="sm" title="Nothing yet."/>)}
@@ -415,6 +594,21 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
         <div className="dlg-foot"><button className="btn btn-ghost" onClick={()=>setReturning(false)}>Cancel</button>
           <button className="btn btn-primary" disabled={!retNote.trim()} onClick={sendBack}><Icon name="undo" size={15}/>Return to translator</button></div>
       </Dialog>}
+      {gate && <Dialog onClose={()=>setGate(false)} size="sm" labelledBy="lew-gate">
+        <div className="dlg-head"><div><div id="lew-gate" className="dlg-title">{issueIx.length} {unit}{issueIx.length>1?'s have':' has'} issues</div>
+          <div className="muted" style={{fontSize:'var(--text-sm)'}}>QC is likely to send these back. Fix them, or send them anyway and say why.</div></div>
+          <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={()=>setGate(false)}><Icon name="x" size={17}/></button></div>
+        <ul className="lew-gate">{issueIx.slice(0,8).map(k=><li key={k}><button className="linkish" onClick={()=>{ setGate(false); setFilter('issues'); go(k); }}>{unit[0].toUpperCase()+unit.slice(1)} {k+1}</button>
+          <span>{issuesOf(segs[k]).map(q=>q.text).join(' · ')}</span></li>)}</ul>
+        <div className="dlg-foot"><button className="btn btn-ghost" onClick={()=>{ setGate(false); submitQC(); }}>Send anyway</button>
+          <button className="btn btn-primary" onClick={()=>{ setGate(false); setFilter('issues'); go(issueIx[0]); }}>Fix them</button></div>
+      </Dialog>}
+      {keysOpen && <Dialog onClose={()=>setKeysOpen(false)} size="sm" labelledBy="lew-keys">
+        <div className="dlg-head"><div id="lew-keys" className="dlg-title">Keyboard shortcuts</div>
+          <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={()=>setKeysOpen(false)}><Icon name="x" size={17}/></button></div>
+        <dl className="lew-keys">{LE_KEYS.map(([k,v])=><React.Fragment key={k}><dt><kbd className="lew-kbd">{k}</kbd></dt><dd>{v}</dd></React.Fragment>)}</dl>
+        <div className="muted" style={{fontSize:'var(--text-xs)',padding:'0 var(--space-5) var(--space-4)'}}>On a Mac, Alt is ⌥ Option.</div>
+      </Dialog>}
       {stopping && <Dialog onClose={()=>setStopping(false)} size="sm" labelledBy="lew-stop" dirty={!!stopWhy}>
         <div className="dlg-head"><div><div id="lew-stop" className="dlg-title">Stop work on this request?</div><div className="muted" style={{fontSize:'var(--text-sm)'}}>It moves to the Archive as Stopped. The requester isn’t sent a translation.</div></div>
           <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={()=>setStopping(false)}><Icon name="x" size={17}/></button></div>
@@ -428,6 +622,152 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
 }
 
 // source text with term-base matches underlined
+// ---- review screen (D-128): read the drafts together, then confirm them. No blind "confirm all". ----
+function LeReview({segs, item, unit, issuesOf, onBack, onOpen, onConfirm}){
+  const rows = segs.map((s,i)=>[s,i]).filter(([s])=>s.status==='draft' && s.target.trim());
+  const listRef = React.useRef(null);
+  const [end,setEnd] = React.useState(false);
+  function check(){ const el = listRef.current; if(el && el.scrollTop + el.clientHeight >= el.scrollHeight - 8) setEnd(true); }
+  React.useEffect(()=>{ check(); },[rows.length]);
+  const tag = s=>{ const f = leFillTag(s); return f==='exact match' ? 'Exact match · '+s.fillFrom : f==='auto-filled' ? 'Machine translation · '+s.conf+'%' : f==='edited' ? 'Filled for you, then edited' : f ? f[0].toUpperCase()+f.slice(1) : 'Your draft'; };
+  return (
+    <div className="lew-review">
+      <div className="lew-review__head">
+        <b>{rows.length ? 'Read '+rows.length+' draft'+(rows.length===1?'':'s')+', then confirm' : 'No drafts to review'}</b>
+        <span className="muted">Filled-in {unit}s still need a person to read them. To change one, open it and confirm it there.</span>
+      </div>
+      <div className="lew-review__list" ref={listRef} onScroll={check}>
+        {rows.length===0 && <EmptyState size="sm" title="Nothing waiting.">Every {unit} is either to do or confirmed.</EmptyState>}
+        {rows.map(([s,i])=>(
+          <div key={s.id} className="lew-review__row">
+            <div className="lew-review__meta"><span className="lew-seg__meta">{i+1} · {tag(s)}{issuesOf && issuesOf(s).length ? <span className="lew-issue-n"> · {issuesOf(s).map(q=>q.text).join(' · ')}</span> : null}</span>
+              <button className="btn btn-ghost btn-sm" onClick={()=>onOpen(i)}>Open</button></div>
+            <div className="lew-review__pair">
+              <div className="lew-seg__src" dir={LE_RTL[item.lang]?'rtl':'ltr'}>{s.src}</div>
+              <div className="lew-seg__tgt">{s.target}</div>
+            </div>
+          </div>))}
+      </div>
+      <div className="lew-review__foot">
+        <button className="btn btn-ghost" onClick={onBack}>Back to {unit}s</button>
+        {rows.length>0 && !end && <span className="muted" style={{fontSize:'var(--text-xs)'}}>Scroll to the end to confirm</span>}
+        <button className="btn btn-primary" style={{marginLeft:'auto'}} disabled={!rows.length || !end} onClick={()=>onConfirm(rows.map(r=>r[1]))}><Icon name="check" size={15}/>Confirm {rows.length}</button>
+      </div>
+    </div>);
+}
+
+// ---- segment settings popover (D-126): changes apply live, so it's a Popover, not a modal ----
+function LeSegSettings({set, upSet, unit, doc, autofill}){
+  const row = (id, title, hint, ctl)=>(
+    <div className="lew-set__row">
+      <div id={id} className="lew-set__title">{title}</div>{ctl}
+      {hint && <div className="lew-set__hint">{hint}</div>}
+    </div>);
+  return (
+    <Popover label="Segment settings" width={340} align="end" trigger={({props, open})=>
+      <button {...props} className={'btn btn-ghost btn-icon'+(open?' is-on':'')} aria-label="Segment settings" title="Segment settings"><Icon name="settings" size={16}/></button>}>
+      {()=>(
+        <div className="lew-set">
+          <div className="lew-set__head">Segment settings<span className="muted">Saved for all your tasks</span></div>
+          {row('lew-set-l', 'Layout', 'Side by side stacks by itself when the column is narrow.',
+            <SegControl size="sm" fill label="Layout" value={set.layout} onChange={v=>upSet({layout:v})} options={[['stack','Stacked'],['side','Side by side']]}/>)}
+          {doc && row('lew-set-h', 'Highlights in the file', {status:'The '+unit+' you’re on is strong; the rest are tinted by status.', active:'Only the '+unit+' you’re on.', off:'No highlights. Clicking the file does nothing.'}[set.hl],
+            <SegControl size="sm" fill label="Highlights in the file" value={set.hl} onChange={v=>upSet({hl:v})} options={[['status','All, by status'],['active','Current'],['off','Off']]}/>)}
+          {doc && row('lew-set-s', 'Keep the file in step', {off:'The file stays where you leave it.', follow:'The file scrolls to each '+unit+' you open.', lock:'Scrolling either side scrolls the other.'}[set.sync],
+            <SegControl size="sm" fill label="Keep the file in step" value={set.sync} onChange={v=>upSet({sync:v})} options={[['off','Off'],['follow','Follow'],['lock','Lock scroll']]}/>)}
+          {row('lew-set-a', 'After Confirm, go to', set.after==='open' ? 'Skips '+unit+'s you’ve already confirmed.' : null,
+            <SegControl size="sm" fill label="After Confirm, go to" value={set.after} onChange={v=>upSet({after:v})} options={[['next','Next '+unit],['open','Next unconfirmed']]}/>)}
+          {autofill && <label className="lew-set__row lew-set__check">
+            <input type="checkbox" checked={autofill.on} onChange={e=>autofill.set(e.target.checked)}/>
+            <span><span className="lew-set__title">Auto-fill ≥{LE_AUTOFILL_AT}%</span>
+              <span className="lew-set__hint">Empty {unit}s get the machine translation when it’s at least {LE_AUTOFILL_AT}% confident. They stay drafts until you confirm.</span></span>
+          </label>}
+        </div>)}
+    </Popover>);
+}
+
+// ---- the editor's file viewer for documents (D-126) ----
+// Shows the file as it is: pages, letterhead, tables, stamps. Segments are not rebuilt as blocks.
+// Production: Apryse WebViewer. Each segment keeps its page and text range from segmentation;
+// getTextPosition(page, start, end) gives the quads for a TextHighlightAnnotation. Text search is the fallback.
+// Prototype: the CSS Custom Highlight API over the same text. A scanned page has no text layer,
+// so its segments can't be marked: the viewer goes to the page and says so.
+function LeDocViewer({item, segs, active, hl, follow, onPick, bodyRef, onScroll, onCollapse, ignore}){
+  const [zoom,setZoom] = React.useState(100);
+  const pages = [...new Set(segs.map(s=>s.page))];
+  const scan = pages.length>=3 ? pages[pages.length-1] : null;
+  const [pageNow,setPageNow] = React.useState(pages[0]);
+  const rtl = LE_RTL[item.lang];
+  const a = segs[active];
+  const [missing,setMissing] = React.useState(false);
+  // highlights: strong for the active segment, faint by status for the rest
+  React.useEffect(()=>{
+    const root = bodyRef.current; const ok = window.CSS && CSS.highlights && window.Highlight;
+    const names = ['lew-hl-todo','lew-hl-draft','lew-hl-confirmed','lew-hl-on'];
+    if(ok) names.forEach(n=>CSS.highlights.delete(n));
+    const found = !!(root && root.querySelector('[data-seg="'+active+'"]'));
+    setMissing(!found);
+    if(!ok || !root || hl==='off') return;
+    const by = {todo:[], draft:[], confirmed:[]}, on = [];
+    root.querySelectorAll('[data-seg]').forEach(el=>{ const i = +el.dataset.seg, s = segs[i]; if(!s) return;
+      const r = document.createRange(); r.selectNodeContents(el); if(i===active) on.push(r); else if(hl==='status') by[s.status].push(r); });
+    Object.entries(by).forEach(([k,rs])=>rs.length && CSS.highlights.set('lew-hl-'+k, new Highlight(...rs)));
+    if(on.length) CSS.highlights.set('lew-hl-on', new Highlight(...on));
+  },[segs, active, hl, zoom]);
+  React.useEffect(()=>()=>{ if(window.CSS && CSS.highlights) ['lew-hl-todo','lew-hl-draft','lew-hl-confirmed','lew-hl-on'].forEach(n=>CSS.highlights.delete(n)); },[]);
+  // follow: bring the active segment (or, when it can't be found, its page) into view
+  function show(i, smooth){ const root = bodyRef.current, s = segs[i]; if(!root || !s) return;
+    const el = root.querySelector('[data-seg="'+i+'"]') || root.querySelector('[data-page="'+s.page+'"]'); if(!el) return;
+    const r = root.getBoundingClientRect(), e = el.getBoundingClientRect();
+    if(el.dataset.seg!=null && e.top>=r.top+16 && e.bottom<=r.bottom-16) return;   // already in view
+    ignore.current.doc = Date.now()+600;
+    root.scrollTo({top: root.scrollTop + e.top - r.top - (el.dataset.seg!=null ? r.height/3 : 12), behavior: smooth?'smooth':'auto'}); }
+  React.useEffect(()=>{ if(follow) show(active, true); },[active, follow]);
+  function scrolled(){ const root = bodyRef.current; if(!root) return; const top = root.getBoundingClientRect().top + root.clientHeight/3;
+    let pg = pages[0]; root.querySelectorAll('[data-page]').forEach(el=>{ if(el.getBoundingClientRect().top<=top) pg = +el.dataset.page; });
+    setPageNow(pg); onScroll && onScroll(); }
+  function click(e){ if(hl==='off') return; const sel = window.getSelection(); if(sel && !sel.isCollapsed) return;
+    const el = e.target.closest('[data-seg]'); if(el) onPick(+el.dataset.seg); }
+  const seg = i=><span key={i} data-seg={i}>{segs[i].src}</span>;
+  const idx = pg=>segs.map((s,i)=>[s,i]).filter(([s])=>s.page===pg).map(([,i])=>i);
+  return (
+    <section className="lew-src lew-file" aria-label="File">
+      <div className="lew-bar">
+        <span className="lew-file__pos">Page {pageNow} of {pages.length}</span>
+        <span style={{marginLeft:'auto',display:'flex',alignItems:'center',gap:'var(--space-1)'}}>
+          <button className="btn btn-ghost btn-icon btn-sm" aria-label="Zoom out" disabled={zoom<=80} onClick={()=>setZoom(z=>z-10)}><Icon name="zoom_out" size={15}/></button>
+          <span className="lew-file__zoom" aria-live="polite">{zoom}%</span>
+          <button className="btn btn-ghost btn-icon btn-sm" aria-label="Zoom in" disabled={zoom>=150} onClick={()=>setZoom(z=>z+10)}><Icon name="zoom_in" size={15}/></button>
+        </span>
+        <button className="btn btn-ghost btn-icon" aria-label="Hide the file" title="Hide the file" onClick={onCollapse}><Icon name="panel_right" size={16} style={{transform:'scaleX(-1)'}}/></button>
+      </div>
+      {missing && a && <div className="lew-file__miss" role="status"><Icon name="info" size={15}/>
+        <span>Couldn’t find segment {active+1} in the file. Page {a.page} is a scan with no text layer, so it can’t be marked.</span>
+        {!follow && <button className="btn btn-ghost" onClick={()=>show(active, true)}>Go to page {a.page}</button>}</div>}
+      <div className={'lew-file__body'+(hl==='off'?'':' is-linked')} ref={bodyRef} onScroll={scrolled} onClick={click} style={{'--z':zoom/100}}>
+        {pages.map((pg,p)=>{ const ix = idx(pg);
+          return (
+          <div key={pg} data-page={pg} className={'lew-sheet'+(pg===scan?' lew-sheet--scan':'')} dir={rtl?'rtl':'ltr'}>
+            {p===0 && <div className="lew-sheet__head" dir="ltr"><span className="lew-sheet__logo" aria-hidden="true">H</span>
+              <span><b>HELIOS TRADING</b><br/>Ref. {item.id}-{String(leHash(item.id)%900+100)} · 12.03.2024</span></div>}
+            {pg===scan
+              ? ix.map(i=><p key={i}>{segs[i].src}</p>)   // a scan: no text layer to find the segments in
+              : <React.Fragment>
+                  {ix.filter(i=>segs[i].heading).map(i=><h3 key={i}>{seg(i)}</h3>)}
+                  {(()=>{ const body = ix.filter(i=>!segs[i].heading), out = [];
+                    // sentences share paragraphs, the way a real page does
+                    for(let k=0;k<body.length;k+=2) out.push(<p key={k}>{seg(body[k])}{body[k+1]!=null && <React.Fragment>{' '}{seg(body[k+1])}</React.Fragment>}</p>);
+                    if(p===1) out.splice(1, 0, <table key="t" className="lew-sheet__tbl" dir="ltr"><tbody>
+                      <tr><td>INV-2024-0891</td><td>08.03.2024</td><td>142.500,00 €</td></tr>
+                      <tr><td>INV-2024-0904</td><td>11.03.2024</td><td>38.120,00 €</td></tr></tbody></table>);
+                    return out; })()}
+                  {p===pages.length-2 && <div className="lew-sheet__stamp" aria-hidden="true">HELIOS<br/>✓ 14.03</div>}
+                </React.Fragment>}
+            <div className="lew-sheet__foot" dir="ltr">— {pg} —</div>
+          </div>); })}
+      </div>
+    </section>);
+}
 function LeHl({text, terms}){
   if(!terms.length) return text;
   const re = new RegExp('('+terms.map(x=>x.src.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');

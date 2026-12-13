@@ -982,3 +982,92 @@ Status: Built (2026-12-11), first pass of D-116. Replaces the static mockup (art
 - Access dialog: owner with "Hand over to…" (the old owner keeps Can manage); My team, Everyone and named people each at No access / Can view / Can add / Can manage. New binders: team can add, I manage.
 - Store `imin_ks_v1` (kept current with `demoFresh`), seeded with three binders and six items on PKG-0412's files.
 - Second pass (not built): suggestions from in-app signals, articles built from items, Import a note, Ask Donovan using items, handover readiness by role.
+
+### D-118 — Every SegControl folds instead of overflowing
+Status: Approved (2026-12-12). Tyler: the dashboard's My tasks toggle (All · Folders · Justifications · Packages) overflowed its card on a phone; buttons should keep at least 12px padding each side and fold into ⋮ one at a time, as the package viewer's Details tabs do (D-074/D-075). He asked whether this belongs in the design system or the style guide.
+- Where it lives: the **rule** is in the design system (DESIGN_SYSTEM.md: how a toggle group behaves when space runs out; the 12px minimum); the **style guide** shows a live, resizable example of it. The component (`SegControl`) carries the behavior, so screens get it without opting in.
+- `SegControl`: `overflow` now defaults on (off for icon-only controls; `overflow={false}` opts out). Fold order: from the end, one at a time; the selected option always stays visible.
+- Space available: in a one-line flex row, other non-growing items' widths are subtracted first, so a toggle sharing a toolbar folds before it overflows. In a wrapping row it gets its own line first, then folds.
+
+### D-119 — The fold rule applies to every button group
+Status: Approved (2026-12-12). Tyler: "This rule should be adopted on all button groups within the application."
+- Hand-built groups replaced by `SegControl`, so they share D-118's behavior (12px minimum padding, fold into ⋮ one at a time, selected option stays visible): Content Explorer result-type tabs (were a scrolling strip), review-status tabs, results View (icon-only), Overview "Group by"; Explore Browse tabs, Explore layout (icon-only), folder filter toggles; People & entities kind tabs; Metrics date range; package viewer Details · Summary · Findings · Actions tabs (with the "new" dot); Ask Donovan Chat · Drafting · History.
+- New `variant="underline"` on SegControl draws the same control as underlined tabs for page and panel tab strips (`.seg-control--underline`; counts as pills). `.seg-host` gives a strip the full row so it measures the right space.
+- Left as they are: the notifications/agent fleet tabs (two tabs in a fixed 360px popover, can't run out of room) and the package viewer's version switch (already folds, D-073).
+
+### D-120 — Narrow space: headers wrap, rows stack, tables never clip
+Status: Approved (2026-12-12). Tyler showed the dashboard on a phone: "Requests Queue" squeezed to one word per line beside its buttons, Files watching names truncated beside full-width pills, and the requests table clipped its Type column. He asked whether this is just responsive design or a rule. Answers: tables drop optional columns, then stack; rules respond to the container's width, not the screen; build them into the shared components.
+- Card header (`SectionHead`, `.sec-head`): title block has a 240px minimum; the actions wrap onto their own line beneath it instead of squeezing the title.
+- List rows (`.lrows` container, `.lrow`, `.lrow__main`, `.lrow__trail`): under 460px the trailing pill, date or button drops under the text, lined up with it; the name gets the full row. Applied to the dashboard's My tasks and Files watching.
+- Tables (`.tbl`): any element that directly holds a `.tbl` is a size container. Columns marked `.tbl-opt` hide under 640px; under 480px each row stacks (first cell full width, the other cells as one wrapped line, the actions cell at the end; the header stays for screen readers). The dashboard's Submitted column is optional.
+- `Queue` tables: same stacking under 480px (they already drop columns marked `hide`).
+- Style guide: "Narrow space" section with a resizable example of all three.
+
+### D-121 — Design system, style guide and decisions in one modal
+Status: Approved (2026-12-12). Tyler asked where the design system lives (the avatar menu opened only the style guide). It lived only as DESIGN_SYSTEM.md and ds-audit/DECISIONS.md in the project and repo. Answers: one modal with tabs; the decisions log as a third tab.
+- Avatar menu: "Design system & style guide" opens `DesignDocsModal` (docs_reader.jsx) with underline tabs **Design system · Style guide · Decisions**; the header line under the title says what each tab is and its source file.
+- Design system: DESIGN_SYSTEM.md rendered by a small markdown reader (`dsMarkdown`: headings, lists, tables, code, quotes, bold, links), with a contents rail of sections and a search that jumps to the first match and flashes it.
+- Style guide: the existing live page.
+- Decisions: every "D-nnn" entry, newest first, collapsible, searchable by number or keyword.
+- The files stay the source; the modal always reads the current versions. Supersedes D-109's single "Style guide" link.
+
+### D-122 — Design docs modal: tabs on their own row
+Status: Approved (2026-12-12). Tyler on a phone: "I can't see the top tabs." The title, subtitle, tabs and close button shared one row, so the tabs were pushed off screen. The header is now two rows: icon, title, subtitle (wraps) and Close; then the Design system · Style guide · Decisions tabs across the full width, folding into ⋮ if they still don't fit (D-118/D-120).
+
+### D-123 — Decisions log is repo-only
+Status: Approved (2026-12-12). Tyler: "move decisions to the repo only." The Decisions tab is removed from the design docs modal; it now has Design system · Style guide. ds-audit/DECISIONS.md stays in the project and repo. Supersedes the third tab in D-121.
+
+### D-124 — Design docs readable on phones
+Status: Approved (2026-12-12). Tyler: the style guide's text was mis-sized on his phone and cards ran off the side. Causes: iOS inflates text it thinks is too small ("text autosizing") and lets an iframe grow to its content's width.
+- `text-size-adjust:100%` on the app (styles.css) and the style guide, so text renders at its set size.
+- The style guide iframe is pinned to the modal's width (`width:1px; min-width:100%`); the style guide page hides sideways overflow, its single-column phone layout uses `minmax(0,1fr)`, and its resizable demos start at `min(…px, 100%)`.
+
+### D-125 — Tabs never move when you switch them
+Status: Approved (2026-12-12). Tyler: the modal's subtitle changed with each tab and wrapped to a different number of lines, so the tabs jumped up and down. The subtitle is now one fixed line ("The rules and the live examples, side by side"), cut with an ellipsis if it doesn't fit. Each tab's own content says what it is.
+- Rule: nothing above a set of tabs may change size when the tab changes. Text that describes the active tab goes inside the tab's content, not above the tabs.
+
+### D-126 — Translation editor: the file as it is, segment settings, side by side
+Status: Approved (2026-12-12). Tyler: the left side should be a file viewer; a document can't realistically be rebuilt so that every line is a segment. Translators need a choice between original and text box side by side, or stacked as today.
+- **File viewer (documents and email):** shows the pages as they are: letterhead, tables, stamps, sentences sharing paragraphs. Page X of N, zoom 80–150%, and a hide button that leaves a 48px rail. Below 1280px the file starts as the rail. Media, images and messages keep their own source views (player and cues, region boxes, numbered messages).
+- **Highlights:** the active segment is strong (accent); the others are tinted faintly by status (to do grey, draft amber, confirmed green), so the page doubles as a progress map. Clicking a highlight opens that segment; selecting text still works. Production: Apryse WebViewer. Segmentation saves each segment's page and text range, and `getTextPosition` gives the quads for a `TextHighlightAnnotation`; text search is only the fallback. Prototype: CSS Custom Highlight API.
+- **Can't find it:** a page with no text layer (a scan without OCR) can't be marked. A warning band says so and the viewer goes to the page (or offers "Go to page N" when following is off).
+- **Segment settings:** a settings icon in the segment bar opens a Popover (not a modal: changes apply live). Saved per translator (`imin_le_segset`). Layout (Stacked · Side by side), Highlights in the file (All, by status · Current · Off), Keep the file in step (Off · Follow · Lock scroll), After Confirm, go to (Next segment · Next unconfirmed), Auto-fill ≥85% (moved out of the bar). Highlights and file sync show only for documents. Five settings is the ceiling.
+- **Lock scroll** was asked for alongside "Follow in the file"; they're one setting with three values rather than two that contradict each other.
+- **Side by side:** original left, translation right. Closed rows show both, up to three lines each. The open row has the original and term chips on the left, and the text box with the machine translation under it on the right. Under 560px of column it stacks (container query, D-120).
+- **Side panel** (Terms · Request · History) now starts closed.
+
+### D-127 — The segment button says "Confirm"
+Status: Approved (2026-12-13). Tyler: "The confirm button on a segment should only say confirm." It was "Confirm & next" or "Re-confirm & next". Where it goes next is a setting (After Confirm, go to), so the label shouldn't promise it; the tooltip names the shortcut and the destination.
+
+### D-128 — Translator speed, batch 1: memory, repeats, pre-fill, resume, review
+Status: Approved (2026-12-13). Tyler asked how to make translators faster with the term base and AI. Agreed priorities: translation memory and repeats first, then the active term base (batch 2). Nothing is ever confirmed for the translator.
+- **Translation memory:** on the open segment, a "Past translation" box sits above the machine translation: "Exact match" or "93% match", where it came from (LX-2041 · this matter, or Approved library), and Use. A fuzzy match shows the original then → now with the changed words marked. Matches under 70% are hidden.
+- **Privilege boundary:** memory only draws on the same matter (caseId) plus an approved library of generic phrases cleared for reuse anywhere. Other matters' translations are never shown, not even as a count. (Demo: LX-1873 is in another matter, so segment 4 gets no match.)
+- **Repeats:** confirming a segment fills every identical sentence in the file that is empty (or holds an older repeat) as a draft, "repeat of 3", with a notice saying how many.
+- **Pre-fill at task start:** exact memory matches, then repeats, then machine translation ≥85% (auto-fill) are filled in as drafts when the task's segments are made. "To do" then counts only segments that need translating from scratch.
+- **Where the editor opens:** the segment a QC note names, else the first to do, else the first draft.
+- **Review drafts:** a button in the segment bar (with count) opens a review screen in place of the list: every draft side by side with where it came from (exact match, repeat, machine %, edited, your draft). Open takes you to the segment. Confirm N is enabled only after you've scrolled to the end. It replaces the bulk "Confirm all drafts", which let people confirm text they hadn't read.
+- The segment bar stays on one line: the progress label gives way first.
+- Known gap, for batch 2: a fuzzy match can carry an old number ("Section 9" vs 7). The quality checks for numbers will flag it.
+
+### D-129 — A confirmed segment shows "Confirmed", not a button
+Status: Approved (2026-12-13). Tyler: after Confirm, the button should go away and come back if the segment changes. A confirmed segment shows a green "✓ Confirmed" status and Next (instead of Skip). Editing the text turns it back into a draft, and Confirm returns.
+
+### D-130 — Translator speed, batch 2a: active term base and term requests
+Status: Approved (2026-12-13). Tyler: translators can add terms, but a translation manager must approve them. Pending terms are visible to nobody, the proposer included. Requests live in the term base; managers get a summary card on the queue, not rows in it; translators see their own requests in the editor's Terms panel.
+- **Only approved terms are used** anywhere in the editor (chips, underlines, checks). Approved requests join the base entries.
+- **Term chips** are numbered: click or Alt+1–9 inserts the English at the cursor, with spacing handled. "Propose a term" on the segment opens the Terms panel with the form filled from the words you selected in the original, and the sentence kept as context.
+- **Machine translation** says "Uses N approved terms" when the suggestion contains them. Production: terms are sent with the text as an MT glossary, so the suggestion uses them in the first place.
+- **Proposal form:** "Send for approval", warns about duplicates (already in the base or already waiting), says it can't be used until approved.
+- **Your requests** (Terms panel): Waiting for approval · Approved (by whom) · Not approved, with the manager's reason.
+- **Term base → Term requests tab** (count badge): Waiting · Decided. Each request shows the term, the sentence it came from (term marked), proposer, request and age. Approve, Edit then "Approve with edits", or Don't approve, which needs a reason that goes back to the translator. A manager can't approve their own request.
+- **Queue card** for translation managers: "Term requests" with the waiting count, hidden at zero; its list ends with "Review in the term base", which opens the tab. The card row now fits five cards (auto-fit, min 200px).
+- Store: `imin_le_termreq`.
+
+### D-131 — Translator speed, batch 2b: quality checks and shortcuts
+Status: Approved (2026-12-13).
+- **Checks on every translated segment:** a required term missing ("“Chipre” should be “Cyprus”", with Insert "Cyprus"), a number in the original but not the translation or the reverse (142.500,00 and 142,500.00 count as the same), and a translation identical to the original. Shown in an amber list under the text box, as "· N issues" on closed rows, on the review screen, and as an Issues filter (shown only when there are issues).
+- **Submit for QC with issues** opens a dialog listing them: Fix them (opens the Issues filter at the first) or Send anyway. It warns; it doesn't block, because some flags will be wrong.
+- **Shortcuts:** ⌘/Ctrl+Enter confirm, Alt+↓/↑ move, Alt+1–9 insert term, Alt+M copy machine translation, Alt+P use past translation, Alt+I next issue, ? shows the list (outside a text box). A "Shortcuts" link sits in the hint line under the text box; Copy and Use show their shortcut on hover.
+- Demo: LX-2073 segment 4 carries the text Lucía returned ("…the Helios account."), so the missing-term check shows out of the box. Applied once.
+- Known limits: the term check is a substring match, so inflected forms ("Cyprus's") pass but a correct synonym fails; and confirming isn't blocked by an issue.

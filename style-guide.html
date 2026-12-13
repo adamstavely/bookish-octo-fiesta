@@ -13,7 +13,10 @@
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
 <style>
-  body{background:#fff}
+  /* D-124: phones mustn't inflate text or let the page run wider than the screen */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{background:#fff;overflow-x:hidden}
+  .sg-main{min-width:0}
   .sg{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
   .sg-nav{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--border);background:var(--background);padding:var(--space-5) var(--space-3)}
   .sg-nav a{display:block;padding:var(--space-1-5) var(--space-2-5);border-radius:var(--radius-md);color:var(--secondary-foreground);text-decoration:none;font-size:var(--text-sm)}
@@ -35,7 +38,7 @@
   table.sg-t{width:100%;border-collapse:collapse;font-size:var(--text-sm)}
   table.sg-t th{text-align:left;font-weight:var(--weight-medium);color:var(--muted-foreground);font-size:var(--text-xs);padding:var(--space-1-5) var(--space-2-5);border-bottom:1px solid var(--border)}
   table.sg-t td{padding:var(--space-2) var(--space-2-5);border-bottom:1px solid var(--border);vertical-align:middle}
-  @media (max-width:860px){.sg{grid-template-columns:1fr}.sg-nav{display:none}.sg-main{padding:var(--space-5)}}
+  @media (max-width:860px){.sg{grid-template-columns:minmax(0,1fr)}.sg-nav{display:none}.sg-main{padding:var(--space-5)}}
 </style>
 </head>
 <body>
@@ -110,6 +113,14 @@ function SgFilterDemo(){
     {applied.map(({g,x,l})=><span key={g.key+x} className="chip"><span className="muted">{g.title}:</span>&nbsp;{l}
       <button type="button" className="chip__x" aria-label={'Remove '+l} onClick={()=>setV({...v,[g.key]:v[g.key].filter(y=>y!==x)})}><Icon name="x" size={12}/></button></span>)}
   </div>;
+}
+function SgSegFold(){
+  const [v,setV] = React.useState('all');
+  return <div style={{marginTop:'var(--space-2)'}}>
+    <div className="muted" style={{fontSize:'var(--text-xs)',marginBottom:'var(--space-1-5)'}}>When space runs out (D-118): items keep at least 12px padding each side, then fold into ⋮ one at a time from the end; the chosen one always stays visible. Drag the corner to resize.</div>
+    <div style={{resize:'horizontal',overflow:'hidden',width:'min(520px, 100%)',minWidth:160,maxWidth:'100%',padding:'var(--space-2)',border:'1px dashed var(--border-strong)',borderRadius:8}}>
+      <SegControl size="sm" label="Show" value={v} onChange={setV} options={[['all','All',null,6],['folders','Folders',null,2],['just','Justifications',null,2],['pkgs','Packages',null,2]]}/>
+    </div></div>;
 }
 function Sec({id, title, lead, children}){
   return <section id={id} className="sg-sec" aria-labelledby={id+'-h'}><h2 id={id+'-h'}>{title}</h2>{lead && <p className="lead">{lead}</p>}{children}</section>;
@@ -273,6 +284,7 @@ function Guide(){
             <div className="sg-row"><SegControl iconOnly size="sm" label="Layout" value="grid" onChange={()=>{}} options={[['list','List view','list'],['grid','Grid view','grid']]}/><span className="muted" style={{fontSize:'var(--text-xs)'}}>iconOnly</span></div>
             <div style={{maxWidth:360}}><SegControl tabs fill iconOnly="auto" label="File details" value={tab} onChange={setTab} options={[['meta','Metadata','info'],['comments','Comments','comment',null,{dot:true}],['history','History','history']]}/>
               <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1-5)'}}>details-panel tabs: <Code>tabs fill iconOnly="auto"</Code>, red unread dot</div></div>
+            <SgSegFold/>
           </div>
         </Sec>
 
@@ -396,6 +408,25 @@ function Guide(){
 
         <Sec id="filters" title="Filters" lead="FilterPopover (D-108): a secondary Filter button opens checkbox groups with counts and Clear all; it reads Filter · N when on. Applied filters show as removable chips under the toolbar. Options in a group are OR, groups are AND.">
           <SgFilterDemo/>
+        </Sec>
+        <Sec id="narrow" title="Narrow space" lead="Components respond to the width of their container, not the screen (D-120), so phones and narrow desktop panels behave the same. Card headers wrap their actions onto a new line. List rows drop their trailing pill or date under the text. Tables drop optional columns, then stack each row. Nothing is clipped. Drag the corner to resize.">
+          <div style={{resize:'horizontal',overflow:'hidden',width:'min(620px, 100%)',minWidth:260,maxWidth:'100%'}}>
+            <div className="card card-pad">
+              <SectionHead title="Requests Queue" icon="inbox" sub="Requests you’ve made and where each one stands"
+                action={<><button className="btn btn-primary"><Icon name="plus" size={14}/>New request</button><button className="btn btn-ghost">View all<Icon name="arrow_right" size={14}/></button></>}/>
+              <div className="lrows" style={{display:'flex',flexDirection:'column',marginBottom:'var(--space-4)'}}>
+                {[['Helios bank statement — March','Translation · Case 22-1187','In progress · due in 2 days'],['GVA_eGate_camera_still.jpg','Review · Case 22-1187','Second-level review']].map(([n,m,st],i)=>(
+                  <div key={n} className="lrow" style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',padding:'var(--space-2) 0',borderTop:i?'1px solid var(--border)':0}}>
+                    <span style={{width:28,height:28,borderRadius:7,background:'var(--secondary)',flex:'none'}}></span>
+                    <div className="lrow__main" style={{flex:1,minWidth:0}}><div style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-medium)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{n}</div><div className="muted" style={{fontSize:'var(--text-xs)'}}>{m}</div></div>
+                    <span className="pill lrow__trail" style={{whiteSpace:'nowrap'}}>{st}</span>
+                  </div>))}
+              </div>
+              <div><table className="tbl"><thead><tr><th>Request</th><th>Type</th><th className="tbl-opt">Submitted</th><th>Status</th><th>Due</th></tr></thead>
+                <tbody>{[['Helios bank statement','Translation','Dec 8','In progress','Dec 12'],['“Northwind” name clearance','Clearance','Dec 2','Submitted','Dec 15']].map(r=>(
+                  <tr key={r[0]}><td style={{color:'var(--foreground)',fontWeight:'var(--weight-semibold)'}}>{r[0]}</td><td><span className="attr">{r[1]}</span></td><td className="tbl-opt">{r[2]}</td><td>{r[3]}</td><td>{r[4]}</td></tr>))}</tbody></table></div>
+            </div>
+          </div>
         </Sec>
         <Sec id="width" title="Page width" lead="Two widths, chosen by how the page scrolls (D-097). Centered (.page, max 1320px, 32px gutters, PageHeader): pages that scroll as one column, such as dashboards, queues, the Tasks board, forms and settings. Full-width (edge to edge, 20px gutters, PageHeader wide or .tg-jhead): workspaces sized to the window with side-by-side panels that scroll on their own, such as Content Explorer results, the package viewer, a request and the task editor. Full-width heights subtract --app-top.">
           <div className="sg-row" style={{alignItems:'stretch'}}>

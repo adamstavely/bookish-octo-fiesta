@@ -401,7 +401,7 @@ function leExtraSeeds(){
       tasks:[{n:1, start:0, end:40, stage:'translation', assignee:'tyler', qc:'lucia'}], history:[{t:now-20*H, who:'lena', what:'Assigned to Tyler C. for translation'}]},
     {...base, id:'LX-2073', rtype:'translation', lang:'Spanish', kind:'Document', title:'Helios_shareholder_letter.pdf', priority:'priority', units:{type:'pages', total:3},
       createdAt:now-2*D, dueAt:now+30*H, text:'Los accionistas aprobaron la transferencia.', machine:'The shareholders approved the transfer.',
-      tasks:[{n:1, start:0, end:3, stage:'translation', assignee:'tyler', qc:'lucia', started:true, progress:89,
+      tasks:[{n:1, start:0, end:3, stage:'translation', assignee:'tyler', qc:'lucia', started:true, progress:89, seedTargets:{3:'The transfer will be made to the Helios account.'},
         qcNote:{text:'Segment 4 drops “in Cyprus”. Please keep every place name.', by:'lucia', at:now-3*H}}],
       history:[{t:now-2*D, who:'lena', what:'Assigned to Tyler C. for translation'},{t:now-3*H, who:'lucia', what:'Returned to the translator'}]},
     // D-062: one completed and one in review, so the translator's In review and Completed tabs have something
@@ -958,6 +958,7 @@ const LE_KIND_GROUP = {'Voice note':'Audio', Chat:'SMS'};
 function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
   // D-054: translators see only requests they're part of (any task where they translate, QC or format), and can't claim
   const isTranslator = role==='translator';
+  const termWait = useTermReqs().filter(r=>r.status==='pending');   // D-130: managers only, hidden at zero
   const [tab,setTab] = React.useState(isTranslator?'withme':'unassigned');
   React.useEffect(()=>{ setTab(isTranslator?'withme':'unassigned'); },[isTranslator]);
   const [filt,setFilt] = React.useState({langs:[], pris:[], kinds:[]});
@@ -1060,6 +1061,11 @@ function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
         <LeStatCard id="attn" open={card} setOpen={setCard} icon="alert" tone="var(--destructive-hover)" tint="var(--destructive-subtle)"
           value={attention.length} label="Need attention" empty="Nothing needs your attention."
           items={attention.map((a,n)=>({key:a.r.id+n, body:<span>{link(a.r)}</span>, meta:<span style={{color:'var(--destructive-hover)'}}>{a.why}</span>}))}/>
+        {termWait.length>0 && <LeStatCard id="terms" open={card} setOpen={setCard} icon="termbase" tone="var(--accent)" tint="var(--cat-blue-subtle)"
+          value={termWait.length} label="Term requests" title="Approve them in the term base"
+          items={termWait.map(r=>({key:r.id, body:<span><b style={{fontWeight:'var(--weight-semibold)'}}>{r.src}</b> → {r.tgt}</span>,
+            meta:r.lang+' · '+(LE_TEAM_BY_ID[r.by]?LE_TEAM_BY_ID[r.by].name:r.by)+' · '+leAgo(r.at).toLowerCase()}))}
+          footer={<button className="linkish" onClick={()=>{ setCard(null); window.__tbTab='le'; window.__setPage&&window.__setPage('termbase'); }} style={{border:0,background:'transparent',padding:0,cursor:'pointer',fontSize:'var(--text-sm)',fontFamily:'inherit'}}>Review in the term base</button>}/>}
       </div>)}
 
       <QueueToolbar search={{value:q, onChange:setQ, placeholder:'Search by file, language, person or ID', label:'Search the queue'}}>
@@ -1589,23 +1595,57 @@ const LE_GLOSS = {
     {src:'navlun', tgt:'freight charge', type:'Term', note:'', status:'approved'},
     {src:'Selin', tgt:'MV Selin', type:'Name', note:'Vessel name — always prefix “MV”.', status:'approved'}],
 };
-const LE_GLOSS_KEY = 'imin_le2_gloss';
-function LeTermPanel({item, flash}){
-  const [added,setAdded] = React.useState(()=>{ try{ return JSON.parse(localStorage.getItem(LE_GLOSS_KEY)||'{}'); }catch(e){ return {}; } });
+// ---- term requests (D-130): translators propose, a translation manager approves in the term base ----
+// Nobody sees a proposed term in their work until it's approved, not even the proposer.
+const LE_TREQ_KEY = 'imin_le_termreq';
+function leTReqSeed(){ const now = Date.now(), H = 3600e3;
+  return [
+    {id:'tq1', lang:'Spanish', src:'sociedad limitada', tgt:'limited company', note:'Not “limited society”.', by:'lucia', reqId:'LX-2074', ctx:'Helios Trading es una sociedad limitada con sede en Limasol.', at:now-5*H, status:'pending'},
+    {id:'tq2', lang:'Arabic', src:'الشحنة', tgt:'shipment', note:'', by:'amira', reqId:'LX-2066', ctx:'الشحنة جاهزة في الميناء.', at:now-20*H, status:'pending'},
+    {id:'tq3', lang:'French', src:'filiale chypriote', tgt:'Cypriot subsidiary', note:'', by:'claire', reqId:'LX-2071', ctx:'La filiale chypriote a validé le virement.', at:now-28*H, status:'pending'},
+    {id:'tq4', lang:'Spanish', src:'tipo de interés', tgt:'interest rate', note:'Finance; not “type of interest”.', by:'tyler', reqId:'LX-2073', ctx:'Los pagos atrasados estarán sujetos al tipo de interés especificado en la Sección 7.', at:now-3*H, status:'pending'},
+    {id:'tq5', lang:'Spanish', src:'buena fe', tgt:'good faith', note:'', by:'tyler', reqId:'LX-2073', ctx:'Cada parte cumplirá sus obligaciones de buena fe.', at:now-2*24*H, status:'approved', decidedBy:'claire', decidedAt:now-30*H},
+    {id:'tq6', lang:'Spanish', src:'la cuenta', tgt:'the bank account', note:'', by:'tyler', reqId:'LX-2073', ctx:'La transferencia se realizará a la cuenta de Helios en Chipre.', at:now-3*24*H, status:'rejected', decidedBy:'claire', decidedAt:now-2*24*H, reason:'Too general: “cuenta” isn’t always a bank account.'},
+  ];
+}
+function leTReqLoad(){ try{ const v = JSON.parse(localStorage.getItem(LE_TREQ_KEY)||'null'); if(Array.isArray(v)) return v; }catch(e){} return leTReqSeed(); }
+function leTReqSave(list){ try{ localStorage.setItem(LE_TREQ_KEY, JSON.stringify(list)); }catch(e){} window.dispatchEvent(new CustomEvent('le:termreq')); }
+function useTermReqs(){
+  const [list,setList] = React.useState(leTReqLoad);
+  React.useEffect(()=>{ const f = ()=>setList(leTReqLoad()); window.addEventListener('le:termreq', f); return ()=>window.removeEventListener('le:termreq', f); },[]);
+  return list;
+}
+function leTReqAdd(r){ leTReqSave([{id:'tq'+Date.now(), at:Date.now(), status:'pending', by:LE_ME, ...r}, ...leTReqLoad()]); }
+function leTReqDecide(id, patch){ leTReqSave(leTReqLoad().map(r=>r.id===id ? {...r, ...patch, decidedBy:LE_ME, decidedAt:Date.now()} : r)); }
+// the terms a translator can use: approved base entries plus approved requests
+function leTermsFor(lang, reqs){
+  const base = (LE_GLOSS[lang]||[]).filter(t=>t.status==='approved');
+  const extra = (reqs||leTReqLoad()).filter(r=>r.lang===lang && r.status==='approved' && !base.some(b=>b.src.toLowerCase()===r.src.toLowerCase()))
+    .map(r=>({src:r.src, tgt:r.tgt, type:'Term', note:r.note, status:'approved'}));
+  return [...base, ...extra];
+}
+const LE_TREQ_STAT = {pending:['Waiting for approval','var(--warning-subtle)','var(--warning-foreground)'], approved:['Approved','var(--success-subtle)','var(--success-foreground)'], rejected:['Not approved','var(--secondary)','var(--secondary-foreground)']};
+function LeTReqStatus({r}){ const [l,bg,fg] = LE_TREQ_STAT[r.status]; return <span className="pill pill--sm" style={{background:bg,color:fg}}>{l}</span>; }
+
+function LeTermPanel({item, flash, ctx, prefill, onPrefillUsed}){
+  const reqs = useTermReqs();
   const [q,setQ] = React.useState('');
   const [adding,setAdding] = React.useState(false);
   const [form,setForm] = React.useState({src:'', tgt:'', note:''});
-  const list = [...(added[item.lang]||[]), ...(LE_GLOSS[item.lang]||[])];
-  const text = (item.text||'')+' '+(item.machine||'');
+  // "Propose term" from a segment opens the form already filled (D-130)
+  React.useEffect(()=>{ if(prefill){ setForm({src:prefill.src||'', tgt:prefill.tgt||'', note:''}); setAdding(true); onPrefillUsed && onPrefillUsed(); } },[prefill]);
+  const list = leTermsFor(item.lang, reqs);
+  const mine = reqs.filter(r=>r.by===LE_ME && r.lang===item.lang);
+  const text = (item.text||'')+' '+(item.machine||'')+' '+(ctx||'');
   const inFile = t => text.toLowerCase().includes(t.src.toLowerCase());
   const shown = list.filter(t=>!q.trim() || (t.src+' '+t.tgt+' '+t.note).toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a,b)=>inFile(b)-inFile(a));
+  const dup = form.src.trim() && (list.some(t=>t.src.toLowerCase()===form.src.trim().toLowerCase()) || mine.some(r=>r.status==='pending' && r.src.toLowerCase()===form.src.trim().toLowerCase()));
   function save(){
-    if(!form.src.trim() || !form.tgt.trim()) return;
-    const next = {...added, [item.lang]:[{src:form.src.trim(), tgt:form.tgt.trim(), type:'Term', note:form.note.trim(), status:'proposed', mine:true}, ...(added[item.lang]||[])]};
-    setAdded(next); try{ localStorage.setItem(LE_GLOSS_KEY, JSON.stringify(next)); }catch(e){}
+    if(!form.src.trim() || !form.tgt.trim() || dup) return;
+    leTReqAdd({lang:item.lang, src:form.src.trim(), tgt:form.tgt.trim(), note:form.note.trim(), reqId:item.id, ctx:prefill && prefill.ctx || item.text || ''});
     setForm({src:'',tgt:'',note:''}); setAdding(false);
-    flash&&flash('Term proposed for the '+item.lang+' term base');
+    flash&&flash('Sent to a translation manager. You can use it once it’s approved.');
   }
   const inSt = {width:'100%',height:32,borderRadius:6,border:'1px solid var(--border-strong)',padding:'0 var(--space-2-5)',fontSize:13,fontFamily:'inherit',background:'#fff'};
   return (
@@ -1625,13 +1665,25 @@ function LeTermPanel({item, flash}){
           <label className="sr-only" htmlFor="le-tb-tgt">English</label>
           <input id="le-tb-tgt" value={form.tgt} onChange={e=>setForm(f=>({...f,tgt:e.target.value}))} placeholder="English" style={inSt}/>
           <label className="sr-only" htmlFor="le-tb-note">Note</label>
-          <input id="le-tb-note" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))} placeholder="Note for linguists (optional)" style={inSt}/>
+          <input id="le-tb-note" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))} placeholder="Why, or when to use it (optional)" style={inSt}/>
+          {dup && <div style={{fontSize:'var(--text-xs)',color:'var(--warning-foreground)'}}>This term is already in the term base or waiting for approval.</div>}
+          <div className="muted" style={{fontSize:'var(--text-xs)',lineHeight:1.45}}>A translation manager approves it before anyone, you included, can use it.</div>
           <div style={{display:'flex',justifyContent:'flex-end',gap:'var(--space-1-5)'}}>
             <button className="btn btn-ghost" onClick={()=>setAdding(false)}>Cancel</button>
-            <button className="btn btn-primary" disabled={!form.src.trim()||!form.tgt.trim()} onClick={save}><Icon name="plus" size={15}/>Propose term</button>
+            <button className="btn btn-primary" disabled={!form.src.trim()||!form.tgt.trim()||dup} onClick={save}><Icon name="send" size={15}/>Send for approval</button>
           </div>
         </div>
       ) : <button className="btn btn-secondary" style={{width:'100%',marginBottom:'var(--space-3)'}} onClick={()=>setAdding(true)}><Icon name="plus" size={13}/>Propose a term</button>}
+      {mine.length>0 && <details className="le-myreq" open={mine.some(r=>r.status!=='approved')}>
+        <summary>Your requests <span className="muted">{mine.filter(r=>r.status==='pending').length} waiting</span></summary>
+        {mine.map(r=>(
+          <div key={r.id} className="le-myreq__row">
+            <div><b dir={TR_RTL&&TR_RTL[item.lang]?'rtl':'ltr'}>{r.src}</b> <span className="muted">→</span> {r.tgt}</div>
+            <div style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',flexWrap:'wrap',marginTop:'var(--space-1)'}}><LeTReqStatus r={r}/>
+              <span className="muted" style={{fontSize:'var(--text-xs)'}}>{r.status==='pending' ? 'Sent '+leAgo(r.at).toLowerCase() : (LE_TEAM_BY_ID[r.decidedBy]?LE_TEAM_BY_ID[r.decidedBy].name.split(' ')[0]:'A manager')+' · '+leAgo(r.decidedAt).toLowerCase()}</span></div>
+            {r.reason && <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1)',lineHeight:1.45}}>“{r.reason}”</div>}
+          </div>))}
+      </details>}
       {shown.length===0 && <div className="muted" style={{fontSize:'var(--text-sm)',padding:'var(--space-2-5) 0'}}>{list.length?'No terms match.':'No '+item.lang+' terms yet.'}</div>}
       <div style={{display:'flex',flexDirection:'column'}}>
         {shown.map((t,i)=>(
@@ -1645,13 +1697,69 @@ function LeTermPanel({item, flash}){
             <div style={{display:'flex',gap:'var(--space-1-5)',marginTop:'var(--space-1-5)',flexWrap:'wrap'}}>
               {inFile(t) && <span className="attr attr--sm">In this file</span>}
               <span className="attr attr--sm">{t.type}</span>
-              <span className="pill pill--sm" style={{background:t.status==='approved'?'var(--success-subtle)':'var(--warning-subtle)',color:t.status==='approved'?'var(--success-foreground)':'var(--warning-foreground)'}}>{t.status==='approved'?'Approved':'Proposed'}</span>
             </div>
           </div>
         ))}
       </div>
     </div>
   );
+}
+
+// ---- the term base's "Term requests" tab (D-130): a translation manager approves, edits or rejects ----
+function LeTermRequests({flash}){
+  const reqs = useTermReqs();
+  const [view,setView] = React.useState('pending');
+  const [edit,setEdit] = React.useState(null);     // {id, tgt, note}
+  const [rej,setRej] = React.useState(null);       // {id, reason}
+  const rows = reqs.filter(r=>view==='pending' ? r.status==='pending' : r.status!=='pending').sort((a,b)=>(view==='pending'?a.at-b.at:(b.decidedAt||0)-(a.decidedAt||0)));
+  const who = id=>LE_TEAM_BY_ID[id] ? LE_TEAM_BY_ID[id].name : id;
+  const mark = (ctx, term)=>{ const k = ctx.toLowerCase().indexOf(term.toLowerCase()); return k<0 ? ctx : <>{ctx.slice(0,k)}<mark className="le-treq__hit">{ctx.slice(k,k+term.length)}</mark>{ctx.slice(k+term.length)}</>; };
+  function approve(r){ const e = edit && edit.id===r.id ? edit : null;
+    leTReqDecide(r.id, {status:'approved', ...(e ? {tgt:e.tgt.trim(), note:e.note.trim(), edited:true} : {})}); setEdit(null);
+    flash && flash('Approved “'+r.src+'”. Translators can use it now.'); }
+  function reject(r){ leTReqDecide(r.id, {status:'rejected', reason:rej.reason.trim()}); setRej(null); flash && flash('Not approved. '+who(r.by).split(' ')[0]+' will see your reason.'); }
+  return (
+    <div style={{maxWidth:920,margin:'0 auto',padding:'var(--space-6) var(--space-8) var(--space-12)'}}>
+      <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',gap:'var(--space-4)',flexWrap:'wrap',marginBottom:'var(--space-4)'}}>
+        <div style={{minWidth:0,flex:'1 1 320px'}}>
+          <div style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)'}}>Language Support term requests</div>
+          <div className="muted" style={{fontSize:'var(--text-sm)',marginTop:'var(--space-0-5)'}}>Terms translators want to add. Nobody can use one until a translation manager approves it.</div>
+        </div>
+        <SegControl size="sm" label="Show" value={view} onChange={setView} options={[['pending','Waiting',null,reqs.filter(r=>r.status==='pending').length],['done','Decided',null,reqs.filter(r=>r.status!=='pending').length]]}/>
+      </div>
+      {rows.length===0 && <div className="card"><EmptyState size="sm" icon="termbase" title={view==='pending'?'No term requests waiting.':'Nothing decided yet.'}/></div>}
+      <div style={{display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>
+        {rows.map(r=>{ const own = r.by===LE_ME, ed = edit && edit.id===r.id, rj = rej && rej.id===r.id, rtl = TR_RTL && TR_RTL[r.lang];
+          return (
+          <div key={r.id} className="card le-treq">
+            <div className="le-treq__top">
+              <div style={{minWidth:0,flex:1}}>
+                <div className="le-treq__term"><b dir={rtl?'rtl':'ltr'}>{r.src}</b><span className="muted">→</span>
+                  {ed ? <input aria-label="English" className="tr-input" style={{height:32,maxWidth:280}} value={edit.tgt} onChange={e=>setEdit({...edit, tgt:e.target.value})}/> : <span>{r.tgt}</span>}
+                  <span className="attr attr--sm">{r.lang} → English</span>{r.status!=='pending' && <LeTReqStatus r={r}/>}</div>
+                {ed ? <input aria-label="Note" className="tr-input" style={{height:32,marginTop:'var(--space-2)'}} placeholder="Note for translators (optional)" value={edit.note} onChange={e=>setEdit({...edit, note:e.target.value})}/>
+                  : r.note && <div className="le-treq__note">{r.note}</div>}
+                {r.ctx && <div className="le-treq__ctx" dir={rtl?'rtl':'ltr'}>{mark(r.ctx, r.src)}</div>}
+                <div className="le-treq__by"><LeAvatar id={r.by} size={18}/>{who(r.by)} · {r.reqId} · {leAgo(r.at).toLowerCase()}
+                  {r.status!=='pending' && <> · {r.status==='approved'?'approved':'not approved'} by {who(r.decidedBy)}{r.edited?' (edited)':''}</>}</div>
+                {r.reason && <div className="le-treq__note">“{r.reason}”</div>}
+              </div>
+            </div>
+            {r.status==='pending' && (rj
+              ? <div className="le-treq__act"><label className="sr-only" htmlFor={'rej-'+r.id}>Reason</label>
+                  <input id={'rej-'+r.id} autoFocus className="tr-input" style={{height:32,flex:'1 1 240px'}} placeholder="Tell the translator why (required)" value={rej.reason} onChange={e=>setRej({...rej, reason:e.target.value})}/>
+                  <button className="btn btn-ghost" onClick={()=>setRej(null)}>Cancel</button>
+                  <button className="btn btn-secondary" disabled={!rej.reason.trim()} onClick={()=>reject(r)}>Don’t approve</button></div>
+              : <div className="le-treq__act">
+                  {own && <span className="muted" style={{fontSize:'var(--text-xs)',marginRight:'auto'}}>Your own request: another manager approves it.</span>}
+                  {ed ? <button className="btn btn-ghost" onClick={()=>setEdit(null)}>Cancel edit</button>
+                    : <button className="btn btn-ghost" disabled={own} onClick={()=>setEdit({id:r.id, tgt:r.tgt, note:r.note||''})}><Icon name="pen" size={14}/>Edit</button>}
+                  <button className="btn btn-secondary" disabled={own} onClick={()=>setRej({id:r.id, reason:''})}>Don’t approve</button>
+                  <button className="btn btn-primary" disabled={own || (ed && !edit.tgt.trim())} onClick={()=>approve(r)}><Icon name="check" size={14}/>{ed?'Approve with edits':'Approve'}</button>
+                </div>)}
+          </div>); })}
+      </div>
+    </div>);
 }
 
 // interpretation has no file: the right side shows the session

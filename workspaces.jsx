@@ -122,13 +122,9 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
         <div className="page" style={{paddingTop:'var(--space-6)'}}>
           {/* browse bar */}
           <div style={{display:'flex',alignItems:'center',gap:'var(--space-3-5)',flexWrap:'wrap',marginBottom:'var(--space-5)'}}>
-            <div role="tablist" aria-label="Browse" style={{display:'flex',gap:'var(--space-1)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:9}} data-tour="explore-browse">
-              {[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>(
-                <button key={b} role="tab" aria-selected={browse===b} onClick={()=>setBrowse(b)} style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',border:0,
-                  background:browse===b?'#fff':'transparent',color:browse===b?'var(--foreground)':'var(--muted-foreground)',fontSize:'var(--text-sm)',fontWeight:'var(--weight-medium)',
-                  padding:'var(--space-1-5) var(--space-3-5)',borderRadius:7,cursor:'pointer',boxShadow:browse===b?'var(--shadow-sm)':'none',transition:'.12s'}}>
-                  <Icon name={ic} size={14}/>{b}</button>
-              ))}
+            <div data-tour="explore-browse" style={{minWidth:0,maxWidth:'100%'}}>
+              <SegControl tabs label="Browse" value={browse} onChange={setBrowse}
+                options={[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>[b,b,ic])}/>
             </div>
             <div style={{flex:1}}></div>
             {browse!=='Searches' && browse!=='Map' && <React.Fragment>
@@ -136,15 +132,7 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
               ? <FolderFilters value={folderF} onChange={setFolderF}/>
               : <button onClick={()=>setFavOnly(v=>!v)} aria-pressed={favOnly} className={'chip'+(favOnly?' on':'')}>Favorites
                 </button>}
-            <div style={{display:'flex',gap:'var(--space-1)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:9}}>
-              {[['card','grid','Card view'],['list','list','List view'],...(browse==='Folders'?[['expanded','layers','Expanded view']]:[])].map(([id,ic,lb])=>(
-                <button key={id} onClick={()=>setGv(id)} title={lb} aria-label={lb} aria-pressed={gv===id}
-                  style={{display:'flex',alignItems:'center',justifyContent:'center',width:32,height:28,border:0,
-                    background:gv===id?'#fff':'transparent',color:gv===id?'var(--foreground)':'var(--muted-foreground)',
-                    borderRadius:7,cursor:'pointer',boxShadow:gv===id?'var(--shadow-sm)':'none',transition:'.12s'}}>
-                  <Icon name={ic} size={15}/></button>
-              ))}
-            </div>
+            <SegControl iconOnly label="Layout" value={gv} onChange={setGv} options={[['card','Card view','grid'],['list','List view','list'],...(browse==='Folders'?[['expanded','Expanded view','layers']]:[])]}/>
             <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',height:34,padding:'0 var(--space-3)',width:230,border:'1px solid var(--border-strong)',background:'#fff',borderRadius:8}}>
               <Icon name="search" size={15} style={{color:'var(--muted-foreground)'}}/>
               <input value={filter} onChange={e=>setFilter(e.target.value)} placeholder={`Filter ${browse.toLowerCase()}…`}
@@ -252,15 +240,7 @@ function FolderFilters({value:ff, onChange}){
       <input type="checkbox" role="switch" checked={on} onChange={onClick} style={{width:16,height:16,accentColor:'var(--accent)',margin:0}}/>
     </label>
   );
-  const seg = (opts, cur, key)=>(
-    <div role="radiogroup" style={{display:'flex',gap:'var(--space-0-5)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:8}}>
-      {opts.map(([id,lb])=>(
-        <button key={id} role="radio" aria-checked={cur===id} onClick={()=>set({[key]:id})}
-          style={{flex:1,height:26,border:0,borderRadius:6,cursor:'pointer',fontFamily:'inherit',fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',whiteSpace:'nowrap',
-            background:cur===id?'#fff':'transparent',color:cur===id?'var(--accent)':'var(--secondary-foreground)',boxShadow:cur===id?'var(--shadow-sm)':'none'}}>{lb}</button>
-      ))}
-    </div>
-  );
+  const seg = (opts, cur, key)=><SegControl size="sm" fill label={key} value={cur} onChange={v=>set({[key]:v})} options={opts.map(([id,lb])=>[id,lb])}/>;
   return (
     <div ref={ref} style={{position:'relative'}}>
       <button className="btn btn-secondary" onClick={()=>setOpen(o=>!o)} aria-haspopup="dialog" aria-expanded={open}>
