@@ -20,12 +20,7 @@ function MetricsPage(){
             <div style={{display:'flex',gap:'var(--space-2-5)',alignItems:'center'}}>
               <button className="btn btn-secondary"><Icon name="users" size={14}/>All Teams<Icon name="chevron_down" size={13}/></button>
               <button className="btn btn-secondary"><Icon name="layers" size={14}/>All Workspaces<Icon name="chevron_down" size={13}/></button>
-              <div style={{display:'flex',gap:'var(--space-1)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:8}}>
-                {['7d','30d','90d'].map(r=>(
-                  <button key={r} onClick={()=>setRange(r)} style={{border:0,background:range===r?'#fff':'transparent',color:range===r?'var(--foreground)':'var(--muted-foreground)',
-                    fontSize:'var(--text-sm)',fontWeight:'var(--weight-medium)',padding:'var(--space-1-5) var(--space-3)',borderRadius:6,cursor:'pointer',boxShadow:range===r?'var(--shadow-sm)':'none'}}>{r}</button>
-                ))}
-              </div>
+              <SegControl label="Range" value={range} onChange={setRange} options={['7d','30d','90d'].map(r=>[r,r])}/>
               <button className="btn btn-secondary"><Icon name="download" size={14}/>Export</button>
             </div>
           </div>

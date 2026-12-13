@@ -378,20 +378,20 @@ function FilesWatching({ setPage }) {
       <SectionHead title="Files watching" icon="eye" sub="Files you follow — you’re told when they change"
         sub="Files you marked as valuable, still in a workflow"
         action={<button className="btn btn-ghost" onClick={() => setPage('explore')}>Manage<Icon name="arrow_right" size={14} /></button>} />
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="lrows" style={{ display: 'flex', flexDirection: 'column' }}>
         {rows.slice(0, 6).map((f, i) => {
           const t = WATCH_TONE[f.tone];
           return (
-            <button key={f.name + i} onClick={() => f.go && setPage(f.go)}
+            <button key={f.name + i} className="lrow" onClick={() => f.go && setPage(f.go)}
               style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)', padding: 'var(--space-2) var(--space-0-5)', border: 0, borderTop: i ? '1px solid var(--border)' : 0, background: 'transparent',
                 cursor: f.go ? 'pointer' : 'default', textAlign: 'left', borderRadius: 6, fontFamily: 'inherit', width: '100%' }}
               onMouseEnter={(e) => e.currentTarget.style.background = 'var(--background)'} onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}>
               <span style={{ width: 28, height: 28, borderRadius: 7, background: 'var(--secondary)', color: 'var(--secondary-foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Icon name={f.icon} size={16} /></span>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="lrow__main" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 'var(--text-sm)', lineHeight: 1.35, fontWeight: 'var(--weight-medium)', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</div>
                 <div className="muted" style={{ fontSize: 'var(--text-xs)', lineHeight: 1.35, marginTop: 1 }}>{f.wf} · Case {f.caseId} · {f.updated}</div>
               </div>
-              <span className="pill" style={{background: t.bg, color: t.fg, flex: 'none', whiteSpace: 'nowrap'}}>{f.status}</span>
+              <span className="pill lrow__trail" style={{background: t.bg, color: t.fg, flex: 'none', whiteSpace: 'nowrap'}}>{f.status}</span>
             </button>);
         })}
       </div>
@@ -514,22 +514,22 @@ function RoleWork({ role, setPage }) {
           options={ROLE_WORK_TABS[role].map(([id, lb]) => [id, lb, null, items.filter((x) => inTab(x, id)).length])} />
       </div>
       <Loading phase={phase} label="Loading your tasks" skeleton={<SkeletonRows rows={Math.max(3, Math.min(list.length, 6))}/>}>
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="lrows" style={{ display: 'flex', flexDirection: 'column' }}>
         {!list.length && <EmptyState size="sm" title="Nothing here right now."/>}
         {list.map((t, i) => {
           const k = WORK_KIND[t.kind];
           return (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)', padding: 'var(--space-2) var(--space-0-5)', borderTop: i ? '1px solid var(--border)' : '0' }}>
+            <div key={t.id} className="lrow" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)', padding: 'var(--space-2) var(--space-0-5)', borderTop: i ? '1px solid var(--border)' : '0' }}>
               <span style={{ width: 28, height: 28, borderRadius: 7, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--background)', color: 'var(--secondary-foreground)', border: '1px solid var(--border)' }}><Icon name={k.icon} size={16} /></span>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="lrow__main" style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', minWidth: 0 }}>
                   <span style={{ fontSize: 'var(--text-sm)', lineHeight: 1.35, fontWeight: 'var(--weight-medium)', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
                   {t.returned && <span className="pill pill--sm" style={{background: 'var(--destructive-subtle)', color: 'var(--destructive-hover)', flex: 'none'}}>Returned</span>}
                 </div>
                 <div className="muted" style={{ fontSize: 'var(--text-xs)', lineHeight: 1.35, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{k.label ? k.label + ' · ' : ''}{t.meta}</div>
               </div>
-              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-medium)', color: t.urgent ? 'var(--destructive)' : 'var(--secondary-foreground)', display: 'flex', alignItems: 'center', gap: 'var(--space-1-5)', flex: 'none' }}><Icon name="clock" size={13} />{t.due}</span>
-              <button className="btn btn-secondary" style={{ flex: 'none', minWidth: 76 }} onClick={() => t.onOpen ? t.onOpen() : setPage(k.page)} aria-label={k.action + ' ' + t.title}>{k.action}<Icon name="arrow_right" size={15}/></button>
+              <span className="lrow__trail" style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-medium)', color: t.urgent ? 'var(--destructive)' : 'var(--secondary-foreground)', display: 'flex', alignItems: 'center', gap: 'var(--space-1-5)', flex: 'none' }}><Icon name="clock" size={13} />{t.due}</span>
+              <button className="btn btn-secondary lrow__trail" style={{ flex: 'none', minWidth: 76 }} onClick={() => t.onOpen ? t.onOpen() : setPage(k.page)} aria-label={k.action + ' ' + t.title}>{k.action}<Icon name="arrow_right" size={15}/></button>
             </div>);
         })}
       </div>
@@ -615,7 +615,7 @@ function RequestsQueue({ openTask, openCreate }) {
       <div style={{ overflowX: 'auto', margin: '0 calc(-1 * var(--space-2))' }}>
         <table className="tbl">
           <thead><tr>
-            <th>Request</th><th>Type</th><th>Submitted</th><th>Status</th><th>Due</th><th><span className="sr-only">Actions</span></th>
+            <th>Request</th><th>Type</th><th className="tbl-opt">Submitted</th><th>Status</th><th>Due</th><th><span className="sr-only">Actions</span></th>
           </tr></thead>
           <tbody>
             {rows.map((r) => {
@@ -631,7 +631,7 @@ function RequestsQueue({ openTask, openCreate }) {
                     <span className="muted" style={{ fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-regular)' }}>{r.id}{r.via ? ' · from ' + r.via : ''}</span>
                   </td>
                   <td><span className="attr">{r.type}</span></td>
-                  <td>{r.submitted}</td>
+                  <td className="tbl-opt">{r.submitted}</td>
                   <td>{m ? <ReqStatus m={m} /> : r.status}</td>
                   <td style={{ color: r.due === 'Jun 5' || r.due === 'Jun 6' ? 'var(--destructive-hover)' : 'var(--secondary-foreground)', fontWeight: 'var(--weight-medium)', whiteSpace: 'nowrap' }}>{r.due}</td>
                   <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}><ReqRowMenu m={m} /></td>

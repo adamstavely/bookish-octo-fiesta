@@ -140,12 +140,7 @@ function EntitiesGrid({filter, flash, openEntity, view='card', favs={}, toggleFa
 
   const toolbar = (
     <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',flexWrap:'wrap',marginBottom:'var(--space-4)'}}>
-      <div style={{display:'flex',gap:'var(--space-1)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:9}}>
-        {kindTabs.map(([id,lb])=>(
-          <button key={id} onClick={()=>setKind(id)} style={{border:0,cursor:'pointer',fontSize:'var(--text-sm)',fontWeight:'var(--weight-medium)',padding:'var(--space-1-5) var(--space-3-5)',borderRadius:7,transition:'.12s',
-            background:kind===id?'#fff':'transparent',color:kind===id?'var(--foreground)':'var(--muted-foreground)',boxShadow:kind===id?'var(--shadow-sm)':'none'}}>{lb}</button>
-        ))}
-      </div>
+      <SegControl label="Kind" value={kind} onChange={setKind} options={kindTabs.map(([id,lb])=>[id,lb])}/>
       <div style={{width:1,height:22,background:'var(--border-strong)'}}></div>
       <div style={{display:'flex',gap:'var(--space-1-5)',flexWrap:'wrap'}}>
         {riskFilters.map(r=>{

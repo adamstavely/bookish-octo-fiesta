@@ -188,18 +188,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
       </div>
     </header>
     {guideOpen && (
-      <Dialog onClose={()=>setGuideOpen(false)} size="full" label="IMIN style guide">
-          <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',padding:'var(--space-3) var(--space-4)',borderBottom:'1px solid var(--border)',flex:'none'}}>
-            <Icon name="book" size={18} style={{color:'var(--muted-foreground)'}}/>
-            <span style={{display:'flex',flexDirection:'column',minWidth:0}}>
-              <span style={{fontSize:'var(--text-base)',fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>Style guide</span>
-              <span className="muted" style={{fontSize:'var(--text-xs)'}}>Live examples of the components as they ship. The written rules are in the design system (DESIGN_SYSTEM.md), not here.</span>
-            </span>
-            <div style={{flex:1}}></div>
-            <button onClick={()=>setGuideOpen(false)} className="btn btn-ghost btn-icon" title="Close" aria-label="Close style guide" autoFocus><Icon name="x" size={20}/></button>
-          </div>
-          <iframe src="style-guide.html" title="IMIN style guide" style={{flex:1,width:'100%',border:0}}></iframe>
-        </Dialog>
+      <DesignDocsModal onClose={()=>setGuideOpen(false)}/>
     )}
     </>
   );
@@ -305,7 +294,7 @@ function AvatarMenu({trigger, setPage, openGuide, dashRole, setDashRole}){
         wsEnabled('requests') && {icon:'inbox', label:'My requests', meta:badge(12), onSelect:()=>setPage('requests')},
         {icon:'beaker', label:'Labs', meta:badge('Beta'), onSelect:()=>setPage('labs')},
         {icon:'settings', label:'Preferences', onSelect:()=>setPage('preferences')},
-        {icon:'book', label:'Style guide', onSelect:()=>openGuide && openGuide()},
+        {icon:'book', label:'Design system & style guide', onSelect:()=>openGuide && openGuide()},
         'sep',
         {icon:'external', label:'Sign out', danger:true, onSelect:()=>{}},
       ]}/>

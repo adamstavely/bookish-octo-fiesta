@@ -216,10 +216,9 @@ function TgPackageViewer({s, pkgId, go, flash}){
             {fileOpen && <div role="separator" aria-orientation="vertical" aria-label="Resize package panel" aria-valuenow={leftW} aria-valuemin={340} aria-valuemax={640} tabIndex={0}
               onMouseDown={startDrag} onKeyDown={keyResize} className="pk-resize" style={{right:-4}}><span></span></div>}
             <div style={{display:'flex',alignItems:'flex-end',borderBottom:'1px solid var(--border)',padding:'0 var(--space-2) 0 var(--space-3)'}}>
-              <div role="tablist" aria-label="Package" className="pk-tabs" style={{flex:1}}>
-                {[['details','Details'],...PK_REPORTS].map(([id,lb])=>(
-                  <button key={id} role="tab" aria-selected={tab===id} className={'pk-tab'+(tab===id?' is-on':'')} onClick={()=>setTab(id)}>
-                    {lb}{id==='details' && detailsDot && <span className="pk-dot" aria-label="new"></span>}</button>))}
+              <div className="seg-host">
+                <SegControl variant="underline" tabs label="Package" value={tab} onChange={setTab}
+                  options={[['details','Details'],...PK_REPORTS].map(([id,lb])=>[id, lb, null, null, id==='details' && detailsDot ? {dot:true} : undefined])}/>
               </div>
               <button className="btn btn-ghost btn-icon" style={{marginBottom:'var(--space-1-5)'}} aria-label="Hide package panel" title="Hide package panel" onClick={()=>{ setLeftOpen(false); setFileOpen(true); }}><PanelIcon side="left"/></button>
             </div>
@@ -1596,9 +1595,9 @@ function PkDonovan({pkgId, flash}){
         <div className="pk-msg pk-msg--me">{m.txt}</div></div>;
   return (
     <div style={{flex:1,minHeight:0,display:'flex',flexDirection:'column'}}>
-      <div role="tablist" aria-label="Ask Donovan" className="pk-tabs" style={{padding:'0 var(--space-3)',borderBottom:'1px solid var(--border)'}}>
-        {[['chat','Chat'],...(released?[]:[['drafting','Drafting']]),['history','History']].map(([id,lb])=>(
-          <button key={id} role="tab" aria-selected={tab===id} className={'pk-tab pk-tab--fill'+(tab===id?' is-on':'')} onClick={()=>{ setTab(id); setPast(null); }}>{lb}</button>))}
+      <div className="seg-host" style={{flex:'none',padding:'0 var(--space-3)',borderBottom:'1px solid var(--border)'}}>
+        <SegControl variant="underline" tabs fill label="Ask Donovan" value={tab} onChange={v=>{ setTab(v); setPast(null); }}
+          options={[['chat','Chat'],...(released?[]:[['drafting','Drafting']]),['history','History']]}/>
       </div>
       {tab==='chat' && <>
         {/* D-077: the same "Looking at" chip Ask Donovan shows on other pages, here it opens the file list */}

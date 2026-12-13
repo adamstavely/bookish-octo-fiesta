@@ -343,18 +343,9 @@ function ResultsPage({query, setPage, onSearch}){
       <PageHeader title="Content Explorer" extra={extra} action={actions} setPage={setPage}
         crumbs={[{label:'Search',page:'explore'},{label:'Results for “'+q+'”'}]} wide/>
       {/* type tabs */}
-      <div role="tablist" aria-label="Result types" style={{height:45,display:'flex',alignItems:'flex-end',gap:'var(--space-0-5)',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',overflowX:'auto'}}>
-        {TYPES.map(t=>{
-          const on=tab===t.id;
-          return (
-            <button key={t.id} role="tab" aria-selected={on} onClick={()=>{setTab(t.id); setOpenId(null);}}
-              style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',height:44,padding:'0 var(--space-3)',border:0,borderBottom:'2px solid '+(on?'var(--accent)':'transparent'),background:'transparent',cursor:'pointer',fontFamily:'inherit',
-                fontSize:'var(--text-sm)',fontWeight:on?600:500,color:on?'var(--accent)':'var(--secondary-foreground)',whiteSpace:'nowrap',marginBottom:-1}}>
-              {t.label}
-              {t.id!=='overview' && <span style={{fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',padding:'1px var(--space-1-5)',borderRadius:8,background:on?'var(--accent-subtle)':'var(--secondary)',color:on?'var(--accent)':'var(--muted-foreground)',fontVariantNumeric:'tabular-nums'}}>{typeCount(t).toLocaleString()}</span>}
-            </button>
-          );
-        })}
+      <div className="seg-host" style={{height:45,padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff'}}>
+        <SegControl variant="underline" tabs label="Result types" value={tab} onChange={v=>{ setTab(v); setOpenId(null); }}
+          options={TYPES.map(t=>[t.id, t.label, null, t.id!=='overview' ? typeCount(t).toLocaleString() : null])}/>
       </div>
 
       {tab==='overview'
@@ -435,13 +426,7 @@ function ResultsPage({query, setPage, onSearch}){
                   <select id="rx-sort" value={sort} onChange={e=>setSort(e.target.value)} style={{height:30,borderRadius:7,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontSize:'var(--text-sm)',fontFamily:'inherit',background:'#fff'}}>
                     {RX_SORTS.map(o=><option key={o}>{o}</option>)}
                   </select>
-                  <div role="radiogroup" aria-label="View" style={{display:'flex',gap:'var(--space-0-5)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:8}}>
-                    {RX_VIEWS.map(([id,ic,lb])=>(
-                      <button key={id} role="radio" aria-checked={view===id} aria-label={lb} title={lb} onClick={()=>setView(id)}
-                        style={{width:30,height:24,border:0,borderRadius:6,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',
-                          background:view===id?'#fff':'transparent',color:view===id?'var(--accent)':'var(--muted-foreground)',boxShadow:view===id?'var(--shadow-sm)':'none'}}><Icon name={ic} size={14}/></button>
-                    ))}
-                  </div>
+                  <SegControl iconOnly size="sm" label="View" value={view} onChange={setView} options={RX_VIEWS.map(([id,ic,lb])=>[id,lb,ic])}/>
                 </React.Fragment>}
                 {open && <ResultsMenu stab={stab} setStab={setStab} counts={statusCounts} sort={sort} setSort={setSort} view={view}
                   setView={v=>{ setView(v); if(v!=='card') setOpenId(null); }} bulk={bulk} setBulk={b=>{ setBulk(b); setSel([]); if(b) setOpenId(null); }}/>}
@@ -449,13 +434,9 @@ function ResultsPage({query, setPage, onSearch}){
               </div>
               )}
               {!open && (
-                <div role="tablist" aria-label="Review status" style={{display:'flex',gap:'var(--space-0-5)',padding:'0 var(--space-3)'}}>
-                  {RX_STATUS_TABS.map(t=>{ const on=stab===t.id; return (
-                    <button key={t.id} role="tab" aria-selected={on} onClick={()=>setStab(t.id)}
-                      style={{height:36,padding:'0 var(--space-2)',border:0,borderBottom:'2px solid '+(on?'var(--accent)':'transparent'),background:'transparent',cursor:'pointer',fontFamily:'inherit',fontSize:'var(--text-sm)',fontWeight:on?600:500,
-                        color:on?'var(--accent)':'var(--secondary-foreground)',marginBottom:-1}}>
-                      {t.label} <span style={{color:on?'var(--accent)':'var(--muted-foreground)',fontWeight:'var(--weight-medium)'}}>{statusCounts[t.id].toLocaleString()}</span>
-                    </button>); })}
+                <div className="seg-host" style={{padding:'0 var(--space-3)'}}>
+                  <SegControl variant="underline" size="sm" tabs label="Review status" value={stab} onChange={setStab}
+                    options={RX_STATUS_TABS.map(t=>[t.id, t.label, null, statusCounts[t.id].toLocaleString()])}/>
                 </div>
               )}
               </div>
@@ -1144,12 +1125,7 @@ function ResultsOverview({q, total, setTab, includes, excludes, setIncludes, set
           <div className="card card-pad">
             <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',marginBottom:'var(--space-3)'}}>
               <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',flex:1}}>What’s in your results</span>
-              <div role="radiogroup" aria-label="Group by" style={{display:'flex',gap:'var(--space-0-5)',background:'var(--seg-track)',padding:'var(--space-1)',borderRadius:8}}>
-                {[['type','Type'],['source','Source'],['folder','Folder']].map(([id,lb])=>(
-                  <button key={id} role="radio" aria-checked={by===id} onClick={()=>setBy(id)} style={{height:26,padding:'0 var(--space-2-5)',border:0,borderRadius:6,cursor:'pointer',fontFamily:'inherit',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',
-                    background:by===id?'#fff':'transparent',color:by===id?'var(--accent)':'var(--secondary-foreground)',boxShadow:by===id?'var(--shadow-sm)':'none'}}>{lb}</button>
-                ))}
-              </div>
+              <SegControl size="sm" label="Group by" value={by} onChange={setBy} options={[['type','Type'],['source','Source'],['folder','Folder']]}/>
             </div>
             <div style={{position:'relative',width:'100%',aspectRatio:W+'/'+H}}>
               {rects.map((r,i)=>(

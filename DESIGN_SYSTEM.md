@@ -1653,20 +1653,39 @@ Variants: `.callout--info`, `.callout--success`, `.callout--warning`, `.callout-
 >     - term chips (click to insert)
 >     - the **machine translation for that segment** with its **confidence score** and a **Copy** button
 >     - the target box
->     - Skip, and Confirm & next
+>     - Skip, and Confirm (labelled just "Confirm" — D-127; it still opens the next segment, per Segment settings)
 >   - **Side panel (340px, can be hidden):** Terms (`LeTermPanel`), Request, History. Ask Donovan is the AI help; there's no AI tab.
 > - **States:** typing makes a segment a draft, and clearing it makes it to do. Submit for QC unlocks when every segment is confirmed; until then the button jumps to the first unconfirmed one. Saves are debounced 500ms, progress is the share confirmed, and the queue's "% confirmed" reads it.
 > - **QC review:** the same editor, read-only, with an Edit switch. **Approve QC** goes to formatting if the request asked for an exact match, otherwise it completes the task. **Return to translator** needs a note, which the translator sees as an orange "QC feedback" banner.
 > - **Keyboard:** ⌘/Ctrl+Enter confirms, Alt+↑/↓ moves between segments.
 > - **Round 2 (D-061):**
 >   - **Units:** pages for documents, messages for SMS and chat, cues for media, and labelled regions for images (Title, Header, Sign, Caption, Footer note, drawn as boxes over the picture).
->   - **Auto-fill ≥85%:** a switch in the segment bar, on by default and remembered. Empty to-do segments with at least 85% confidence get the machine translation as a draft, marked "auto-filled". Turning the switch off clears the ones nobody touched.
+>   - **Auto-fill ≥85%:** a switch, now in Segment settings (D-126), on by default and remembered. Empty to-do segments with at least 85% confidence get the machine translation as a draft, marked "auto-filled". Turning the switch off clears the ones nobody touched.
 >   - **Bulk actions (⋮):** copy the machine translation into the empty segments, or confirm all drafts.
 >   - **Comments:** the translator and the QC reviewer can comment on a single segment. A count shows on closed segments.
 >   - **QC:** in review mode each segment shows "Changes from the machine translation" as a word diff (added words green, removed words struck through).
 >   - **Can't segment:** a centred pane offering Retry segmentation, Translate without segments, or Download the original. Without segments, the translation is one text box; Submit for QC needs some text, and "Try segmenting again" goes back.
 >   - **Translator summary cards:** New tasks · Returned from QC · Due soon · Can't segment.
 >   - **Getting in:** the request panel's task card has Preview and start / Continue translating / Review QC / Open task. The manager queue also gives Preview or Continue on the manager's own translation tasks. Everyone previews their own task before accepting it.
+
+> **Translator speed, batch 2 (D-130, D-131):**
+> - Only **approved** terms are used. Chips are numbered (Alt+1–9) and insert at the cursor. "Propose a term" fills the form from your selection; the request waits for a translation manager.
+> - Requests are reviewed in **Term base → Term requests** (approve, edit, or don't approve with a reason; never your own). Managers get a queue card, hidden at zero. Translators see their requests in the Terms panel.
+> - **Quality checks** (missing term, numbers, untranslated) show under the text box, on rows, in an Issues filter, and in a warning dialog at Submit for QC — warn, don't block.
+> - **Shortcuts** list from "Shortcuts" under the text box or "?".
+
+> **Translator speed, batch 1 (D-128, D-129):**
+> - **Past translation** box above the machine translation (exact or % match, source, Use; fuzzy matches show what changed). Memory reaches only the same matter plus the approved library.
+> - **Repeats** fill as drafts when you confirm; **pre-fill** at task start (exact matches, repeats, ≥85% machine) — always drafts, never confirmed.
+> - Opens at the segment a QC note names, then the first to do.
+> - **Review drafts** screen instead of "Confirm all": read them side by side, Confirm N unlocks at the end of the list.
+> - Confirmed segments show "✓ Confirmed" + Next; editing brings Confirm back.
+
+> **Translation editor round 3 (D-126):**
+> - **Documents show the file, not rebuilt segments.** The left pane is a file viewer (Apryse in production): pages as they are, Page X of N, zoom, hide to a 48px rail (starts hidden below 1280px). Media, images and messages keep their own views.
+> - **Highlights:** active segment strong, others tinted by status; click a highlight to open its segment. A segment that can't be found (no text layer) gets a warning band and a jump to its page.
+> - **Segment settings** (settings icon, `Popover`, saved per translator): Layout · Highlights in the file · Keep the file in step (Off/Follow/Lock scroll) · After Confirm, go to · Auto-fill ≥85%. Live settings go in a popover, not a modal. Keep it to about five.
+> - **Side by side:** original | translation, machine translation under the text box on the open row only; stacks under 560px of column.
 
 > **LE round 3 (D-062):**
 > - **Translator queue tabs:** With me (yours to do now) · In review (you've done your part; QC or formatting has it) · Completed (finished in the last 30 days, newest first, the Due column shows the completion date).
@@ -1784,6 +1803,16 @@ Variants: `.callout--info`, `.callout--success`, `.callout--warning`, `.callout-
 > **File ID (D-115):** wherever a file is named, its 10-character ID shows as a quiet mono tag (`FileUid`), with a copy button in headers and metadata. Searching an exact ID opens that file.
 
 > **Knowledge Share (D-117):** know-how lives in **binders** (owner + Can view / Can add / Can manage for people, my team, everyone). Items are a note first, then the quote with classification band, file, file ID, page and version. Capture from the package viewer's text popup; files with items show "N team notes". Each binder has a numbered, pinned "Start here" path for handover.
+
+> **Toggle groups never overflow (D-118):** every SegControl keeps at least 12px padding each side, then folds options into a ⋮ menu one at a time from the end (the selected option stays visible). It's on by default; icon-only controls don't fold. Rules like this live here; the style guide shows them working.
+
+> **One button-group component (D-119):** every toggle group and tab strip is a `SegControl`, segmented by default or `variant="underline"` for page and panel tabs, so all of them follow the fold rule. Don't hand-build a group of buttons.
+
+> **Narrow space (D-120):** components respond to the width of their container, not the screen. Card headers wrap their actions under the title (the title keeps at least 240px). List rows drop their trailing pill, date or button under the text below 460px. Tables hide `.tbl-opt` columns below 640px and stack each row below 480px. Nothing is ever clipped, and nothing scrolls sideways except the kanban board.
+
+> **Stable tabs (D-125):** nothing above a tab strip changes size when the tab changes. Text that describes the active tab belongs inside that tab's content.
+
+> **Where this lives (D-121):** this file is the design system. In the app, the avatar menu's "Design system & style guide" opens it alongside the live style guide. The decisions log (ds-audit/DECISIONS.md) is in the repo only (D-123).
 > **Click to open (D-091):** clicking quoted text in the file (when you're not selecting) opens the package panel on that report, scrolls the quote into view and gives it the same glow as a new quote. The file tooltip reads "In Findings · source 3 · click to open" and the pointer changes over quoted text.
 > **Linked quotes, round 2 (D-089, replaces the hover rules below):** sourced text has a 2px yellow (`--warning`) underline at rest, in the report (just the quoted words, between the quotation marks) and in the file. Hovering either fills it yellow and fills its partner. Hovering a quote in a report for about 300ms shows its file and version in the center, opening the file pane if it's collapsed and scrolling to the passage; the file stays when you move away.
 > **Linked quotes (D-083):** text in a file that's quoted in a report has a faint accent tint (12%). Hovering it brightens it (32%), shows a small dark tooltip "In Findings · source 3", and tints the matching paragraph in the report if that report is open. Hovering a quoted paragraph in a report tints it and brightens its passage in the file, if that file and version are showing; it never switches files (its tooltip names the file and spot; the footnote in Sources opens it).
