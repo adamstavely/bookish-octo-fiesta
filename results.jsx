@@ -249,13 +249,15 @@ function ResultsPage({query, setPage, onSearch}){
   const [valuing,setValuing]=React.useState(null);      // file id the 'What kind of valuable' dialog is open for
   const [valMeta,setValMeta]=React.useState({});        // id → {type, reasons}
   const [editQ,setEditQ]=React.useState(false);
+  const [parked,setParked]=React.useState([]);     // filters switched off in the Filters chip (D-156)
+  const fOrder=React.useRef({});
   const [qDraft,setQDraft]=React.useState(q);
 
   const all = [...RESULTS, ...RX_EXTRA];
   // folder filter options: active folders first (e.g. one opened from Content Explorer), then the rest
   const folderOpts = [...folders.filter(n=>!SEARCH_FOLDERS.some(f=>f.n===n)).map(n=>({n,count:0})), ...SEARCH_FOLDERS].sort((a,b)=>(folders.includes(b.n)?1:0)-(folders.includes(a.n)?1:0));
   const keywords = [q, ...extraKw];
-  const activeFilterCount = folders.length + ftypes.length + sources.length + review.length + (date!=='Any time'?1:0) + kwOff.length + extraKw.length;
+  const activeFilterCount = folders.length + ftypes.length + sources.length + review.length + (date!=='Any time'?1:0);
   const narrowing = folders.filter(f=>f!=='Finance').length + ftypes.length + sources.length + (date!=='Any time'?1:0) + review.length + extraKw.length + includes.length + excludes.length + (group?1:0);
   const total = Math.max(24, Math.round(1755 * Math.pow(0.64, narrowing)));
   const scale = total/1755;
@@ -312,32 +314,52 @@ function ResultsPage({query, setPage, onSearch}){
   function clearAll(){ setFolders([]); setFtypes([]); setSources([]); setDate('Any time'); setReview([]); setKwOff([]); setExtraKw([]); setIncludes([]); setExcludes([]); setGroup(null); setHf({}); }
   function flash(m){ window.__flash && window.__flash(m); }
 
-  // header: query chips + actions
+  // header (D-156): the search chip is a real search box; applied filters live in one "Filters ▾" chip.
+  // In its menu each filter can be switched off (kept, unticked) and back on, or removed with ×.
   const chips = [
-    ...folders.map(f=>({k:'folder:'+f, label:'Folder', value:f, remove:()=>tg(folders,setFolders,f)})),
-    ...ftypes.map(f=>({k:'type:'+f, label:'Type', value:f, remove:()=>tg(ftypes,setFtypes,f)})),
-    ...sources.map(f=>({k:'src:'+f, label:'Source', value:f, remove:()=>tg(sources,setSources,f)})),
-    ...includes.map(f=>({k:'inc:'+f, label:'Include', value:f, remove:()=>tg(includes,setIncludes,f)})),
-    ...excludes.map(f=>({k:'exc:'+f, label:'Exclude', value:f, remove:()=>tg(excludes,setExcludes,f)})),
-    ...(group?[{k:'grp', label:'Group', value:group, remove:()=>setGroup(null)}]:[]),
-    ...Object.entries(hf).filter(([,v])=>rxHfOn(v)).map(([k,v])=>({k:'hf:'+k, label:RX_COL[k].label, value:rxHfLabel(k,v), remove:()=>setHfKey(k, RX_COL[k].kind==='pick'?[]:'')})),
+    ...folders.map(f=>({k:'folder:'+f, type:'folder', v:f, label:'Folder', value:f, remove:()=>tg(folders,setFolders,f)})),
+    ...ftypes.map(f=>({k:'type:'+f, type:'type', v:f, label:'Type', value:f, remove:()=>tg(ftypes,setFtypes,f)})),
+    ...sources.map(f=>({k:'src:'+f, type:'src', v:f, label:'Source', value:f, remove:()=>tg(sources,setSources,f)})),
+    ...review.map(f=>({k:'rev:'+f, type:'rev', v:f, label:'Review', value:f, remove:()=>tg(review,setReview,f)})),
+    ...(date!=='Any time'?[{k:'date:'+date, type:'date', v:date, label:'Modified', value:date, remove:()=>setDate('Any time')}]:[]),
+    ...includes.map(f=>({k:'inc:'+f, type:'inc', v:f, label:'Include', value:f, remove:()=>tg(includes,setIncludes,f)})),
+    ...excludes.map(f=>({k:'exc:'+f, type:'exc', v:f, label:'Exclude', value:f, remove:()=>tg(excludes,setExcludes,f)})),
+    ...(group?[{k:'grp:'+group, type:'grp', v:group, label:'Group', value:group, remove:()=>setGroup(null)}]:[]),
+    ...Object.entries(hf).filter(([,v])=>rxHfOn(v)).map(([k,v])=>({k:'hf:'+k, type:'hf', col:k, v, label:RX_COL[k].label, value:rxHfLabel(k,v), remove:()=>setHfKey(k, RX_COL[k].kind==='pick'?[]:'')})),
   ];
-  const chipSt = {display:'inline-flex',alignItems:'center',gap:'var(--space-1-5)',height:28,padding:'0 var(--space-1-5) 0 var(--space-2-5)',borderRadius:14,border:'1px solid var(--border)',background:'#fff',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)',whiteSpace:'nowrap',flex:'none'};
-  const chipX = (label,fn)=><button onClick={fn} aria-label={'Remove '+label} style={{border:0,background:'transparent',cursor:'pointer',padding:'var(--space-0-5)',display:'flex',color:'var(--muted-foreground)',borderRadius:10}}><Icon name="x" size={13}/></button>;
+  const restore = c=>({folder:()=>setFolders(x=>[...x,c.v]), type:()=>setFtypes(x=>[...x,c.v]), src:()=>setSources(x=>[...x,c.v]), rev:()=>setReview(x=>[...x,c.v]),
+    date:()=>setDate(c.v), inc:()=>setIncludes(x=>[...x,c.v]), exc:()=>setExcludes(x=>[...x,c.v]), grp:()=>setGroup(c.v), hf:()=>setHfKey(c.col, c.v)}[c.type])();
+  const liveKeys = new Set(chips.map(c=>c.k));
+  const parkedNow = parked.filter(c=>!liveKeys.has(c.k));
+  const allF = [...chips.map(c=>({...c, on:true})), ...parkedNow.map(c=>({...c, on:false}))]
+    .sort((a,b)=>(fOrder.current[a.k] ?? 1e9) - (fOrder.current[b.k] ?? 1e9));
+  allF.forEach(c=>{ if(!(c.k in fOrder.current)) fOrder.current[c.k] = Object.keys(fOrder.current).length; });
+  function switchF(c){ if(c.on){ c.remove(); setParked(p=>[...p.filter(x=>x.k!==c.k), c]); } else { restore(c); setParked(p=>p.filter(x=>x.k!==c.k)); } }
+  function dropF(c){ if(c.on) c.remove(); setParked(p=>p.filter(x=>x.k!==c.k)); }
   const extra = (
-    <div style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',minWidth:0,overflow:'hidden'}}>
-      <span style={{...chipSt,borderColor:'var(--accent)',background:'var(--accent-subtle)',color:'var(--accent)'}}>
+    <div className="rx-hchips">
+      <label className="chip on rx-qchip" title={q}>
         <Icon name="search" size={13}/>
-        {editQ
-          ? <input autoFocus aria-label="Edit search" value={qDraft} onChange={e=>setQDraft(e.target.value)} onBlur={()=>setEditQ(false)}
-              onKeyDown={e=>{ if(e.key==='Enter'){ setEditQ(false); onSearch&&onSearch(qDraft); } if(e.key==='Escape') setEditQ(false); }}
-              style={{border:0,outline:'none',background:'transparent',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--accent)',width:120,fontFamily:'inherit'}}/>
-          : <button onClick={()=>{setQDraft(q);setEditQ(true);}} title="Edit search" style={{border:0,background:'transparent',padding:0,cursor:'pointer',fontFamily:'inherit',fontSize:'var(--text-sm)',color:'var(--accent)'}}>Search <b style={{fontWeight:'var(--weight-semibold)'}}>{q}</b></button>}
-        {chipX('search',()=>setPage('explore'))}
-      </span>
-      {chips.map(c=>(
-        <span key={c.k} style={chipSt}><span className="muted">{c.label}</span><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{c.value}</b>{chipX(c.label+' '+c.value,c.remove)}</span>
-      ))}
+        <input aria-label="Search" style={{width:Math.min(Math.max((editQ?qDraft:q).length+1, 8), editQ?40:26)+'ch'}} value={editQ?qDraft:q} onFocus={()=>{ setQDraft(q); setEditQ(true); }} onChange={e=>setQDraft(e.target.value)}
+          onBlur={()=>setEditQ(false)} onKeyDown={e=>{ if(e.key==='Enter'){ e.currentTarget.blur(); qDraft.trim() && qDraft!==q && onSearch && onSearch(qDraft.trim()); } if(e.key==='Escape'){ setQDraft(q); e.currentTarget.blur(); } }}/>
+        <button className="chip__x" aria-label="Clear the search" onMouseDown={e=>e.preventDefault()} onClick={()=>setPage('explore')}><Icon name="x" size={12}/></button>
+      </label>
+      {allF.length>0 && <Popover label="Applied filters" width={320} align="start" trigger={({props})=>{ const on = allF.filter(c=>c.on).length;
+          return <button {...props} className={'chip'+(on?' on':'')} aria-label={'Filters: '+on+' on'+(on<allF.length?' of '+allF.length:'')}>
+            Filters <b className="rx-fchip__n">{on<allF.length ? on+' of '+allF.length : on}</b><Icon name="chevron_down" size={12}/></button>; }}>
+        {close=>(
+          <div className="rx-fmenu">
+            <div className="rx-fmenu__h">Applied filters<span className="muted"> · untick to switch one off</span></div>
+            <ul className="rx-fmenu__list">
+              {allF.map(c=>(
+                <li key={c.k} className={'rx-fmenu__row'+(c.on?'':' is-off')}>
+                  <label><input type="checkbox" checked={c.on} onChange={()=>switchF(c)}/><span className="muted">{c.label}</span><b>{c.value}</b></label>
+                  <button className="btn btn-ghost btn-icon btn-sm rx-fmenu__x" aria-label={'Remove '+c.label+' '+c.value} title="Remove" onClick={()=>dropF(c)}><Icon name="x" size={13}/></button>
+                </li>))}
+            </ul>
+            <div className="rx-fmenu__foot"><button className="btn btn-ghost" onClick={()=>{ clearAll(); setParked([]); close(true); }}>Clear all</button></div>
+          </div>)}
+      </Popover>}
     </div>
   );
   const actions = (
@@ -355,7 +377,7 @@ function ResultsPage({query, setPage, onSearch}){
   return (
     <div>
       <PageHeader title="Content Explorer" extra={extra} action={actions} setPage={setPage}
-        crumbs={[{label:'Search',page:'explore'},{label:'Results for “'+q+'”'}]} wide/>
+        crumbs={[{label:'Search',page:'explore'},{label:'Results'}]} wide/>
       {/* type tabs */}
       <div className="seg-host" style={{height:45,padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff'}}>
         <SegControl variant="underline" tabs label="Result types" value={tab} onChange={v=>{ setTab(v); setOpenId(null); }}
@@ -385,22 +407,6 @@ function ResultsPage({query, setPage, onSearch}){
               <div style={{flex:1,overflowY:'auto',padding:'var(--space-1) var(--space-4) var(--space-3)'}}>
                 <div className="eyebrow" style={{margin:'var(--space-2) 0 var(--space-0-5)'}}>Common filters</div>
                 {[
-                  {id:'kw', title:'Keywords', icon:'search', count:keywords.filter(k=>!kwOff.includes(k)).length, body:(
-                    <div>
-                      <div style={{display:'flex',flexWrap:'wrap',gap:'var(--space-1-5)'}}>
-                        {keywords.map(k=>{ const on=!kwOff.includes(k); return (
-                          <button key={k} onClick={()=>tg(kwOff,setKwOff,k)} aria-pressed={on}
-                            style={{display:'inline-flex',alignItems:'center',gap:'var(--space-1-5)',height:28,padding:'0 var(--space-2-5)',borderRadius:14,cursor:'pointer',fontFamily:'inherit',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',
-                              border:'1px solid '+(on?'var(--accent)':'var(--border)'),background:on?'var(--accent-subtle)':'#fff',color:on?'var(--accent)':'var(--muted-foreground)'}}>
-                            <span style={{width:6,height:6,borderRadius:'50%',background:on?'var(--accent)':'var(--border-strong)'}}></span>{k}
-                            <span style={{fontWeight:'var(--weight-medium)'}}>{Math.round(total*(k===q?1:.3)).toLocaleString()}</span>
-                          </button>); })}
-                      </div>
-                      <input aria-label="Add keyword" value={kwDraft} onChange={e=>setKwDraft(e.target.value)} placeholder="Add keyword, press Enter"
-                        onKeyDown={e=>{ if(e.key==='Enter'&&kwDraft.trim()){ setExtraKw(x=>[...x,kwDraft.trim()]); setKwDraft(''); } }}
-                        style={{width:'100%',height:32,marginTop:'var(--space-2)',borderRadius:7,border:'1px solid var(--border-strong)',padding:'0 var(--space-2-5)',fontSize:'var(--text-sm)',fontFamily:'inherit'}}/>
-                      <p className="muted" style={{fontSize:'var(--text-xs)',lineHeight:1.45,margin:'var(--space-1-5) 0 0'}}>Words from your search. Click one to switch it off or on; the number is how many files contain it.</p>
-                    </div>)},
                   {id:'date', title:'Date modified', icon:'calendar', count:date!=='Any time'?1:0, body:(
                     <div role="radiogroup" aria-label="Date modified">{RX_DATES.map(d=>(
                       <label key={d} style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',padding:'var(--space-1-5) 0',cursor:'pointer',fontSize:'var(--text-sm)',color:date===d?'var(--foreground)':'var(--secondary-foreground)',fontWeight:date===d?600:400}}>

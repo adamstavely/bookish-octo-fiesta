@@ -1779,3 +1779,25 @@ body.is-pane-drag iframe{pointer-events:none}
 .po-nudge--left::before{right:auto;left:18px}
 .po-more{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:var(--space-1-5);height:36px;padding:0 var(--space-4);border:0;border-radius:999px;background:var(--foreground);color:#fff;font:inherit;font-size:var(--text-sm);font-weight:var(--weight-semibold);cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.18),var(--shadow-lg)}
 .po-more:focus-visible{outline:2px solid #9DC2FF;outline-offset:2px}
+
+/* D-156 Content Explorer header: search chip as a search box; one Filters chip with a menu */
+.rx-hchips{display:flex;align-items:center;gap:var(--space-1-5);min-width:0}
+.rx-qchip{cursor:text;max-width:260px;flex:0 1 auto;min-width:0;padding-right:var(--space-2)}
+.rx-qchip > svg{flex:none}
+.rx-qchip input{border:0;outline:none;background:transparent;font:inherit;font-size:var(--text-xs);font-weight:var(--weight-semibold);color:inherit;min-width:0;max-width:100%;text-overflow:ellipsis;padding:0}
+.rx-qchip:focus-within{max-width:380px;box-shadow:0 0 0 2px var(--ring)}
+.rx-qchip .chip__x{margin-right:0}
+.rx-fchip__n{font-weight:var(--weight-semibold)}
+.rx-fmenu{padding:var(--space-2) 0}
+.rx-fmenu__h{font-size:var(--text-xs);font-weight:var(--weight-semibold);padding:var(--space-1) var(--space-3) var(--space-2);color:var(--foreground)}
+.rx-fmenu__h .muted{font-weight:400}
+.rx-fmenu__list{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+.rx-fmenu__row{display:flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2) 0 var(--space-3)}
+.rx-fmenu__row:hover{background:var(--background)}
+.rx-fmenu__row label{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) 0;font-size:var(--text-sm);cursor:pointer}
+.rx-fmenu__row label input{accent-color:var(--accent);margin:0;flex:none}
+.rx-fmenu__row label b{font-weight:var(--weight-semibold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rx-fmenu__row.is-off label b{color:var(--muted-foreground);font-weight:var(--weight-medium)}
+.rx-fmenu__x{opacity:0}
+.rx-fmenu__row:hover .rx-fmenu__x,.rx-fmenu__x:focus-visible{opacity:1}
+.rx-fmenu__foot{border-top:1px solid var(--border);margin-top:var(--space-1);padding:var(--space-2) var(--space-2) 0}
