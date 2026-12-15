@@ -122,16 +122,15 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
         <div className="page" style={{paddingTop:'var(--space-6)'}}>
           {/* browse bar */}
           <div style={{display:'flex',alignItems:'center',gap:'var(--space-3-5)',flexWrap:'wrap',marginBottom:'var(--space-5)'}}>
-            <div data-tour="explore-browse" style={{minWidth:0,maxWidth:'100%'}}>
+            {/* D-147: the host takes the row's free space, so the toggle measures real room and only folds into ⋮ when it truly runs out */}
+            <div data-tour="explore-browse" style={{flex:'1 1 auto',minWidth:0,maxWidth:'100%',display:'flex'}}>
               <SegControl tabs label="Browse" value={browse} onChange={setBrowse}
                 options={[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>[b,b,ic])}/>
             </div>
-            <div style={{flex:1}}></div>
             {browse!=='Searches' && browse!=='Map' && <React.Fragment>
             {browse==='Folders'
               ? <FolderFilters value={folderF} onChange={setFolderF}/>
-              : <button onClick={()=>setFavOnly(v=>!v)} aria-pressed={favOnly} className={'chip'+(favOnly?' on':'')}>Favorites
-                </button>}
+              : <button onClick={()=>setFavOnly(v=>!v)} aria-pressed={favOnly} className="btn btn-secondary"><Icon name={favOnly?'star_fill':'star'} size={15}/>Favorites</button>}
             <SegControl iconOnly label="Layout" value={gv} onChange={setGv} options={[['card','Card view','grid'],['list','List view','list'],...(browse==='Folders'?[['expanded','Expanded view','layers']]:[])]}/>
             <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',height:34,padding:'0 var(--space-3)',width:230,border:'1px solid var(--border-strong)',background:'#fff',borderRadius:8}}>
               <Icon name="search" size={15} style={{color:'var(--muted-foreground)'}}/>

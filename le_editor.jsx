@@ -142,7 +142,14 @@ function leQa(s, hits){
   const out = [], tgt = (s.target||'').trim(); if(!tgt) return out;
   const low = tgt.toLowerCase();
   hits.forEach(h=>{ const want = h.tgt.replace(/\s*\(.*\)\s*$/,'').trim();
-    if(!low.includes(want.toLowerCase())) out.push({kind:'term', text:'“'+h.src+'” should be “'+want+'”', fix:want}); });
+    const ok = [want, ...(h.also||[]).map(a=>a.t)].some(x=>low.includes(x.toLowerCase()));   // an acceptable alternative counts (D-133)
+    if(!ok) out.push({kind:'term', text:'“'+h.src+'” should be “'+want+'”', fix:want, termId:h.id});
+    // a lower-ranked glossary's answer (D-134): say which glossary wins here
+    (h.other||[]).filter(o=>o.tgt.toLowerCase()!==want.toLowerCase() && low.includes(o.tgt.toLowerCase()) && !ok).forEach(o=>
+      out.push({kind:'note', text:o.from+' says “'+o.tgt+'”. '+(h.from||'This matter')+' says “'+want+'”, shown first here.', fix:want, termId:h.id}));
+    [...(h.avoid||[]).map(a=>a.t), ...(h.seen||[]).filter(x=>x!==want && x!==h.src)].forEach(bad=>{
+      if(new RegExp('(^|[^\\p{L}])'+bad.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}])','iu').test(tgt))
+        out.push({kind:'avoid', text:'Don’t use “'+bad+'”: write “'+want+'”', termId:h.id}); }); });
   const a = leNums(s.src), b = leNums(tgt);
   a.filter(n=>!b.includes(n)).forEach(n=>out.push({kind:'number', text:n+' is in the original but not in the translation'}));
   b.filter(n=>!a.includes(n)).forEach(n=>out.push({kind:'number', text:n+' is in the translation but not in the original'}));
@@ -188,12 +195,15 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
     const k = Math.round(base.length*(t.progress||0)/100); base = base.map((s,i)=>i<k ? {...s, target:s.mt, status:'confirmed'} : s);
     base = lePrefill(item, leSeedFix(t, base));   // D-128
     return autofill ? leAutofill(base) : base; });
-  const [commenting,setCommenting] = React.useState(false);
-  const [comment,setComment] = React.useState('');
+  const cm = useLeComments(item, segs);   // D-148
+  const narrow = useLeNarrow();
   const [freeText,setFreeText] = React.useState(()=> t && t.freeText || '');
   const [active,setActive] = React.useState(()=>leResume(segs, t));   // D-128: open where the work is
   const [reviewing,setReviewing] = React.useState(false);
   const treqs = useTermReqs();   // approved terms only (D-130)
+  useTb();   // re-render when the term base changes (D-133)
+  React.useEffect(()=>{ item && tbEnsureMatter(item.caseId, t && t.assignee); },[]);
+  React.useEffect(()=>{ window.__le2Current = item ? {id:item.id, n} : null; },[]);   // lets the term base come back to this task (D-140)   // a matter's glossary exists from its first task (D-135)
   const [termPrefill,setTermPrefill] = React.useState(null);
   const [keysOpen,setKeysOpen] = React.useState(false);
   const [gate,setGate] = React.useState(false);   // Submit for QC with open issues
@@ -206,6 +216,9 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
   const docRef = React.useRef(null);
   const ignore = React.useRef({list:0, doc:0});   // lock scroll: skip the echo of our own scrolling
   const [sideTab,setSideTab] = React.useState('terms');
+  function openSide(tab){ setSideTab(tab); setSide(true); }
+  function goFromComment(i){ setFilter('all'); setReviewing(false); go(i); if(narrow) setSide(false);
+    setTimeout(()=>{ const el = listRef.current && listRef.current.querySelector('[data-idx="'+i+'"]'); el && el.scrollIntoView({block:'center', behavior:'smooth'}); }, 60); }
   const [srcTab,setSrcTab] = React.useState('original');
   const [reviewEdit,setReviewEdit] = React.useState(false);
   const [returning,setReturning] = React.useState(false);
@@ -224,7 +237,6 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
       return s; });
       persist(nx); flash && flash(c ? (kind==='copy' ? 'Copied the machine translation into '+c+' '+unit+(c===1?'':'s') : 'Confirmed '+c+' draft'+(c===1?'':'s')) : 'Nothing to change'); return nx; });
   }
-  function addComment(i){ const txt = comment.trim(); if(!txt) return; change(i, {comments:[...(segs[i].comments||[]), {by:LE_ME, text:txt, t:Date.now()}]}); setComment(''); }
   const dirty = React.useRef(false), saveT = React.useRef(null);
   const segsRef = React.useRef(segs), itemRef = React.useRef(item);   // the latest, for saves that run after a render
   segsRef.current = segs; itemRef.current = item;
@@ -253,6 +265,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
     setTarget(i, pre+sp1+text+sp2+post);
     requestAnimationFrame(()=>{ const e2 = document.getElementById('lew-t-'+s0.id); if(e2){ const c = (pre+sp1+text).length; e2.focus(); e2.setSelectionRange(c,c); } }); }
   function confirm(i){ if(!segs[i] || !segs[i].target.trim()) return;
+    issuesOf(segs[i]).filter(q=>q.kind==='term').forEach(q=>tbStat(q.termId,'miss'));   // feeds "How it's doing" in the term base (D-133)
     // confirming fills identical sentences that are empty (or still hold an older repeat) as drafts (D-128)
     const tgt = segs[i].target; let reps = 0;
     const nx = segs.map((x,k)=>{ if(k===i) return {...x, status:'confirmed'};
@@ -266,7 +279,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
       let k = segs.findIndex((s,j)=>j>i && open(j)); if(k<0) k = segs.findIndex((s,j)=>open(j));
       go(k<0 ? i+1 : k);
     } else go(i+1); }
-  function go(i){ const max = segs.length-1; setActive(Math.max(0, Math.min(max, i))); setCommenting(false); setComment(''); }
+  function go(i){ const max = segs.length-1; setActive(Math.max(0, Math.min(max, i))); }
   function pick(i){ if(filter!=='all' && segs[i] && segs[i].status!==filter) setFilter('all'); go(i); }
   React.useEffect(()=>{ const el = listRef.current && listRef.current.querySelector('[data-active="1"]'); if(!el) return;
     ignore.current.list = Date.now()+400; el.scrollIntoView({block:'nearest', behavior:'smooth'}); },[active]);
@@ -289,8 +302,9 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
     action={<button className="btn btn-secondary" onClick={onBack}><Icon name="chevron_left" size={15}/>{backTo}</button>}/></div></div>;
 
   const done = segs.filter(s=>s.status==='confirmed').length, drafts = segs.filter(s=>s.status==='draft').length, todo = segs.length-done-drafts;
-  const terms = leTermsFor(item.lang, treqs);
-  const issuesOf = s=>leQa(s, termsIn(s.src));
+  const terms = leTermsFor(item.lang, treqs, item.caseId);
+  const issuesOf = s=>leQa(s, termsIn(s.src)).filter(q=>q.kind!=='note');   // notes about other glossaries aren't issues (D-137)
+  const notesOf = s=>leQa(s, termsIn(s.src)).filter(q=>q.kind==='note');
   const issueIx = segs.map((s,i)=>issuesOf(s).length ? i : -1).filter(i=>i>=0);
   const shown = segs.map((s,i)=>[s,i]).filter(([s,i])=>filter==='all' || (filter==='issues' ? issueIx.includes(i) : s.status===filter));
   function termsIn(src){ return terms.filter(x=>src.toLowerCase().includes(x.src.toLowerCase())); }
@@ -325,7 +339,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
     if((e.metaKey||e.ctrlKey) && e.key==='Enter'){ e.preventDefault(); if(canEdit) confirm(active); }
     else if(e.altKey && e.key==='ArrowDown'){ e.preventDefault(); go(active+1); }
     else if(e.altKey && e.key==='ArrowUp'){ e.preventDefault(); go(active-1); }
-    else if(e.altKey && /^Digit[1-9]$/.test(e.code)){ const h = termsIn(segs[active].src)[+e.code.slice(5)-1]; if(h && canEdit){ e.preventDefault(); insertAt(active, h.tgt.replace(/\s*\(.*\)\s*$/,'')); } }
+    else if(e.altKey && /^Digit[1-9]$/.test(e.code)){ const h = termsIn(segs[active].src)[+e.code.slice(5)-1]; if(h && canEdit){ e.preventDefault(); insertAt(active, h.tgt.replace(/\s*\(.*\)\s*$/,'')); tbStat(h.id,'ins'); } }
     else if(e.altKey && e.code==='KeyM'){ if(canEdit){ e.preventDefault(); setTarget(active, segs[active].mt); } }
     else if(e.altKey && e.code==='KeyP'){ const m = leTmMatch(item, segs[active].src); if(m && canEdit){ e.preventDefault(); setTarget(active, m.tgt); } }
     else if(e.altKey && e.code==='KeyI'){ e.preventDefault(); const k = issueIx.find(x=>x>active); const to = k!=null ? k : issueIx[0]; if(to!=null){ setReviewing(false); go(to); } }
@@ -367,7 +381,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
       <div className="lew">
         {header}
         <div className="lew-preview">
-          <aside className="lew-preview__left">
+          <aside className="lew-preview__left"><PaneResizer k="lew-preview" vname="--lew-prev" edge="right" min={320} max={760} maxPct={0.6} label="Resize the task summary"/>
             <div className="lew-callout">
               <div className="lew-callout__eyebrow">Assigned to you · not started</div>
               <div className="lew-callout__title">{scope}</div>
@@ -398,7 +412,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
       {statusLine && <div className="lew-status" role="status"><Icon name="info" size={15}/>{statusLine}
         {canReview && <button className="btn btn-ghost" style={{marginLeft:'auto'}} onClick={()=>setReviewEdit(v=>!v)}><Icon name={reviewEdit?'eye':'pen'} size={14}/>{reviewEdit?'Stop editing':'Edit'}</button>}</div>}
       {t.qcNote && t.stage==='translation' && <div className="lew-feedback" role="status"><Icon name="undo" size={15}/><div><b>QC feedback from {(LE_TEAM_BY_ID[t.qcNote.by]||{name:'the reviewer'}).name}:</b> {t.qcNote.text}</div></div>}
-      <div className={'lew-grid'+(side?'':' lew-grid--noside')+(docMode && !segFail && !free?' lew-grid--doc'+(fileOpen?'':' lew-grid--rail'):'')}>
+      <div className={'lew-grid'+(side && !narrow?'':' lew-grid--noside')+(docMode && !segFail && !free?' lew-grid--doc'+(fileOpen?'':' lew-grid--rail'):'')}>
         {/* source: documents get the file viewer (D-126); media, images and messages keep their own views */}
         {docMode && !segFail && !free ? (fileOpen
           ? <LeDocViewer item={item} segs={segs} active={active} hl={set.hl} follow={set.sync!=='off'} onPick={pick}
@@ -406,7 +420,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
           : <aside className="lew-rail" aria-label="File">
               <button className="btn btn-ghost btn-icon" aria-label="Show the file" title="Show the file" onClick={()=>setFileOpen(true)}><Icon name="file" size={17}/></button>
             </aside>) : (
-        <section className="lew-src" aria-label="Source">
+        <section className="lew-src" aria-label="Source"><PaneResizer k="lew-file" vname="--lew-a" edge="right" min={260} max={900} maxPct={0.55} label="Resize the source panel"/>
           <div className="lew-bar">
             <SegControl size="sm" label="Source view" value={srcTab} onChange={setSrcTab} options={[['original','Original · '+item.lang],['machine','Machine translation']]}/>
             <span className="muted" style={{fontSize:'var(--text-xs)',marginLeft:'auto'}}>{scope}</span>
@@ -474,18 +488,17 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
         ) : (
         <section className="lew-work" aria-label="Segments">
           <div className="lew-bar">
-            {reviewing ? <b style={{fontSize:'var(--text-sm)',whiteSpace:'nowrap'}}>Review drafts</b> : <SegControl size="sm" label="Show" value={filter} onChange={setFilter}
-              options={[['all','All',null,segs.length],['todo','To do',null,todo],['draft','Draft',null,drafts],['confirmed','Confirmed',null,done],...(issueIx.length||filter==='issues'?[['issues','Issues',null,issueIx.length]]:[])]}/>}
+            {reviewing ? <b style={{fontSize:'var(--text-sm)',whiteSpace:'nowrap'}}>Review drafts</b> : <div className="lew-bar__seg">{/* D-148: never more than 40% of the bar; folds into ⋮ past that */}
+              <SegControl size="sm" label="Show" value={filter} onChange={setFilter}
+              options={[['all','All',null,segs.length],['todo','To do',null,todo],['draft','Draft',null,drafts],['confirmed','Confirmed',null,done],...(issueIx.length||filter==='issues'?[['issues','Issues',null,issueIx.length]]:[])]}/></div>}
             <div className="lew-progress" title={done+' of '+segs.length+' confirmed'}>
               <span className="muted" style={{fontSize:'var(--text-xs)',whiteSpace:'nowrap'}}>{done} of {segs.length} confirmed</span>
               <span className="lew-progress__bar"><span style={{width:(done/segs.length*100)+'%'}}/></span>
             </div>
-            {canEdit && drafts>0 && !reviewing && <button className="btn btn-ghost btn-sm" onClick={()=>setReviewing(true)} title={'Read your '+drafts+' draft'+(drafts===1?'':'s')+' together, then confirm them'}><Icon name="check" size={15}/>Review drafts<span className="lew-count">{drafts}</span></button>}
             <LeSegSettings set={set} upSet={upSet} unit={unit} doc={docMode} autofill={mineToTranslate && !preview ? {on:autofill, set:setAutofill} : null}/>
             {canEdit && <Menu label="Bulk actions" width={280} align="end" trigger={({props})=><button {...props} className="btn btn-ghost btn-icon" aria-label="Bulk actions" title="Bulk actions"><Icon name="dots-vertical" size={16}/></button>}
               items={[{icon:'copy', label:'Copy machine translation into empty '+unit+'s', description:todo+' to do', onSelect:()=>bulk('copy')},
                       {icon:'check', label:'Review and confirm drafts', description:drafts+' draft'+(drafts===1?'':'s')+' to read', onSelect:()=>setReviewing(true)}]}/>}
-            <button className="btn btn-ghost btn-icon" aria-label={side?'Hide side panel':'Show side panel'} title={side?'Hide side panel':'Show side panel'} aria-pressed={side} onClick={()=>setSide(v=>!v)}><Icon name="columns" size={16}/></button>
           </div>
           {reviewing ? <LeReview segs={segs} item={item} unit={unit} issuesOf={issuesOf} onBack={()=>setReviewing(false)}
               onOpen={i=>{ setReviewing(false); setFilter('all'); go(i); }}
@@ -508,8 +521,8 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
               const srcCol = <div className="lew-seg__col">
                   <div className="lew-src-box" dir={LE_RTL[item.lang]?'rtl':'ltr'}><LeHl text={s.src} terms={hits}/></div>
                   {(hits.length>0 || canEdit) && <div className="lew-terms"><span className="muted" style={{fontSize:'var(--text-xs)'}}>Terms</span>
-                    {hits.map((h,k)=><button key={h.src} className="chip" disabled={!canEdit} onMouseDown={e=>e.preventDefault()} onClick={()=>insertAt(i, h.tgt.replace(/\s*\(.*\)\s*$/,''))}
-                      title={canEdit?'Insert “'+h.tgt+'” at the cursor'+(k<9?' (Alt+'+(k+1)+')':''):undefined}>{canEdit && k<9 && <kbd className="lew-kbd">{k+1}</kbd>}{h.src} → {h.tgt}</button>)}
+                    {hits.map((h,k)=><button key={h.src} className="chip" disabled={!canEdit} onMouseDown={e=>e.preventDefault()} onClick={()=>{ insertAt(i, h.tgt.replace(/\s*\(.*\)\s*$/,'')); tbStat(h.id,'ins'); }}
+                      title={(canEdit?'Insert “'+h.tgt+'” at the cursor'+(k<9?' (Alt+'+(k+1)+')':''):h.tgt)+' · from '+h.from+((h.other||[]).length?' · '+h.other.map(o=>o.from+' says “'+o.tgt+'”').join(' · '):'')}>{canEdit && k<9 && <kbd className="lew-kbd">{k+1}</kbd>}{h.src} → {h.tgt}{(h.other||[]).length>0 && <span className="lew-chip-other" aria-label={'Other glossaries disagree'}>≠</span>}</button>)}
                     {hits.length===0 && <span className="muted" style={{fontSize:'var(--text-xs)'}}>None in this {unit}.</span>}
                     {canEdit && <button className="btn btn-ghost btn-sm lew-terms__add" onMouseDown={e=>e.preventDefault()}
                       onClick={()=>{ const sel = String(window.getSelection()||'').trim(); setTermPrefill({src:s.src.includes(sel)?sel:'', ctx:s.src}); setSideTab('terms'); setSide(true); }}
@@ -523,7 +536,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
                       {canEdit && <button className="btn btn-ghost lew-mt__copy" onClick={()=>setTarget(i, s.mt)} title="Alt+M"><Icon name="copy" size={14}/>Copy</button>}</div>
                     <div className="lew-mt__text">{s.mt}</div>
                   </div>;
-              const tm = leTmMatch(item, s.src), issues = issuesOf(s);
+              const tm = leTmMatch(item, s.src), issues = issuesOf(s), notes = notesOf(s);
               const tmBox = tm && <div className="lew-mt lew-tm">
                     <div className="lew-mt__head"><span className="lew-mt__label">Past translation</span>
                       <span className="attr attr--sm" style={tm.pct===100?{color:'var(--success-foreground)'}:undefined}>{tm.pct===100?'Exact match':tm.pct+'% match'}</span>
@@ -538,6 +551,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
                     onChange={e=>setTarget(i, e.target.value)} placeholder={canEdit?'Type the English, or copy the machine translation and edit it':'Not translated yet'}/>
                   {issues.length>0 && <ul className="lew-qa" aria-label="Issues">{issues.map((q,k)=><li key={k}><Icon name="alert" size={14}/><span>{q.text}</span>
                     {q.fix && canEdit && <button className="btn btn-ghost btn-sm" onMouseDown={e=>e.preventDefault()} onClick={()=>insertAt(i, q.fix)}>Insert “{q.fix}”</button>}</li>)}</ul>}
+                  {notes.length>0 && <ul className="lew-notes" aria-label="Notes">{notes.map((q,k)=><li key={k}><Icon name="info" size={13}/><span>{q.text}</span></li>)}</ul>}
                 </React.Fragment>;
               const diffBox = canReview && !reviewEdit && <div className="lew-diff"><div className="lew-mt__label">Changes from the machine translation</div><LeDiff mt={s.mt} target={s.target}/></div>;
               return (
@@ -553,16 +567,13 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
                     ? <div className="lew-seg__pair">{srcCol}<div className="lew-seg__col">{targetBox}{tmBox}{mtBox}</div></div>
                     : <React.Fragment>{srcCol}{tmBox}{mtBox}{targetBox}</React.Fragment>}
                   {diffBox}
-                  {((s.comments||[]).length>0 || commenting) && <div className="lew-comments">
-                    {(s.comments||[]).map((c,k)=><div key={k} className="lew-comment"><span className="lew-comment__who">{(LE_TEAM_BY_ID[c.by]||{name:c.by}).name} · {leAgo(c.t)}</span>{c.text}</div>)}
-                    {commenting && canComment && <div className="lew-comment__add">
-                      <input className="tr-input" autoFocus value={comment} onChange={e=>setComment(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); addComment(i); } if(e.key==='Escape') setCommenting(false); }}
-                        placeholder={'Comment on this '+unit} aria-label={'Comment on this '+unit}/>
-                      <button className="btn btn-secondary" disabled={!comment.trim()} onClick={()=>addComment(i)}><Icon name="send" size={15}/>Add</button></div>}
-                  </div>}
                   <div className="lew-seg__foot">
                     <span className="muted" style={{fontSize:'var(--text-xs)'}}>{leSegWords(s.target)} words{canEdit?' · ⌘/Ctrl+Enter to confirm · ':''}{canEdit && <button className="linkish lew-keys-link" onClick={()=>setKeysOpen(true)}>Shortcuts</button>}</span>
-                    {canComment && <button className="btn btn-ghost" onClick={()=>setCommenting(v=>!v)} aria-pressed={commenting}><Icon name="comment" size={14}/>Comment</button>}
+                    {(canComment || cm.chain(i).length>0) && (()=>{ const n = cm.chain(i).length, isNew = cm.unread(i, cm.chain(i));
+                      return <Popover label={'Comments on '+unit+' '+(i+1)} width={380} align="start" trigger={({props})=>
+                        <button {...props} className="btn btn-ghost lew-cbtn" aria-label={'Comments on this '+unit+(n?', '+n:'')+(isNew?', new':'')}>
+                          <span className="lew-cbtn__ic"><Icon name="comment" size={14}/>{isNew && <span className="lew-dot" aria-hidden="true"></span>}</span>Comment{n>0 && <span className="lew-count">{n}</span>}</button>}>
+                        {()=><LeCmtPop i={i} s={s} unit={unit} cm={cm} canComment={canComment}/>}</Popover>; })()}
                     {canEdit && (s.status==='confirmed'
                       // D-129: confirmed shows a status, not a button; editing the text makes it a draft and Confirm comes back
                       ? <><span className="lew-done" role="status" style={{marginLeft:'auto'}}><Icon name="check" size={15}/>Confirmed</span>
@@ -575,12 +586,22 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
           </div>}
         </section>)}
         {/* side panel */}
-        {side && <aside className="lew-side" aria-label="Task panel">
-          <div className="lew-bar"><SegControl size="sm" tabs label="Panel" value={sideTab} onChange={setSideTab}
-            options={[['terms','Terms',null,terms.length],['request','Request'],['history','History',null,(item.history||[]).length]]}/></div>
-          <div className="lew-side__body">
+        {/* D-148: the panel collapses to a rail of stacked icons, like the file viewer; on small screens the rail is a bottom bar and the panel slides up over the view */}
+        {(!side || narrow) && <aside className="lew-srail" aria-label="Task panel">
+          {LE_SIDE_TABS.map(([k,l,ic])=><button key={k} className={'lew-srail__btn'+(side && sideTab===k?' is-on':'')} aria-label={l+(k==='comments'&&cm.newCount?', '+cm.newCount+' new':'')} title={l}
+            aria-pressed={side && sideTab===k} onClick={()=>side && sideTab===k ? setSide(false) : openSide(k)}>
+            <span className="lew-cbtn__ic"><Icon name={ic} size={17}/>{k==='comments' && cm.newCount>0 && <span className="lew-dot" aria-hidden="true"></span>}</span><span className="lew-srail__lbl">{l}</span></button>)}
+        </aside>}
+        {side && narrow && <div className="lew-scrim" onClick={()=>setSide(false)} aria-hidden="true"></div>}
+        {side && <aside className="lew-side" aria-label="Task panel" onKeyDown={e=>{ if(narrow && e.key==='Escape'){ e.stopPropagation(); setSide(false); } }}>
+          {narrow ? <div className="lew-side__grab" aria-hidden="true"></div> : <PaneResizer k="lew-side" vname="--lew-c" edge="left" min={280} max={640} maxPct={0.4} label="Resize the task panel"/>}
+          <div className="lew-bar"><div className="lew-side__tabs">{narrow ? <b className="lew-side__title">{(LE_SIDE_TABS.find(x=>x[0]===sideTab)||[])[1]}</b> : <SegControl size="sm" tabs iconOnly="auto" labelAt={80} label="Panel" value={sideTab} onChange={setSideTab}
+            options={LE_SIDE_TABS.map(([k,l,ic])=>[k,l,ic])}/>}</div>
+            <button className="btn btn-ghost btn-icon btn-sm" aria-label="Hide the panel" title="Hide the panel" onClick={()=>setSide(false)}><Icon name={narrow?'x':'panel_right'} size={16}/></button></div>
+          <div className={'lew-side__body'+(sideTab==='comments'?' lew-side__body--flush':'')}>
+            {sideTab==='comments' && <LeCommentsPanel cm={cm} segs={segs} unit={unit} onGo={goFromComment} canComment={canComment}/>}
             {sideTab==='terms' && <LeTermPanel item={item} flash={flash} ctx={segs.map(x=>x.src).join(' ')} prefill={termPrefill} onPrefillUsed={()=>setTermPrefill(null)}/>}
-            {sideTab==='request' && <LeTaskFacts item={item} t={t} scope={scope}/>}
+            {sideTab==='details' && <LeTaskFacts item={item} t={t} scope={scope}/>}
             {sideTab==='history' && ((item.history||[]).length ? <ul className="rhist">{item.history.slice().reverse().map((h,k)=><li key={k}><span>{h.what}</span><span className="muted">{leAgo(h.t)}</span></li>)}</ul>
               : <EmptyState size="sm" title="Nothing yet."/>)}
           </div>
@@ -731,7 +752,7 @@ function LeDocViewer({item, segs, active, hl, follow, onPick, bodyRef, onScroll,
   const seg = i=><span key={i} data-seg={i}>{segs[i].src}</span>;
   const idx = pg=>segs.map((s,i)=>[s,i]).filter(([s])=>s.page===pg).map(([,i])=>i);
   return (
-    <section className="lew-src lew-file" aria-label="File">
+    <section className="lew-src lew-file" aria-label="File"><PaneResizer k="lew-file" vname="--lew-a" edge="right" min={280} max={900} maxPct={0.55} label="Resize the file viewer"/>
       <div className="lew-bar">
         <span className="lew-file__pos">Page {pageNow} of {pages.length}</span>
         <span style={{marginLeft:'auto',display:'flex',alignItems:'center',gap:'var(--space-1)'}}>
@@ -773,17 +794,119 @@ function LeHl({text, terms}){
   const re = new RegExp('('+terms.map(x=>x.src.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
   return text.split(re).map((p,i)=> i%2 ? <mark key={i} className="lew-term">{p}</mark> : p);
 }
+const LE_SIDE_TABS = [['terms','Terms','termbase'],['comments','Comments','comment'],['details','Details','info'],['history','History','clock']];
 function LeTaskFacts({item, t, scope}){
   const who = id=>id && LE_TEAM_BY_ID[id] ? LE_TEAM_BY_ID[id].name : null;
   const rows = [['Request', item.id], ['Type', (TR_TYPES[item.rtype]||{}).label+' · '+item.kind], ['Language', leLangPair(item)], ['Scope', scope], ['Due', leDue(item).label],
     ['Priority', <TrPriority k={item.priority}/>], ['Formatting', item.formatting==='none'?'No formatting':'Exact match'], item.knowledge && ['Knowledge', item.knowledge],
     ['Translator', who(t.assignee)||'—'], ['QC reviewer', who(t.qc)||'Not assigned yet'], ['Requested by', item.from]].filter(Boolean);
+  const u = leUnits(item);
+  const fileRows = [['Name', item.title], ['File ID', <FileUid name={item.title}/>], ['Kind', item.kind], u && u.total && ['Length', u.total+' '+u.type],
+    ['Original language', item.lang], item.caseId && ['Matter', item.caseId], ['Added', leAgo(item.createdAt)]].filter(Boolean);
   return (
     <div className="lew-facts">
       <dl className="tr-review__dl">{rows.map(([k,v])=><React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>
       {item.note && <div className="lew-note"><div className="lew-note__who">Note from {item.from}</div>{item.note}</div>}
+      <div className="lew-facts__h">File</div>
+      <dl className="tr-review__dl">{fileRows.map(([k,v])=><React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>
     </div>
   );
 }
+
+// ===== D-148 comments: one chain per segment, plus general comments on the task =====
+// Segment chains open from the segment's Comment button (popover) and are all listed in the Comments panel.
+// "New" = someone else wrote since you last opened that chain (a red dot). Nothing is resolved or hidden.
+const LE_CMT_KEY = 'imin_le_comments_v1', LE_SEEN_KEY = 'imin_le_seen_v1';
+function leCmtSeed(){ const now = Date.now(), H = 3600e3;
+  return {'LX-2073':{
+    seg:{1:[{by:'lucia', text:'Is “Helios” the company or the account here? The letter uses both.', t:now-5*H}],
+         3:[{by:'tyler', text:'Do we keep “en Chipre” even though the account is named elsewhere?', t:now-4*H},
+            {by:'claire', text:'Yes, keep every place name. That’s what my QC note is about.', t:now-2*H}]},
+    gen:[{by:'claire', text:'Client wants UK spelling throughout (organisation, cheque).', t:now-26*H}]}}; }
+function leCmtLoadAll(){ try{ const v = JSON.parse(localStorage.getItem(LE_CMT_KEY)||'null'); if(v) return v; }catch(e){} return leCmtSeed(); }
+function useLeComments(item, segs){
+  const id = item ? item.id : '';
+  const [all,setAll] = React.useState(leCmtLoadAll);
+  const [seen,setSeen] = React.useState(()=>{ try{ return JSON.parse(localStorage.getItem(LE_SEEN_KEY)||'{}'); }catch(e){ return {}; } });
+  const mine = all[id] || {seg:{}, gen:[]};
+  const chain = i=>[...((segs[i]&&segs[i].comments)||[]), ...((mine.seg||{})[i]||[])];
+  const key = k=>id+':'+k;
+  const unread = (k, list)=>list.some(c=>c.by!==LE_ME && c.t > (seen[key(k)]||0));
+  function save(nx){ setAll(nx); try{ localStorage.setItem(LE_CMT_KEY, JSON.stringify(nx)); }catch(e){} }
+  function add(i, text){ const c = {by:LE_ME, text, t:Date.now()}; const m = all[id] || {seg:{}, gen:[]};
+    const nx = i==null ? {...m, gen:[...(m.gen||[]), c]} : {...m, seg:{...(m.seg||{}), [i]:[...((m.seg||{})[i]||[]), c]}};
+    save({...all, [id]:nx}); markSeen(i==null?'g':i); }
+  function markSeen(...ks){ setSeen(sn=>{ const nx = {...sn}; ks.forEach(k=>{ nx[key(k)] = Date.now(); }); try{ localStorage.setItem(LE_SEEN_KEY, JSON.stringify(nx)); }catch(e){} return nx; }); }
+  const segIdx = segs.map((_,i)=>i).filter(i=>chain(i).length);
+  const gen = mine.gen || [];
+  const newCount = segIdx.filter(i=>unread(i, chain(i))).length + (unread('g', gen)?1:0);
+  return {chain, gen, segIdx, add, markSeen, unread, newCount};
+}
+const leWho = id=>(LE_TEAM_BY_ID[id]||{name:id});
+function LeCmtList({list}){
+  return <div className="lew-cl">{list.map((c,k)=>{ const w = leWho(c.by);
+    return <div key={k} className={'lew-cl__item'+(c.by===LE_ME?' is-me':'')}>
+      <span className="lew-cl__av" aria-hidden="true">{w.initials||(w.name||'?')[0]}</span>
+      <div className="lew-cl__body"><div className="lew-cl__who"><b>{c.by===LE_ME?'You':w.name}</b><span className="muted">{leAgo(c.t)}</span></div>
+        <div className="lew-cl__text">{c.text}</div></div></div>; })}</div>;
+}
+function LeCmtBox({onSend, placeholder, label, autoFocus}){
+  const [v,setV] = React.useState('');
+  const send = ()=>{ const x = v.trim(); if(!x) return; onSend(x); setV(''); };
+  return <div className="lew-cbox">
+    <textarea className="tr-input tr-input--area" rows={2} autoFocus={autoFocus} value={v} onChange={e=>setV(e.target.value)} aria-label={label} placeholder={placeholder}
+      onKeyDown={e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } }}/>
+    <button className="btn btn-primary btn-icon" aria-label={label} title={label+' (Enter)'} disabled={!v.trim()} onClick={send}><Icon name="send" size={15}/></button>
+  </div>;
+}
+function LeCmtPop({i, s, unit, cm, canComment}){
+  React.useEffect(()=>{ cm.markSeen(i); },[]);
+  const list = cm.chain(i);
+  const U = unit[0].toUpperCase()+unit.slice(1);
+  return <div className="lew-cpop">
+    <div className="lew-cpop__head"><b>{U} {i+1}</b>{s.page && <span className="muted"> · page {s.page}</span>}</div>
+    {list.length ? <LeCmtList list={list}/> : <div className="muted lew-cpop__empty">No comments on this {unit} yet.</div>}
+    {canComment && <LeCmtBox autoFocus onSend={x=>cm.add(i, x)} label={list.length?'Reply':'Comment'} placeholder={list.length?'Reply':'Comment on this '+unit}/>}
+  </div>;
+}
+function LeCommentsPanel({cm, segs, unit, onGo, canComment}){
+  const [order,setOrder] = React.useState(()=>{ try{ return localStorage.getItem('imin_le_cmt_order')||'seg'; }catch(e){ return 'seg'; } });
+  const [replyTo,setReplyTo] = React.useState(null);
+  const [fresh] = React.useState(()=>new Set([...cm.segIdx.filter(i=>cm.unread(i, cm.chain(i))), ...(cm.unread('g', cm.gen)?['g']:[])]));
+  React.useEffect(()=>{ cm.markSeen(...cm.segIdx, 'g'); },[]);
+  const ORD = [['seg', unit[0].toUpperCase()+unit.slice(1)+' order'], ['new','Newest first'], ['old','Oldest first']];
+  const pick = v=>{ setOrder(v); try{ localStorage.setItem('imin_le_cmt_order', v); }catch(e){} };
+  const last = l=>l.reduce((a,c)=>Math.max(a,c.t),0);
+  let items = [...cm.segIdx.map(i=>({k:'s'+i, i, t:last(cm.chain(i))})), ...cm.gen.map((c,k)=>({k:'g'+k, g:c, t:c.t}))];
+  if(order==='new') items.sort((a,b)=>b.t-a.t); else if(order==='old') items.sort((a,b)=>a.t-b.t);
+  const U = unit[0].toUpperCase()+unit.slice(1);
+  return <div className="lew-cpanel">
+    <div className="lew-cpanel__top">
+      <span className="muted" style={{fontSize:'var(--text-xs)'}}>{items.length} {items.length===1?'thread':'threads'}</span>
+      <Menu label="Sort comments" width={200} align="end" items={ORD.map(([v,l])=>({type:'radio', label:l, checked:order===v, onSelect:()=>pick(v)}))}
+        trigger={({props})=><button {...props} className="btn btn-secondary btn-sm" aria-label={'Sort comments: '+ORD.find(o=>o[0]===order)[1]}><Icon name="arrow_down" size={13}/>{ORD.find(o=>o[0]===order)[1]}<Icon name="chevron_down" size={13}/></button>}/>
+    </div>
+    <div className="lew-cpanel__list">
+      {items.length===0 && <EmptyState size="sm" icon="comment" title="No comments yet.">Comment on a {unit} from its Comment button, or on the whole task below.</EmptyState>}
+      {items.map(it=> it.g
+        ? <div key={it.k} className="lew-cthread lew-cthread--gen"><LeCmtList list={[it.g]}/></div>
+        : <div key={it.k} className="lew-cthread">
+            <div className="lew-cthread__head">
+              <button className="linkish lew-cthread__link" onClick={()=>onGo(it.i)}>{U} {it.i+1}<Icon name="arrow_right" size={13}/></button>
+              {fresh.has(it.i) && <span className="lew-new">New</span>}
+              <span className="muted lew-cthread__src">{segs[it.i].src}</span></div>
+            <LeCmtList list={cm.chain(it.i)}/>
+            {canComment && (replyTo===it.i
+              ? <LeCmtBox autoFocus onSend={x=>{ cm.add(it.i, x); setReplyTo(null); }} label="Reply" placeholder="Reply"/>
+              : <button className="linkish lew-cthread__reply" onClick={()=>setReplyTo(it.i)}>Reply</button>)}
+          </div>)}
+    </div>
+    {canComment && <div className="lew-cpanel__foot"><LeCmtBox onSend={x=>cm.add(null, x)} label="Comment" placeholder="Comment on this task"/></div>}
+  </div>;
+}
+function useLeNarrow(){ const q = '(max-width: 1023.98px)';
+  const [n,setN] = React.useState(()=>window.matchMedia(q).matches);
+  React.useEffect(()=>{ const m = window.matchMedia(q), h = ()=>setN(m.matches); m.addEventListener('change', h); return ()=>m.removeEventListener('change', h); },[]);
+  return n; }
 
 Object.assign(window, {LeTaskWork});

@@ -314,7 +314,7 @@ function RequestPage({id, setPage}){
         </React.Fragment>}
       </div>
       <div className="rpage__panes">
-        <section className="rpage__left" aria-label="Request">
+        <section className="rpage__left" aria-label="Request"><PaneResizer k="rpage" vname="--rp-a" edge="right" min={320} max={900} maxPct={0.65} label="Resize the request panel"/>
           <SegControl size="sm" tabs label="Request sections" value={tab} onChange={setTab} options={[['overview','Overview'],['notes','Notes',null,m.notes.length],['history','History']]}/>
           {tab==='overview' && <React.Fragment>
             <section><h3 className="rsec">Progress</h3><ReqTracker m={m} onCancel={!m.cancelled && !m.delivered ? ()=>setCancel(true) : null}

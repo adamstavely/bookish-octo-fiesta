@@ -1071,3 +1071,186 @@ Status: Approved (2026-12-13).
 - **Shortcuts:** ⌘/Ctrl+Enter confirm, Alt+↓/↑ move, Alt+1–9 insert term, Alt+M copy machine translation, Alt+P use past translation, Alt+I next issue, ? shows the list (outside a text box). A "Shortcuts" link sits in the hint line under the text box; Copy and Use show their shortcut on hover.
 - Demo: LX-2073 segment 4 carries the text Lucía returned ("…the Helios account."), so the missing-term check shows out of the box. Applied once.
 - Known limits: the term check is a substring match, so inflected forms ("Cyprus's") pass but a correct synonym fails; and confirming isn't blocked by an issue.
+
+### D-132 — Term base uses the standard page header
+Status: Approved (2026-12-14). Tyler: match the term base header to every other page. It had two headers: the app's title-only "Term base" band, then a hand-built band with its own crumbs, a hand-built tab strip and the primary action.
+- One `PageHeader`: title "Term base"; breadcrumb shows where you are inside it (Glossaries › Literary Gold Copy · Term requests · Review queue); the primary action (New glossary / New term) on the right.
+- The sections are an underline `SegControl` with icons and counts on their own row under the header, at page width (D-119).
+- "Review Queue" → "Review queue" (sentence case).
+- The app skips its generic header for this page, as it does for Tasks.
+
+### D-133 — One term base, built for Language Support
+Status: Approved (2026-12-14). Tyler asked whether the term base still held up after the Language Support work. It didn't: it was English → Spanish, literary and medical content, voted variants and expert ratification, and a separate store from the editor's Terms panel, so an approved term never reached translators. Decisions:
+- **Into English only.** Content replaced: finance, corporate, shipping and legal terms plus names, for Arabic, French, German, Russian, Spanish and Turkish.
+- **Scope:** a shared library plus a list per matter (Helios 22-1187, Henderson 21-0934). A task sees the library and its own matter, never another matter (same rule as translation memory, D-128). The usage section of a term follows the same rule.
+- **One approved translation**, then "Also acceptable" (with when) and "Don't use" (with why). No votes, no "Gold Copy" or "Level-Expert" labels.
+- **Names are their own type:** original script, approved English spelling, spellings seen in files, and "keep as is" for registered names. The editor's quality check flags any "don't use" translation or seen spelling, and an acceptable alternative satisfies the missing-term check.
+- **One queue, Requests:** new terms, changes, retirements and imported rows. Managers edit and retire directly (logged in the history); translators propose and suggest. A manager can't approve their own request; an import can be approved by the manager who imported it, one row at a time.
+- **Import:** a spreadsheet becomes requests; rows already in the base are skipped.
+- **Term detail:** approved translation and note, also acceptable, don't use and spellings seen, How it's doing (inserted by translators, flagged missing; a warning when it's often missed), Where it's used (open requests and past translations in scope), History.
+- **Page vs panel:** the page is where terms are managed; the editor's Terms panel is where they're used (library + this matter, with "Open in term base" on each term). Both read one store (`imin_tb_v2`) and one request store (`imin_le_termreq_v2`), and "Propose a term" uses the same form in both places.
+- The editor counts usage: inserting a term chip adds to "inserted"; confirming a segment that misses a term adds to "flagged missing".
+- Translator role (dashboard role "translator") sees Propose a term, Suggest a change, Suggest retiring and "My requests"; managers see Import, New term, Edit, Retire and the full queue.
+
+### D-134 — Glossaries inside the term base
+Status: Approved (2026-12-14). Tyler questioned dropping the glossary cards in D-133. We checked how memoQ, Phrase and Trados handle it: a term base is the same thing as a glossary, and a project uses several, ranked, with one place new terms go. Decisions:
+- **Naming:** the page stays "Term base"; its units are glossaries.
+- **Four kinds, owned by people:**
+  - **Matter glossary**: one per matter (people, companies, accounts, nicknames). Owners: translation managers + the matter lead.
+  - **Supplied glossary**: a list handed over from outside (client, co-counsel, regulator). Records who supplied it, the file and the version; kept exactly as supplied (read-only); attached to matters; "Load new version" adds a version. Replaces "client glossary", because IMIN has no client record and the client isn't the only outside source.
+  - **Office glossary**: an office's own list (HQ, Gulf…). Applies to work by that office's linguists.
+  - **Shared library**: general terms for every matter. Owners: translation managers.
+- **Order when glossaries disagree:** matter, then supplied, then office, then shared library. The answer from a higher glossary wins, but translators always see the others: in the Terms panel ("Helios client glossary says payer. Shared library…"), as ≠ on the term chip with a tooltip, and in the term's detail ("Where both apply, … wins"). Using a lower-ranked answer is flagged by the quality check.
+- **Disagreeing with a supplied term:** add the term to the matter glossary; the form requires "Why this matter differs", shown to translators and reviewers. Example: the client says "Helios Trading Ltd", the matter keeps "Helios Trading S.L." because filings use the registered name.
+- **Owners:** each glossary names its approvers (one or more people). Owners edit directly (logged); others propose. Requests go to that glossary's owners only; nobody approves their own request. The Language Support queue card counts only requests you can approve.
+- **Where proposals go:** the matter glossary by default (safest for privilege); the translator can choose the library or their own office instead. Supplied glossaries never take proposals.
+- **Landing:** one search across every glossary, the ordering rule in a line, then glossary cards (kind, name, scope, term count, languages, waiting requests, "often missed", owners or attached matters). A card opens the glossary: its header (kind, description, approvers or supplier/file/version), search, filters, list and term detail.
+- **Import:** "A list from outside" creates a supplied glossary (name, supplier, matters); "Terms for our glossary" turns rows into requests for a glossary you own.
+- **Privilege:** usage sentences come only from the approved library and the glossary's own matter(s).
+- Stores: `imin_tb_gloss_v1`, `imin_tb_v3`, `imin_le_termreq_v3`.
+
+### D-135 — Supplied glossary versions; matter glossaries made automatically
+Status: Approved (2026-12-14). Tyler wanted a history of changes and the ability to revert.
+- **Every version keeps its full list** (file, who loaded it, when, terms). "Versions · N" on a supplied glossary lists them, newest first, with what each changed (added · changed · removed) and which is in use.
+- **Load new version** shows what will change before it goes live: added (green), changed (amber, old struck through → new), removed (grey). If a matter override touches a changed term it says so (e.g. the client now uses “Helios Trading S.L.”, so the Helios matter's override may no longer be needed).
+- **Restore** any earlier version: it becomes the newest version (v4 = copy of v2); nothing is deleted. Removed terms are retired, not erased, so their history stays.
+- **Matter glossaries are created with the matter's first task**, empty, owned by the translation managers and that task's linguist. Translators always have somewhere to propose matter terms.
+- Open: what happens to a matter's glossary when the matter is closed (asked separately).
+
+### D-136 — Archiving a matter glossary
+Status: Approved (2026-12-14). Closed ≠ deleted: a closed matter's records still exist (read-only) until its retention period ends; only then are they destroyed. A matter glossary follows the same path.
+- **Owners archive it by hand** ("Archive glossary") until IMIN matters have an Open/Closed status; then closing the matter will do it.
+- **Before archiving**, owners can keep general terms (type Term, not names, and not already in the library) by moving them to the shared library or their office glossary: added directly if they own it, otherwise sent as requests. A warning asks them to check a term reveals nothing about the matter.
+- **Archived:** read-only, used by no task, hidden from the main cards (under "Archived glossaries · N"), with a banner saying who archived it and when.
+- **Unarchive** by its owners if the matter reopens; logged.
+- Deletion follows the matter's retention policy later; it isn't built here.
+
+### D-137 — Safer promotion, quiet disagreement, plain names, even cards
+Status: Approved (2026-12-14).
+- **Promoting a matter term** (when archiving) can't carry matter detail across: only the term moves, never its note (the person promoting writes a new, general one); a scan blocks the term if its text or new note mentions the matter's names (its glossary's people, companies and spellings), its case number or name, or a 10-character file ID; and it always goes to Requests, so a different owner approves it, even if you own the destination.
+- **Glossaries may disagree.** Using another glossary's answer is a quiet note under the text box ("Helios client glossary says “payer”. Shared library says “originator”, shown first here."), not an issue, and doesn't warn at Submit. Wording elsewhere says "comes first", not "wins".
+- **Plain names for the four types:** Matter, From outside, Office, Shared ("From outside" replaces "Supplied"; the glossary itself is still called "Shared library").
+- **Glossary cards:** no grouping by type; type is a label on each card. Every card has the same rows, each one line (type, name, where it's used, terms and languages, status line, owners or supplier), so the grid lines up. Sorted A to Z by default; Sort offers Recently updated, Most terms and Waiting requests, remembered per person.
+
+### D-138 — Comparison: "By matter + table" vs cards on the Glossaries tab
+Status: Prototype comparison (2026-12-14). Tyler asked to see the recommended landing next to the cards. A View switch (By matter · Cards) sits next to the search; the choice is remembered. Not decided yet: pick one, then remove the switch.
+- **By matter:** "What applies to a matter". Pick a matter (yours first, marked "your tasks"). The chain shows the glossaries a task on that matter uses, in order, each clickable with its term count. Then one list of every term that applies, starting on the language of your tasks there: each row shows the first answer with its glossary tag, and any other glossaries' answers under it. "Only terms with more than one answer" filters to disagreements. The list scrolls inside a 460px box so the table below stays in reach. A row opens the term in its glossary.
+- **All glossaries table:** Name, Type, Used on, Terms, Owners, Waiting, Updated. A to Z by default; every column but Used on and Owners sorts (click again to reverse). Narrow: optional columns drop (D-120).
+- **Cards:** unchanged (D-137).
+
+### D-139 — Glossary cards follow Explore › Folders; list view; favorites (replaces D-138)
+Status: Approved (2026-12-14). Tyler: each glossary is a card, with the option to view as a list; clean up the cards; favorites; style like the Folders cards on Explore. The "By matter" view is removed: it wasn't clear what it meant, which is a sign users wouldn't get it either.
+- **Card** (same structure as a folder card): favorite star · name (one line) · "Type · Updated 2mo ago" (or "· v2" for lists from outside); a meta row with dot separators (terms · languages · where it's used · waiting); then **View terms** (primary) and **Details**.
+- **List view** (same as the folder list): star · name and type line (260px) · meta row · View terms / Details. Narrow: the meta row drops (same breakpoints as folders).
+- **Browse bar:** count on the left; Favorites chip, Filter (type), Sort (A to Z default; Recently updated, Most terms, Waiting requests), and Card/List layout on the right. Layout, sort and favorites are remembered per person. Default favorites: Helios matter and Shared library.
+- **Details:** a side panel like a folder's: star, name, type; description; Terms / Waiting / Updated tiles; Used on, Approvers (or Supplied by and file/version), Languages with counts; an "Often missed" warning; View terms.
+- The search across every glossary stays above the bar. The note about disagreeing glossaries moves under the cards.
+
+### D-140 — Term base: back arrow, clearer requests, term in a side panel
+Status: Approved (2026-12-14).
+- **Back arrow** before the breadcrumb and title (the same secondary icon button as the task editor). Inside a glossary it goes back to the glossaries; otherwise to where you came from ("Back to the task" from the editor's Terms panel, which reopens that task; "Back to Language Support", "Back to Dashboard", …). The app now remembers the previous page for this.
+- **Request cards:** the primary button is always **Approve** (or "Approve with edits"); "Retire" as a button on an unapproved request was confusing. The type label says what the request is (New term · Change to a term · Retire a term), and a sentence says what approving does: "Dmitri asks to retire this term (“licence plates”). If you approve, translators stop seeing it; it stays in the history."
+- **View term** (was "Open term") opens the term in a side panel instead of leaving Requests: the term as it is now, read-only, with Close and "Open in glossary". You decide the request when you close it.
+- **Request views:** To approve (what's waiting on you; matches the tab count) · Yours (what you sent) · Decided. Translators see Yours and Decided.
+
+### D-141 — One signal, one colour: priority is plain text
+Status: Approved (2026-12-14). Tyler: the Language Support queue had colour on Priority, Due and Status. Priority follows the due date (D-050), so the due date is the signal and gets the colour; priority uses the regular text colour.
+- `TrPriority` renders plain text everywhere (queue, request details, editor, investigator views). The design-system rule allowing Flash/Priority in tone colour is narrowed: when one value is derived from another in the same row, only the source gets colour.
+- The queue's Due column now uses the same bands as the Tasks board (D-112): overdue red, under 48 hours orange, later plain. It previously turned orange only under 24 hours.
+- Status stays a pill (one per row, D-039). Open question: the QC stages use the warning (amber) tokens, the same colour as "due soon".
+
+### D-142 — More demo requests in the term base
+Ten more requests across the shared library, the Helios matter and the HQ office glossary: new terms (German, Turkish, Arabic, Russian, Spanish), changes (a translation and a spelling seen), and a retirement (a Spanish word filed under French). Store renamed `imin_le_termreq_v4` so they appear.
+
+### D-143 — QC stages are violet, not amber
+Status: Approved (2026-12-14). Amber (warning tokens) and red mean time and real problems: due soon, overdue, on hold, a missing reviewer. Awaiting QC, In QC, the QC stage and the interpretation Notes stage used amber too, so a row could show amber twice for different reasons. They now use the violet category colour (`--cat-violet` on `--cat-violet-subtle`, 5.3:1), as does the "Ready for QC" card.
+
+### D-144 — Every queue column sorts from its header
+Status: Approved (2026-12-14). Tyler: all queues should allow sorting by column headers.
+- Built into the shared `Queue`: any column with `value:r=>…` is a sort button. The first click uses the column's natural order (`dir0`: A to Z, soonest, lowest; newest first for Added/Created/Completed), a second click reverses it. The sorted column's chevron is solid, the others faint. `aria-sort` on every sortable header. Empty values always sort last; ties keep the queue's own order (so priority sorting keeps due dates in order within Flash/Priority/Routine).
+- `defaultSort={key, dir}` sets the starting order: Language Support by Due (soonest), its archive by date (newest), File Triage files by Added and packages by Created (newest).
+- Applied to all five queues: Language Support (File, Language, Priority, Due, Status, Assignees), its Archive (File, date), File Triage files (File, Type, Author, Added, Status), packages and archived packages (Package, Created, Status). The old per-queue sort code is gone.
+- Status sorts in workflow order, not alphabetically.
+
+### D-145 — Results table: header filters and saved table views
+Status: Approved (2026-12-14). Tyler: the Content Explorer table needs column header filters with inline clear, and a way to create, pick and edit tables (name, columns from a list, drag to reorder, default sort). Answers: views are mine, optionally shared; a view saves columns, order and default sort; filters are fitted to the column type; all four column groups.
+- **Called "table views"**, not tables: the data is the same search, only the columns change. Picker is a split button in the Results toolbar, shown only in Table view: `[⊞ View name ▾][+]`. The menu groups Built in / Yours / Shared with you; yours have Edit, others have Copy.
+- **Standard** (the old six columns) is built in: it can be copied, never edited or deleted. Name is always the first column and can't be removed; it stays pinned on the left when the table scrolls sideways.
+- **Editor** (Dialog lg): Name, Share with my team, then two panes: column checklist by group (Current, File details, Case details, Processing) with search on the left; the chosen columns in order on the right, reordered by drag **or** the up/down buttons (keyboard and screen reader path), × to remove; Sort by default (Relevance or any chosen column) and its order in plain words (Newest first, A to Z, Largest first). Duplicate names are blocked.
+- **A view saves no filters**: filters belong to the search, so switching views never hides files silently.
+- **Header filters**: a second header row, one control per column, fitted to its kind: text → "Contains…"; pick list (Author, Status, Type, Matter, Language…) → checkbox popover; Modified/Created → date presets; Size → size presets; Duplicates → None / 1 or more. Each active filter has an inline ×, and the toolbar shows **Clear all filters** while any is on.
+- **One set of filters**: Type and Status in the header *are* the left panel's file-type and review-status filters, so they stay in step both ways. The other header filters show as chips in the page header like every other filter, and the panel's Clear all clears them too.
+- Header click sorts (D-144 rules). The toolbar Sort select shows only in Card and Gallery.
+- Demo values for columns the data doesn't have (matter, custodian, language…) are derived from the file name so they stay stable.
+
+### D-146 — Toolbar buttons are secondary buttons; back arrow only below the top level
+Status: Approved (2026-12-15). Tyler: the term base toolbar buttons each had a different style; the button and dropdown should use our secondary button, the view toggle is fine. The main term base page doesn't need a back arrow: it appears only on internal pages, the second, third or fourth level of the breadcrumb.
+- Term base toolbar: **Favorites** is a `btn btn-secondary` toggle (`aria-pressed`), no longer a chip. **Sort** is a `Menu` opened from a `btn btn-secondary` (sort icon, current order, chevron), no longer a form-field select. **Filter** was already secondary. The Card/List `SegControl` is unchanged.
+- New shared rule: `.btn-secondary[aria-pressed="true"]` shows the on state (accent border and text, accent-subtle fill), the same look as an active Filter. Bulk mode on Content Explorer now uses it instead of inline styles.
+- Chips stay for removable filter values only (e.g. "Approved ×"), not for toolbar toggles.
+- `PageHeader` `lead` back arrow: shown only when the page sits below the top of its breadcrumb. Term base: only inside a glossary (goes back to Glossaries); not on Glossaries or Requests.
+
+### D-147 — Terms open beside the task; Explore browse toggle uses its room
+Status: Approved (2026-12-15). Follows D-146: with no back arrow on the term base's main page, "Open in term base" from a task stranded the translator. Tyler chose the side panel. Separately, Tyler: the Explore browse toggle had plenty of room but showed only Searches and ⋮.
+- Editor term panel: each term's link is now **View term**. It opens a right-side `Dialog` with `TbDetail peek` (as "View term" in Requests, D-140): title is the term, subtitle "In <glossary>. Your task stays open behind this." Footer: Close and **Suggest a change** (`TbTermForm` mode suggest; not offered for glossaries from outside or archived ones). The translator never leaves the segment, so there is nothing to return to; `__tbReturn` is no longer set.
+- Explore browse toggle: its wrapper was sized to its own content, so once the toggle folded into ⋮ it measured only that folded width and never unfolded. The wrapper now takes the row's free space (`flex:1 1 auto`, `display:flex`), so `SegControl` folds only when the row truly runs out of room. Rule: a `SegControl` that can fold must sit in a host that has the available width, not one sized to the control.
+- Explore Favorites (Devices, People) is a secondary toggle button, per D-146.
+
+### D-148 — Translation page: filter toggle cap, side rail and sheet, segment comments
+Status: Approved (2026-12-15). Tyler's asks plus his answers: review lives only in ⋮; bottom tab bar + sheet on small screens; the dot means unread for you; general comments have their box at the bottom of the panel with no header; nothing is resolved, sortable newest or oldest first, segment order by default; the Request tab becomes Details (request + file).
+- **Top bar:** the "Review drafts N" button is gone; the Draft filter covers finding drafts, and "Review and confirm drafts" stays in the ⋮ menu. The filter toggle sits in a host capped at **40% of the bar** (`.lew-bar__seg`), so it folds into ⋮ past that, like every other toggle (D-118). The side-panel toggle button left the bar (the rail replaces it).
+- **Settings icon** is Lucide's "settings" everywhere (`settings` now draws it; `settings_lucide` kept as an alias).
+- **Side panel** tabs: Terms · Comments · Details · History. Closed, it is a **48px rail of stacked icons** on the right, mirroring the file viewer's rail; each icon opens the panel on that tab, and Comments carries the red unread dot. Open, its header has the tabs and a collapse button.
+- **Small screens (< 1024px):** the rail becomes a **bottom tab bar** (icon + label). Tapping a tab slides the panel up as a **sheet** over the view (72% height, handle, scrim, × and Escape close it, tapping the active tab lowers it). The bar is the tab control, so the sheet shows only the tab's name.
+- **Segment comments:** no longer a list inside the segment. The segment's **Comment** button shows the count and a **red dot when something is new for you**; it opens a popover headed "Segment N · page P" with the chain and a Comment/Reply box (Enter sends, Shift+Enter new line). Opening it marks it read.
+- **Comments panel:** every segment chain as a card whose header links to the segment ("Segment 4 →", scrolls it into view and makes it active) with a "New" tag if unread on arrival and a Reply link; general comments on the task appear as plain comments with no header; the "Comment on this task" box is pinned at the bottom. Sort: Segment order (default), Newest first, Oldest first, remembered. Nothing is resolved or hidden.
+- **Details** tab: the request facts plus a File section (name, file ID, kind, length, original language, matter, added).
+- Red is used for the unread dot only, as on the header's notification bell.
+
+### D-149 — Panel tabs: icons, no counts; work bar gives the filter toggle room first
+Status: Approved (2026-12-15). Tyler, after D-148: hide the progress text before folding the filter toggle; drop the panel tab counts, add icons, and go to icons only when space is short.
+- Translation side panel tabs carry an icon each (Terms, Comments, Details, History) and no counts (unread comments are the red dot on the rail). `SegControl iconOnly="auto"`: label + icon when each tab has about 78px, icons only (with tooltips and labels for screen readers) below that. At the standard 340px panel that is icons only; labels return if the panel gets wider.
+- Work bar: when it is 620px or narrower, "N of M confirmed" is hidden (the bar stays) and the filter toggle's cap rises from 40% to 60% of the bar, so it folds into ⋮ only after that.
+
+### D-150 — Wider task panel on wide screens
+Status: Approved (2026-12-15). Tyler chose a wider panel so the tabs show icon + label on desktop.
+- At 1440px and wider the translation task panel is **396px** (not 380: measured, four icon + label tabs plus the collapse button need about 396px). Its tabs sit a little tighter (8px side padding) and the collapse button is the small icon button. Below 1440 the panel stays 340/300px and the tabs show icons only, with tooltips.
+- To make room, the file viewer column at 1440+ is 36% (was 40%) of the page, so the segments column stays about 520px at 1440.
+
+### D-151 — Every panel is click-and-drag resizable
+Status: Approved (2026-12-15). Tyler: all panels inside the app need to be click-and-drag resizable. Answers: panes and side drawers; remember per panel; handle hidden until hover; no resizing below 1024px.
+- One shared component, `PaneResizer` (shared.jsx). It sits on the edge a panel shares with its neighbour and sets a CSS variable in px, on the grid (`on="grid"`) or the panel itself (`on="self"`); layouts read `var(--x, default)`, so the defaults and breakpoints are unchanged until someone drags.
+- Behaviour: drag to resize (pointer events, so mouse, pen and trackpad), clamped to a min/max and a share of the space so the middle column never collapses. Widths are remembered per panel (`imin_pane_w`). Double-click or Enter resets to the default. Keyboard: Tab to the handle, ←/→ move 16px, Home/End jump to min/max; it is a `role="separator"` with its value announced.
+- Look: the divider line stays as it is; on hover or focus a 3px accent line and a small grip appear, and the cursor becomes col-resize. Hidden below 1024px, where panels stack or become sheets.
+- Applied to: translation editor (file or source panel, task panel), translation preview (summary panel), request page (left panel), File Triage (form panel, file details column), term base (term list when a term is open), Content Explorer (filters, results list when a file is open, file details), every side drawer (`Dialog side=…`, remembered per drawer), and Ask Donovan (already draggable; now the same handle look and the same reset).
+
+### D-152 — "What's on this page": a one-screen overview of every page
+Status: Approved (2026-12-15). Tyler, after Adobe's overlay: a quick snapshot of what everything on a page does, alongside the click-through tutorials, for every page. Answers: Help menu + shortcut; a nudge once per page, never auto-open; callouts are read-only with "Show me" where a tutorial covers the area; numbered markers + list on small screens.
+- **Opening it:** the header's ? is now a Help menu: "What's on this page" (shortcut ?) and "Tutorials" (the existing tours). The nav drawer has both. Shift+/ opens it anywhere except while typing, inside a dialog, or on the translation editor, where ? already opens the keyboard shortcuts (the Help menu still works there).
+- **The overlay:** the page dims; each described area is cut out with a white ring; a white callout (title + one or two lines) sits beside it. Callouts are placed in reading order, choosing the spot that covers the least, then pushed apart using their real size; if one had to move away from its area, a dashed line joins them. Close with ×, Esc or a click anywhere. Focus goes to × and returns to where it was.
+- **Show me:** on the callout for the area a tutorial covers (Explore, search results, Tasks, File Triage, Knowledge Share, Dashboard), it starts that tutorial.
+- **First visit:** the first time someone opens a page that has an overview, the ? button pulses and a dark tip says "New here? See what's on this page." with Show me and ×. It hides after ~10s, appears once per page, and never shows before the welcome tour has been seen.
+- **Small screens (< 1024px):** numbered markers on the areas and a numbered list in a bottom sheet, with "Take the tutorial" when one exists.
+- **Content:** `PO_PAGES` in page_overview.jsx: Dashboard, Tasks, Content Explorer, search results, Language Support queue and translation editor, Term base (glossaries and a glossary), File Triage, Knowledge Share, Metrics, Tools, My profile, Preferences, Labs. Any other page gets the shared parts (breadcrumb, title, page actions, Ask Donovan). Areas that aren't on screen are skipped, so one entry covers a page's states.
+- Writing rule for callouts: a 1–3 word title naming the area, then what it does for the user in one or two plain sentences (≤ ~110 characters). No UI jargon, no "Click here".
+
+### D-153 — Page overview readability; Help center placeholder
+Status: Approved (2026-12-15). Tyler: white callouts and white dashed lines get lost over white areas; queues, request lists and rows like "At a glance" should call out one item, not the whole row; add Help center to the ? menu. Answers: try dark callouts; blue solid line + dot; first item; Help center as a placeholder for now.
+- Callouts are **dark** (`--foreground`, white title, 82% white body, light-blue "Show me"), with a faint light edge and a deeper shadow, so they read on the dimmed page and on white highlighted areas alike.
+- Area rings are **accent blue** (2.5px). A callout that had to move away from its area is joined to it by a **solid 2px blue line ending in a blue dot** on the area.
+- Lists point at **one example**: the first row of a queue ("A request", "A file"), the first sort header ("Sort"), the first "At a glance" card, the first task row on the Dashboard (plus its kind filter), the first board column and card on Tasks, the first term row, and the term base's Favorites and Sort buttons instead of the whole toolbar. Callout text speaks about "each row/card".
+- Help menu: What's on this page · Tutorials · **Help center** (external-link icon, "Coming soon"; for now it says so in a toast and points to the other two). Same in the nav drawer.
+
+### D-154 — Language Support header: Language tools into ⋮; secondary actions fold
+Status: Approved (2026-12-15). Tyler: Language tools is overkill in the page header. Recommendation accepted: a trimmed ⋮ menu; Archive and My team fold into it when they don't fit.
+- Why: of its three items, Term base is already the header's book icon and All tools is the Tools nav link. Only Transversion is unique, and it's an occasional do-it-yourself task, not queue work.
+- Header: Archive · My team (managers) · **New request** (the one primary) · **⋮ More actions**. ⋮ holds "Translate a file yourself" (Transversion), then Term base and All tools as shortcuts.
+- Folding: when the title and buttons would collide, My team folds first, then Archive, into the top of ⋮ (above a divider). Measured against the space actually visible, not a fixed breakpoint, like toggles (D-118).
+- Rule for page headers: one primary action; occasional or duplicated actions go in ⋮; secondary buttons fold into ⋮ before the title truncates.
+- Also: the first-visit "What's on this page" tip now opens rightward when the Help button is on the left half of the screen (the nav burger on small screens), so it no longer runs off-screen.
+
+### D-155 — Page overview: never overlap; call out only what matters; scroll with the overlay
+Status: Approved (2026-12-15). Tyler: avoid overlapping at all costs; "Welcome back" doesn't need a callout, so review what's worth calling out; how to handle important things below the scroll. Answers: the page scrolls under the overlay with a "More below" pill; a callout that can't fit is dropped; at most 5 per screen.
+- **Priorities.** Every callout has p1 (a newcomer wouldn't understand or find it), p2 (useful) or p3 (nice to know). Obvious things are no longer called out: page titles, greetings ("Welcome back"), breadcrumbs, plain headings. Large areas point at their working part instead (the translation box, not the whole segment).
+- **Strict placement.** Highest priority first, at most 5 on screen. A callout is only placed where it overlaps nothing: no other callout, no highlighted area (p1 areas are protected before they're placed), not the ×, not the "More below" pill, and it's never pushed off its spot to fit. Its own area may hold it only when that area is large. If no clean spot exists, it's dropped, and so is its highlight. Real callout heights are measured after the first paint and the layout re-run with them. Areas hidden under the sticky header or another layer are skipped.
+- **Below the scroll.** The wheel passes through the overlay to whatever scrolls under the pointer; callouts re-place for what's now on screen. A "More below ↓" pill appears when a described area is further down, and scrolls to it.

@@ -9,7 +9,7 @@
 const LE_STAGES = [
   {id:'unassigned',  label:'New',  color:'var(--secondary-foreground)', tint:'var(--secondary)'},
   {id:'translation', label:'Translation', color:'var(--accent-hover)', tint:'var(--accent-subtle)'},
-  {id:'qc',          label:'QC',          color:'var(--warning-foreground)', tint:'var(--warning-subtle)'},
+  {id:'qc',          label:'QC',          color:'var(--cat-violet)', tint:'var(--cat-violet-subtle)'},   // D-143: violet, not warning amber
   {id:'format',      label:'Format',      color:'var(--primary)', tint:'var(--primary-tint)'},
   {id:'complete',    label:'Complete',    color:'var(--success-foreground)', tint:'var(--success-subtle)'},
 ];
@@ -18,7 +18,7 @@ const LE_STAGES_INT = [
   {id:'unassigned', label:'New', color:'var(--secondary-foreground)', tint:'var(--secondary)'},
   {id:'scheduled',  label:'Scheduled',  color:'var(--accent-hover)', tint:'var(--accent-subtle)'},
   {id:'session',    label:'In session', color:'var(--cat-orange)', tint:'var(--cat-orange-subtle)'},
-  {id:'notes',      label:'Notes',      color:'var(--warning-foreground)', tint:'var(--warning-subtle)'},
+  {id:'notes',      label:'Notes',      color:'var(--cat-violet)', tint:'var(--cat-violet-subtle)'},
   {id:'complete',   label:'Complete',   color:'var(--success-foreground)', tint:'var(--success-subtle)'},
 ];
 const LE_STAGE = Object.fromEntries([...LE_STAGES, ...LE_STAGES_INT].map(s=>[s.id,s]));
@@ -605,7 +605,8 @@ function LeArchive({items, onClose, onOpen, flash, role}){
             options={[['completed','Completed',null,lists.completed.length],['cancelled','Cancelled',null,lists.cancelled.length],['stopped','Stopped',null,lists.stopped.length]]}/>
         </QueueToolbar>
         <Queue label={'Archive · '+{completed:'Completed',cancelled:'Cancelled',stopped:'Stopped'}[tab]} rows={rows} rowKey={i=>i.id} actionsWidth="120px"
-          columns={[{key:'file', label:'File', w:'minmax(0,1fr)'}, {key:'when', label:tab==='completed'?'Completed':tab==='cancelled'?'Cancelled':'Stopped', w:'124px'}]}
+          defaultSort={{key:'when', dir:-1}}
+          columns={[{key:'file', label:'File', w:'minmax(0,1fr)', value:i=>i.title}, {key:'when', label:tab==='completed'?'Completed':tab==='cancelled'?'Cancelled':'Stopped', w:'124px', dir0:-1, value:i=>tab==='completed'?doneAt(i):i.heldAt}]}
           empty={<div className="card"><EmptyState icon="archive" title={q?'No requests match':'Nothing here'}>{q?'Try another search.':{completed:'Completed requests show here.', cancelled:'No requests have been cancelled.', stopped:'No work has been stopped.'}[tab]}</EmptyState></div>}
           cells={i=>({
             file:<QueueTitle lead={<LeTypeIcon rt={i.rtype} size={32}/>} title={<LeFileName name={i.title} file={i.rtype!=='interpretation'}/>} titleAttr={i.title} onOpen={()=>onOpen(i.id)}
@@ -839,9 +840,9 @@ const LE_QSTAT = {
   transcription:{label:'In transcription',color:'var(--accent-hover)', tint:'var(--accent-subtle)'},
   scheduled: {label:'Scheduled',      color:'var(--accent-hover)', tint:'#fff', ring:true},
   session:   {label:'In session',     color:'var(--cat-orange)', tint:'var(--cat-orange-subtle)'},
-  notes:     {label:'Notes due',      color:'var(--warning-foreground)', tint:'var(--warning-subtle)'},
-  needqc:    {label:'Awaiting QC',    color:'var(--warning-foreground)', tint:'var(--warning-subtle)', ring:true},
-  qc:        {label:'In QC',          color:'var(--warning-foreground)', tint:'var(--warning-subtle)'},
+  notes:     {label:'Notes due',      color:'var(--cat-violet)', tint:'var(--cat-violet-subtle)'},
+  needqc:    {label:'Awaiting QC',    color:'var(--cat-violet)', tint:'#fff', ring:true},
+  qc:        {label:'In QC',          color:'var(--cat-violet)', tint:'var(--cat-violet-subtle)'},   // D-143
   needfmt:   {label:'Awaiting formatting',color:'var(--primary)', tint:'#fff', ring:true},
   format:    {label:'In formatting',  color:'var(--primary)', tint:'var(--primary-tint)'},
   complete:  {label:'Complete',       color:'var(--success-foreground)', tint:'var(--success-subtle)'},
@@ -878,11 +879,12 @@ function LeDueCell({r}){
   if(!r.dueAt) return <span className="muted" style={{fontSize:'var(--text-sm)'}}>{r.dueLabel||'—'}</span>;
   const d = r.dueAt-Date.now(), today = new Date().toDateString()===new Date(r.dueAt).toDateString();
   const sub = d<0 ? leAgo(r.dueAt).replace(' ago','').replace('Yesterday','1 day')+' overdue' : today ? 'due today' : 'in '+Math.max(1,Math.round(d/D))+'d';
-  const tone = d<0 ? 'var(--destructive-hover)' : (today || d<D) ? 'var(--warning-foreground)' : 'var(--foreground)';
+  // the same bands as the Tasks board (D-112): overdue red, under 48 hours orange, later plain (D-141)
+  const soon = d>=0 && d<2*D, tone = d<0 ? 'var(--destructive-hover)' : soon ? 'var(--warning-foreground)' : 'var(--foreground)';
   return (
     <div style={{lineHeight:1.3}}>
       <div style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-medium)',color:tone}}>{LE_DATE(r.dueAt)}</div>
-      <div style={{fontSize:'var(--text-xs)',color:d<0||today||d<D?tone:'var(--muted-foreground)'}}>{sub}</div>
+      <div style={{fontSize:'var(--text-xs)',color:d<0||soon?tone:'var(--muted-foreground)'}}>{sub}</div>
     </div>
   );
 }
@@ -958,12 +960,11 @@ const LE_KIND_GROUP = {'Voice note':'Audio', Chat:'SMS'};
 function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
   // D-054: translators see only requests they're part of (any task where they translate, QC or format), and can't claim
   const isTranslator = role==='translator';
-  const termWait = useTermReqs().filter(r=>r.status==='pending');   // D-130: managers only, hidden at zero
+  const termWait = useTermReqs().filter(r=>r.status==='pending' && tbCanDecide(r, true));   // D-134: only requests I can approve   // D-130: managers only, hidden at zero
   const [tab,setTab] = React.useState(isTranslator?'withme':'unassigned');
   React.useEffect(()=>{ setTab(isTranslator?'withme':'unassigned'); },[isTranslator]);
   const [filt,setFilt] = React.useState({langs:[], pris:[], kinds:[]});
   const [q,setQ] = React.useState('');
-  const [sortDir,setSortDir] = React.useState(1);    // due date: 1 soonest first
   const [open,setOpen] = React.useState({});         // request id → tasks expanded
   const [card,setCard] = React.useState(null);       // which summary card is open
   const now = Date.now();
@@ -999,7 +1000,7 @@ function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
     .filter(i=>!filt.pris.length || filt.pris.includes(i.priority))
     .filter(i=>!filt.kinds.length || filt.kinds.includes(LE_KIND_GROUP[i.kind]||i.kind))
     .filter(i=>!q.trim() || (i.title+' '+i.id+' '+i.from+' '+i.lang+' '+i.tasks.map(t=>t.assignee?LE_TEAM_BY_ID[t.assignee].name:'').join(' ')).toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a,b)=>isTranslator&&tab==='done' ? 0 : ((a.dueAt||9e15)-(b.dueAt||9e15))*sortDir || LE_PRI_ORDER[a.priority]-LE_PRI_ORDER[b.priority]);
+    .sort((a,b)=>isTranslator&&tab==='done' ? 0 : ((a.dueAt||9e15)-(b.dueAt||9e15)) || LE_PRI_ORDER[a.priority]-LE_PRI_ORDER[b.priority]);
   const go = id=>{ setCard(null); onOpen(id); };
   const work = (id, n)=>{ setCard(null); window.__leWork && window.__leWork(id, n); };
   const link = (r)=> <button className="linkish" onClick={()=>go(r.id)} style={{border:0,background:'transparent',padding:0,cursor:'pointer',fontFamily:'inherit',fontSize:'inherit',fontWeight:'var(--weight-medium)',textAlign:'left'}}>{r.title}</button>;
@@ -1054,7 +1055,7 @@ function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
           value={due24.length} label="Due in 24 hours" empty="Nothing is due in the next 24 hours."
           items={due24.map(r=>{ const d=leDue(r); return {key:r.id, body:<span>{link(r)}</span>,
             meta:<span><span style={{color:d.tone,fontWeight:'var(--weight-medium)'}}>{d.label}</span> · {r.lang} · {LE_QSTAT[leReqStat(r)].label}{r.owners.length?' · '+names(r.owners):''}</span>}; })}/>
-        <LeStatCard id="qc" open={card} setOpen={setCard} icon="check_circle" tone="var(--warning-foreground)" tint="var(--warning-subtle)"
+        <LeStatCard id="qc" open={card} setOpen={setCard} icon="check_circle" tone="var(--cat-violet)" tint="var(--cat-violet-subtle)"
           value={qcWait.length} label="Ready for QC" empty="No translations are waiting for a QC reviewer."
           items={qcWait.map(({r,t})=>({key:r.id+t.n, body:<span>{link(r)}{r.tasks.length>1?' · Task '+t.n:''} is translated and needs a QC reviewer</span>,
             meta:'Translated by '+(t.assignee?LE_TEAM_BY_ID[t.assignee].name:'—')+' · '+r.lang}))}/>
@@ -1075,14 +1076,14 @@ function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
         <LeFilter value={filt} onChange={setFilt}/>
       </QueueToolbar>
 
-      <Queue label="Language requests" rows={rows} rowKey={r=>r.id} actionsWidth="230px"
+      <Queue label="Language requests" rows={rows} rowKey={r=>r.id} actionsWidth="230px" defaultSort={{key:'due', dir:1}}
         columns={[
-          {key:'file', label:'File', w:'minmax(0,2.4fr)'},
-          {key:'lang', label:'Language', w:'minmax(0,1fr)', hide:760},
-          {key:'pri', label:'Priority', w:'92px'},
-          {key:'due', label:'Due', w:'108px', sort:{dir:sortDir, onToggle:()=>setSortDir(d=>-d), label:'Sort by due date, '+(sortDir>0?'soonest':'latest')+' first'}},
-          {key:'status', label:'Status', w:'150px'},
-          {key:'who', label:'Assignees', w:'minmax(0,1fr)', hide:980},
+          {key:'file', label:'File', w:'minmax(0,2.4fr)', value:r=>r.title},
+          {key:'lang', label:'Language', w:'minmax(0,1fr)', hide:760, value:r=>leLangPair(r)},
+          {key:'pri', label:'Priority', w:'92px', value:r=>LE_PRI_ORDER[r.priority]},
+          {key:'due', label:'Due', w:'108px', value:r=>r.stage==='complete' ? Math.max(0,...r.tasks.map(t=>t.completedAt||0)) : r.dueAt},
+          {key:'status', label:'Status', w:'150px', value:r=>r.hold ? 99 : Object.keys(LE_QSTAT).indexOf(leReqStat(r))},
+          {key:'who', label:'Assignees', w:'minmax(0,1fr)', hide:980, value:r=>names(r.owners)},
         ]}
         empty={<div className="card"><EmptyState icon="check_circle" title={isTranslator&&!q ? ({withme:'Nothing is with you right now', review:'Nothing is in review', done:'Nothing completed in the last 30 days'}[tab]) : tab==='unassigned'&&!q&&!filt.langs.length?'Everything is assigned':'No requests match'}>
           {isTranslator&&!q ? {withme:'Tasks that are yours to translate, review or format show here.', review:'Work you’ve handed on shows here while QC or formatting has it.', done:'Requests you worked on show here for 30 days after they’re complete.'}[tab] : tab==='unassigned'&&!q?'New translation requests from investigators will land here.':'Try another filter or clear your search.'}</EmptyState></div>}
@@ -1565,201 +1566,78 @@ function LeAssignment({item, items, role, flash, onBack}){
 }
 
 // ---------- term base / glossary, inside the file viewer ----------
-const LE_GLOSS = {
-  Arabic:[
-    {src:'الحاوية', tgt:'container', type:'Term', note:'Shipping container, not “box”.', status:'approved'},
-    {src:'الرصيف', tgt:'dock (berth)', type:'Term', note:'Use “berth” when a number follows.', status:'approved'},
-    {src:'شركة النور للتجارة', tgt:'Al-Nour Trading Company', type:'Name', note:'Company name — do not translate “Al-Nour”.', status:'approved'},
-    {src:'مرسين', tgt:'Mersin', type:'Name', note:'Port city in Türkiye.', status:'approved'},
-    {src:'الشحنة', tgt:'shipment', type:'Term', note:'', status:'proposed'}],
-  French:[
-    {src:'virement', tgt:'wire transfer', type:'Term', note:'Not “transfer” on its own in finance context.', status:'approved'},
-    {src:'clôture', tgt:'period close', type:'Term', note:'Accounting close, not “closure”.', status:'approved'},
-    {src:'service finance', tgt:'finance department', type:'Term', note:'', status:'approved'},
-    {src:'filiale chypriote', tgt:'Cypriot subsidiary', type:'Term', note:'', status:'proposed'}],
-  Spanish:[
-    {src:'la abogada', tgt:'the lawyer (female)', type:'Term', note:'Keep the gender — it identifies the person.', status:'approved'},
-    {src:'Chipre', tgt:'Cyprus', type:'Name', note:'', status:'approved'},
-    {src:'renovación automática', tgt:'automatic renewal', type:'Term', note:'', status:'approved'},
-    {src:'ordenante', tgt:'originator', type:'Term', note:'Banking: the party sending the payment.', status:'approved'}],
-  German:[
-    {src:'Geschäftsführer', tgt:'managing director', type:'Term', note:'Not “CEO”.', status:'approved'},
-    {src:'Gesellschafter', tgt:'shareholder', type:'Term', note:'For a GmbH; “partner” is wrong here.', status:'approved'},
-    {src:'Überweisung', tgt:'bank transfer', type:'Term', note:'', status:'approved'}],
-  Russian:[
-    {src:'груз', tgt:'cargo', type:'Term', note:'', status:'approved'},
-    {src:'номера', tgt:'licence plates', type:'Term', note:'In vehicle context only.', status:'approved'},
-    {src:'Одесса', tgt:'Odesa', type:'Name', note:'Use the Ukrainian spelling.', status:'approved'}],
-  Turkish:[
-    {src:'kaptan', tgt:'captain', type:'Term', note:'Ship’s master.', status:'approved'},
-    {src:'navlun', tgt:'freight charge', type:'Term', note:'', status:'approved'},
-    {src:'Selin', tgt:'MV Selin', type:'Name', note:'Vessel name — always prefix “MV”.', status:'approved'}],
-};
-// ---- term requests (D-130): translators propose, a translation manager approves in the term base ----
-// Nobody sees a proposed term in their work until it's approved, not even the proposer.
-const LE_TREQ_KEY = 'imin_le_termreq';
-function leTReqSeed(){ const now = Date.now(), H = 3600e3;
-  return [
-    {id:'tq1', lang:'Spanish', src:'sociedad limitada', tgt:'limited company', note:'Not “limited society”.', by:'lucia', reqId:'LX-2074', ctx:'Helios Trading es una sociedad limitada con sede en Limasol.', at:now-5*H, status:'pending'},
-    {id:'tq2', lang:'Arabic', src:'الشحنة', tgt:'shipment', note:'', by:'amira', reqId:'LX-2066', ctx:'الشحنة جاهزة في الميناء.', at:now-20*H, status:'pending'},
-    {id:'tq3', lang:'French', src:'filiale chypriote', tgt:'Cypriot subsidiary', note:'', by:'claire', reqId:'LX-2071', ctx:'La filiale chypriote a validé le virement.', at:now-28*H, status:'pending'},
-    {id:'tq4', lang:'Spanish', src:'tipo de interés', tgt:'interest rate', note:'Finance; not “type of interest”.', by:'tyler', reqId:'LX-2073', ctx:'Los pagos atrasados estarán sujetos al tipo de interés especificado en la Sección 7.', at:now-3*H, status:'pending'},
-    {id:'tq5', lang:'Spanish', src:'buena fe', tgt:'good faith', note:'', by:'tyler', reqId:'LX-2073', ctx:'Cada parte cumplirá sus obligaciones de buena fe.', at:now-2*24*H, status:'approved', decidedBy:'claire', decidedAt:now-30*H},
-    {id:'tq6', lang:'Spanish', src:'la cuenta', tgt:'the bank account', note:'', by:'tyler', reqId:'LX-2073', ctx:'La transferencia se realizará a la cuenta de Helios en Chipre.', at:now-3*24*H, status:'rejected', decidedBy:'claire', decidedAt:now-2*24*H, reason:'Too general: “cuenta” isn’t always a bank account.'},
-  ];
-}
-function leTReqLoad(){ try{ const v = JSON.parse(localStorage.getItem(LE_TREQ_KEY)||'null'); if(Array.isArray(v)) return v; }catch(e){} return leTReqSeed(); }
-function leTReqSave(list){ try{ localStorage.setItem(LE_TREQ_KEY, JSON.stringify(list)); }catch(e){} window.dispatchEvent(new CustomEvent('le:termreq')); }
-function useTermReqs(){
-  const [list,setList] = React.useState(leTReqLoad);
-  React.useEffect(()=>{ const f = ()=>setList(leTReqLoad()); window.addEventListener('le:termreq', f); return ()=>window.removeEventListener('le:termreq', f); },[]);
-  return list;
-}
-function leTReqAdd(r){ leTReqSave([{id:'tq'+Date.now(), at:Date.now(), status:'pending', by:LE_ME, ...r}, ...leTReqLoad()]); }
-function leTReqDecide(id, patch){ leTReqSave(leTReqLoad().map(r=>r.id===id ? {...r, ...patch, decidedBy:LE_ME, decidedAt:Date.now()} : r)); }
-// the terms a translator can use: approved base entries plus approved requests
-function leTermsFor(lang, reqs){
-  const base = (LE_GLOSS[lang]||[]).filter(t=>t.status==='approved');
-  const extra = (reqs||leTReqLoad()).filter(r=>r.lang===lang && r.status==='approved' && !base.some(b=>b.src.toLowerCase()===r.src.toLowerCase()))
-    .map(r=>({src:r.src, tgt:r.tgt, type:'Term', note:r.note, status:'approved'}));
-  return [...base, ...extra];
-}
-const LE_TREQ_STAT = {pending:['Waiting for approval','var(--warning-subtle)','var(--warning-foreground)'], approved:['Approved','var(--success-subtle)','var(--success-foreground)'], rejected:['Not approved','var(--secondary)','var(--secondary-foreground)']};
-function LeTReqStatus({r}){ const [l,bg,fg] = LE_TREQ_STAT[r.status]; return <span className="pill pill--sm" style={{background:bg,color:fg}}>{l}</span>; }
-
+// LE_GLOSS and the term-request store moved to termbase.jsx: one term base for the page and this panel (D-133)
 function LeTermPanel({item, flash, ctx, prefill, onPrefillUsed}){
-  const reqs = useTermReqs();
+  // the editor's view of the one term base (D-133): approved terms for this language, library + this matter
+  useTb(); const reqs = useTermReqs();
   const [q,setQ] = React.useState('');
-  const [adding,setAdding] = React.useState(false);
-  const [form,setForm] = React.useState({src:'', tgt:'', note:''});
-  // "Propose term" from a segment opens the form already filled (D-130)
-  React.useEffect(()=>{ if(prefill){ setForm({src:prefill.src||'', tgt:prefill.tgt||'', note:''}); setAdding(true); onPrefillUsed && onPrefillUsed(); } },[prefill]);
-  const list = leTermsFor(item.lang, reqs);
+  const [form,setForm] = React.useState(null);
+  const [peek,setPeek] = React.useState(null);   // D-147: a term opens beside the task, so the translator never leaves the segment
+  const [suggest,setSuggest] = React.useState(null);
+  React.useEffect(()=>{ if(prefill){ setForm({src:prefill.src||'', ctx:prefill.ctx||''}); onPrefillUsed && onPrefillUsed(); } },[prefill]);
+  const list = leTermsFor(item.lang, null, item.caseId);
   const mine = reqs.filter(r=>r.by===LE_ME && r.lang===item.lang);
-  const text = (item.text||'')+' '+(item.machine||'')+' '+(ctx||'');
-  const inFile = t => text.toLowerCase().includes(t.src.toLowerCase());
-  const shown = list.filter(t=>!q.trim() || (t.src+' '+t.tgt+' '+t.note).toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a,b)=>inFile(b)-inFile(a));
-  const dup = form.src.trim() && (list.some(t=>t.src.toLowerCase()===form.src.trim().toLowerCase()) || mine.some(r=>r.status==='pending' && r.src.toLowerCase()===form.src.trim().toLowerCase()));
-  function save(){
-    if(!form.src.trim() || !form.tgt.trim() || dup) return;
-    leTReqAdd({lang:item.lang, src:form.src.trim(), tgt:form.tgt.trim(), note:form.note.trim(), reqId:item.id, ctx:prefill && prefill.ctx || item.text || ''});
-    setForm({src:'',tgt:'',note:''}); setAdding(false);
-    flash&&flash('Sent to a translation manager. You can use it once it’s approved.');
-  }
-  const inSt = {width:'100%',height:32,borderRadius:6,border:'1px solid var(--border-strong)',padding:'0 var(--space-2-5)',fontSize:13,fontFamily:'inherit',background:'#fff'};
+  const text = ((item.text||'')+' '+(ctx||'')).toLowerCase();
+  const inFile = t => text.includes(t.src.toLowerCase());
+  const ql = q.trim().toLowerCase();
+  const shown = list.filter(t=>!ql || [t.src, t.tgt, t.note, ...t.also.map(a=>a.t), ...t.avoid.map(a=>a.t), ...t.seen].join(' ').toLowerCase().includes(ql))
+    .sort((a,b)=>inFile(b)-inFile(a) || a.src.localeCompare(b.src));
+  const rtl = TB_RTL[item.lang];
+  const open = id=>setPeek(id);
   return (
     <div style={{padding:'var(--space-3) var(--space-4)'}}>
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'var(--space-2)',marginBottom:'var(--space-2-5)'}}>
         <span className="eyebrow">{item.lang} → English</span>
-        <button className="linkish" onClick={()=>window.__setPage&&window.__setPage('termbase')} style={{border:0,background:'transparent',padding:0,cursor:'pointer',fontFamily:'inherit',fontSize:'var(--text-sm)'}}>Open term base</button>
+        <span className="muted" style={{fontSize:'var(--text-xs)'}} title={tbGlossFor(item.caseId).map(g=>g.name).join(' › ')}>{tbGlossFor(item.caseId).length} glossaries, best first</span>
       </div>
-      <div style={{position:'relative',marginBottom:'var(--space-2-5)'}}>
-        <Icon name="search" size={14} style={{position:'absolute',left:9,top:9,color:'var(--muted-foreground)'}}/>
-        <input aria-label={'Search the '+item.lang+' term base'} value={q} onChange={e=>setQ(e.target.value)} placeholder="Search terms" style={{...inSt,paddingLeft:'var(--space-8)'}}/>
-      </div>
-      {adding ? (
-        <div style={{border:'1px solid var(--border)',borderRadius:8,padding:'var(--space-2-5)',marginBottom:'var(--space-3)',display:'flex',flexDirection:'column',gap:'var(--space-2)',background:'var(--background)'}}>
-          <label className="sr-only" htmlFor="le-tb-src">{item.lang} term</label>
-          <input id="le-tb-src" autoFocus value={form.src} onChange={e=>setForm(f=>({...f,src:e.target.value}))} placeholder={item.lang+' term'} dir={TR_RTL&&TR_RTL[item.lang]?'rtl':'ltr'} style={inSt}/>
-          <label className="sr-only" htmlFor="le-tb-tgt">English</label>
-          <input id="le-tb-tgt" value={form.tgt} onChange={e=>setForm(f=>({...f,tgt:e.target.value}))} placeholder="English" style={inSt}/>
-          <label className="sr-only" htmlFor="le-tb-note">Note</label>
-          <input id="le-tb-note" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))} placeholder="Why, or when to use it (optional)" style={inSt}/>
-          {dup && <div style={{fontSize:'var(--text-xs)',color:'var(--warning-foreground)'}}>This term is already in the term base or waiting for approval.</div>}
-          <div className="muted" style={{fontSize:'var(--text-xs)',lineHeight:1.45}}>A translation manager approves it before anyone, you included, can use it.</div>
-          <div style={{display:'flex',justifyContent:'flex-end',gap:'var(--space-1-5)'}}>
-            <button className="btn btn-ghost" onClick={()=>setAdding(false)}>Cancel</button>
-            <button className="btn btn-primary" disabled={!form.src.trim()||!form.tgt.trim()||dup} onClick={save}><Icon name="send" size={15}/>Send for approval</button>
-          </div>
-        </div>
-      ) : <button className="btn btn-secondary" style={{width:'100%',marginBottom:'var(--space-3)'}} onClick={()=>setAdding(true)}><Icon name="plus" size={13}/>Propose a term</button>}
+      <div className="tb-search" style={{marginBottom:'var(--space-2-5)'}}><Icon name="search" size={14}/>
+        <input aria-label={'Search the '+item.lang+' terms'} value={q} onChange={e=>setQ(e.target.value)} placeholder="Search terms and spellings"/></div>
+      <button className="btn btn-secondary" style={{width:'100%',marginBottom:'var(--space-3)'}} onClick={()=>setForm({src:'', ctx:''})}><Icon name="plus" size={13}/>Propose a term</button>
       {mine.length>0 && <details className="le-myreq" open={mine.some(r=>r.status!=='approved')}>
         <summary>Your requests <span className="muted">{mine.filter(r=>r.status==='pending').length} waiting</span></summary>
         {mine.map(r=>(
           <div key={r.id} className="le-myreq__row">
-            <div><b dir={TR_RTL&&TR_RTL[item.lang]?'rtl':'ltr'}>{r.src}</b> <span className="muted">→</span> {r.tgt}</div>
+            <div><b dir={rtl?'rtl':'ltr'}>{r.src}</b>{r.kind==='new' && <> <span className="muted">→</span> {r.tgt}</>}{r.kind!=='new' && <span className="muted"> · {TB_KIND[r.kind]}</span>}</div>
             <div style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',flexWrap:'wrap',marginTop:'var(--space-1)'}}><LeTReqStatus r={r}/>
-              <span className="muted" style={{fontSize:'var(--text-xs)'}}>{r.status==='pending' ? 'Sent '+leAgo(r.at).toLowerCase() : (LE_TEAM_BY_ID[r.decidedBy]?LE_TEAM_BY_ID[r.decidedBy].name.split(' ')[0]:'A manager')+' · '+leAgo(r.decidedAt).toLowerCase()}</span></div>
+              <span className="muted" style={{fontSize:'var(--text-xs)'}}>{r.status==='pending' ? 'Sent '+leAgo(r.at).toLowerCase() : tbWho(r.decidedBy)+' · '+leAgo(r.decidedAt).toLowerCase()}</span></div>
             {r.reason && <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1)',lineHeight:1.45}}>“{r.reason}”</div>}
           </div>))}
       </details>}
       {shown.length===0 && <div className="muted" style={{fontSize:'var(--text-sm)',padding:'var(--space-2-5) 0'}}>{list.length?'No terms match.':'No '+item.lang+' terms yet.'}</div>}
       <div style={{display:'flex',flexDirection:'column'}}>
         {shown.map((t,i)=>(
-          <div key={i} style={{padding:'var(--space-2-5) 0',borderTop:i?'1px solid var(--border)':0}}>
-            <div style={{display:'flex',alignItems:'baseline',gap:'var(--space-1-5)',flexWrap:'wrap'}}>
-              <span dir={TR_RTL&&TR_RTL[item.lang]?'rtl':'ltr'} style={{fontSize:'var(--text-base)',fontWeight:'var(--weight-semibold)'}}>{t.src}</span>
-              <span className="muted" style={{fontSize:'var(--text-xs)'}}>→</span>
-              <span style={{fontSize:'var(--text-base)'}}>{t.tgt}</span>
+          <div key={t.id} className="le-term" style={{borderTop:i?'1px solid var(--border)':0}}>
+            <div className="le-term__line">
+              <span dir={rtl?'rtl':'ltr'} className="le-term__src">{t.src}</span><span className="muted">→</span>
+              <span className="le-term__tgt">{t.keep ? <>{t.tgt} <span className="muted">(keep as is)</span></> : t.tgt}</span>
             </div>
-            {t.note && <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1)',lineHeight:1.45}}>{t.note}</div>}
-            <div style={{display:'flex',gap:'var(--space-1-5)',marginTop:'var(--space-1-5)',flexWrap:'wrap'}}>
+            {t.note && <div className="le-term__sub">{t.note}</div>}
+            {t.other && t.other.length>0 && <div className="le-term__other">{t.other.map((o,k)=><div key={k}>{o.from} says <b>{o.tgt}</b>. {t.from} wins on this matter.</div>)}
+              {t.overrideWhy && <div className="muted">Why: {t.overrideWhy}</div>}</div>}
+            {t.also.length>0 && <div className="le-term__sub">Also: {t.also.map(a=>a.t).join(', ')}</div>}
+            {(t.avoid.length>0 || t.seen.length>0) && <div className="le-term__sub">Don’t use: {[...t.avoid.map(a=>a.t), ...t.seen.filter(x=>x!==t.tgt && x!==t.src)].map((x,k)=><s key={k} style={{marginRight:6}}>{x}</s>)}</div>}
+            <div style={{display:'flex',gap:'var(--space-1-5)',marginTop:'var(--space-1-5)',flexWrap:'wrap',alignItems:'center'}}>
               {inFile(t) && <span className="attr attr--sm">In this file</span>}
-              <span className="attr attr--sm">{t.type}</span>
+              <span className="attr attr--sm"><Icon name={TB_GKIND[(tbG(t.glossary)||{kind:'library'}).kind].icon} size={11}/> {t.from}</span>
+              <button className="linkish le-term__open" onClick={()=>open(t.id)}>View term</button>
             </div>
           </div>
         ))}
       </div>
+      {peek && (()=>{ const t = tbLoad().find(x=>x.id===peek); if(!t) return null; const gg = tbG(t.glossary);
+        return <Dialog onClose={()=>setPeek(null)} side="right" size="md" labelledBy="le-peek">
+          <div className="dlg-head"><div><div id="le-peek" className="dlg-title">{t.src}</div>
+            <div className="muted" style={{fontSize:'var(--text-sm)'}}>In {gg?gg.name:'its glossary'}. Your task stays open behind this.</div></div>
+            <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={()=>setPeek(null)}><Icon name="x" size={17}/></button></div>
+          <div className="tb-peek"><TbDetail term={t} g={gg} reqs={reqs} manager={false} own={false} peek onEdit={()=>{}} onRetire={()=>{}} onClose={()=>setPeek(null)}/></div>
+          <div className="dlg-foot"><button className="btn btn-ghost" onClick={()=>setPeek(null)}>Close</button>
+            {gg && gg.kind!=='supplied' && !gg.archived && <button className="btn btn-secondary" onClick={()=>{ setPeek(null); setSuggest(t); }}><Icon name="pen" size={14}/>Suggest a change</button>}</div>
+        </Dialog>; })()}
+      {suggest && <TbTermForm mode="suggest" term={suggest} caseId={item.caseId} flash={flash} onClose={()=>setSuggest(null)} onDone={()=>setSuggest(null)}/>}
+      {form && <TbTermForm mode="propose" term={null} ctx={form.ctx} caseId={item.caseId} flash={flash} onClose={()=>setForm(null)} onDone={()=>setForm(null)}
+        initial={{lang:item.lang, src:form.src}}/>}
     </div>
   );
-}
-
-// ---- the term base's "Term requests" tab (D-130): a translation manager approves, edits or rejects ----
-function LeTermRequests({flash}){
-  const reqs = useTermReqs();
-  const [view,setView] = React.useState('pending');
-  const [edit,setEdit] = React.useState(null);     // {id, tgt, note}
-  const [rej,setRej] = React.useState(null);       // {id, reason}
-  const rows = reqs.filter(r=>view==='pending' ? r.status==='pending' : r.status!=='pending').sort((a,b)=>(view==='pending'?a.at-b.at:(b.decidedAt||0)-(a.decidedAt||0)));
-  const who = id=>LE_TEAM_BY_ID[id] ? LE_TEAM_BY_ID[id].name : id;
-  const mark = (ctx, term)=>{ const k = ctx.toLowerCase().indexOf(term.toLowerCase()); return k<0 ? ctx : <>{ctx.slice(0,k)}<mark className="le-treq__hit">{ctx.slice(k,k+term.length)}</mark>{ctx.slice(k+term.length)}</>; };
-  function approve(r){ const e = edit && edit.id===r.id ? edit : null;
-    leTReqDecide(r.id, {status:'approved', ...(e ? {tgt:e.tgt.trim(), note:e.note.trim(), edited:true} : {})}); setEdit(null);
-    flash && flash('Approved “'+r.src+'”. Translators can use it now.'); }
-  function reject(r){ leTReqDecide(r.id, {status:'rejected', reason:rej.reason.trim()}); setRej(null); flash && flash('Not approved. '+who(r.by).split(' ')[0]+' will see your reason.'); }
-  return (
-    <div style={{maxWidth:920,margin:'0 auto',padding:'var(--space-6) var(--space-8) var(--space-12)'}}>
-      <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',gap:'var(--space-4)',flexWrap:'wrap',marginBottom:'var(--space-4)'}}>
-        <div style={{minWidth:0,flex:'1 1 320px'}}>
-          <div style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)'}}>Language Support term requests</div>
-          <div className="muted" style={{fontSize:'var(--text-sm)',marginTop:'var(--space-0-5)'}}>Terms translators want to add. Nobody can use one until a translation manager approves it.</div>
-        </div>
-        <SegControl size="sm" label="Show" value={view} onChange={setView} options={[['pending','Waiting',null,reqs.filter(r=>r.status==='pending').length],['done','Decided',null,reqs.filter(r=>r.status!=='pending').length]]}/>
-      </div>
-      {rows.length===0 && <div className="card"><EmptyState size="sm" icon="termbase" title={view==='pending'?'No term requests waiting.':'Nothing decided yet.'}/></div>}
-      <div style={{display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>
-        {rows.map(r=>{ const own = r.by===LE_ME, ed = edit && edit.id===r.id, rj = rej && rej.id===r.id, rtl = TR_RTL && TR_RTL[r.lang];
-          return (
-          <div key={r.id} className="card le-treq">
-            <div className="le-treq__top">
-              <div style={{minWidth:0,flex:1}}>
-                <div className="le-treq__term"><b dir={rtl?'rtl':'ltr'}>{r.src}</b><span className="muted">→</span>
-                  {ed ? <input aria-label="English" className="tr-input" style={{height:32,maxWidth:280}} value={edit.tgt} onChange={e=>setEdit({...edit, tgt:e.target.value})}/> : <span>{r.tgt}</span>}
-                  <span className="attr attr--sm">{r.lang} → English</span>{r.status!=='pending' && <LeTReqStatus r={r}/>}</div>
-                {ed ? <input aria-label="Note" className="tr-input" style={{height:32,marginTop:'var(--space-2)'}} placeholder="Note for translators (optional)" value={edit.note} onChange={e=>setEdit({...edit, note:e.target.value})}/>
-                  : r.note && <div className="le-treq__note">{r.note}</div>}
-                {r.ctx && <div className="le-treq__ctx" dir={rtl?'rtl':'ltr'}>{mark(r.ctx, r.src)}</div>}
-                <div className="le-treq__by"><LeAvatar id={r.by} size={18}/>{who(r.by)} · {r.reqId} · {leAgo(r.at).toLowerCase()}
-                  {r.status!=='pending' && <> · {r.status==='approved'?'approved':'not approved'} by {who(r.decidedBy)}{r.edited?' (edited)':''}</>}</div>
-                {r.reason && <div className="le-treq__note">“{r.reason}”</div>}
-              </div>
-            </div>
-            {r.status==='pending' && (rj
-              ? <div className="le-treq__act"><label className="sr-only" htmlFor={'rej-'+r.id}>Reason</label>
-                  <input id={'rej-'+r.id} autoFocus className="tr-input" style={{height:32,flex:'1 1 240px'}} placeholder="Tell the translator why (required)" value={rej.reason} onChange={e=>setRej({...rej, reason:e.target.value})}/>
-                  <button className="btn btn-ghost" onClick={()=>setRej(null)}>Cancel</button>
-                  <button className="btn btn-secondary" disabled={!rej.reason.trim()} onClick={()=>reject(r)}>Don’t approve</button></div>
-              : <div className="le-treq__act">
-                  {own && <span className="muted" style={{fontSize:'var(--text-xs)',marginRight:'auto'}}>Your own request: another manager approves it.</span>}
-                  {ed ? <button className="btn btn-ghost" onClick={()=>setEdit(null)}>Cancel edit</button>
-                    : <button className="btn btn-ghost" disabled={own} onClick={()=>setEdit({id:r.id, tgt:r.tgt, note:r.note||''})}><Icon name="pen" size={14}/>Edit</button>}
-                  <button className="btn btn-secondary" disabled={own} onClick={()=>setRej({id:r.id, reason:''})}>Don’t approve</button>
-                  <button className="btn btn-primary" disabled={own || (ed && !edit.tgt.trim())} onClick={()=>approve(r)}><Icon name="check" size={14}/>{ed?'Approve with edits':'Approve'}</button>
-                </div>)}
-          </div>); })}
-      </div>
-    </div>);
 }
 
 // interpretation has no file: the right side shows the session
@@ -2021,7 +1899,41 @@ function LeMenu({button, label, items, width=260, align='right'}){
     items={items.map(it=> it==='sep' ? 'sep' : ({icon:it[0], label:it[1], description:it[2]||undefined, onSelect:it[3], danger:!!it[4]}))}/>;
 }
 
-// language tools, reachable from the workspace header
+// D-154: header actions. Archive · My team · New request · ⋮ (Language tools trimmed into ⋮).
+// When the title and buttons would collide, My team then Archive fold into the top of ⋮, one at a time.
+function LeHeaderActions({role, onArchive, onTeam, onNew, setPage, openTool}){
+  const ref = React.useRef(null), widths = React.useRef(null);
+  const [fold,setFold] = React.useState(0);
+  const sec = [['archive','Archive',onArchive], ...(role!=='translator'?[['users','My team',onTeam]]:[])];
+  React.useLayoutEffect(()=>{
+    const box = ref.current; if(!box) return; const row = box.closest('[data-tour="ws-header"]') || box.parentElement.parentElement;
+    const calc = ()=>{
+      const btns = [...box.querySelectorAll('[data-fold]')];
+      if(fold===0 || !widths.current) widths.current = btns.map(b=>b.getBoundingClientRect().width);
+      const h1 = row.querySelector('h1'); const titleNeed = h1 ? Math.min(h1.scrollWidth, 360) + 32 : 240;
+      const cs = getComputedStyle(row), rw = Math.min(row.clientWidth, document.documentElement.clientWidth - Math.max(0, row.getBoundingClientRect().left));
+      const avail = rw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - titleNeed;
+      const fixed = [...box.children].filter(c=>!c.hasAttribute('data-fold')).reduce((a,c)=>a+c.getBoundingClientRect().width+10, 0);
+      let n = 0; const w = widths.current||[];
+      while(n < sec.length && fixed + w.slice(0, sec.length-n).reduce((a,b)=>a+b+10,0) > avail) n++;
+      if(n!==fold) setFold(n); };
+    calc(); const ro = new ResizeObserver(calc); ro.observe(row); return ()=>ro.disconnect(); },[fold, sec.length]);
+  const shown = sec.slice(0, sec.length-fold), folded = sec.slice(sec.length-fold);
+  return (
+    <div ref={ref} style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)'}}>
+      {shown.map(([ic,l,fn])=><button key={l} data-fold="" className="btn btn-secondary" onClick={fn}><Icon name={ic} size={15}/>{l}</button>)}
+      <button className="btn btn-primary" onClick={onNew}><Icon name="plus" size={16} sw={2.2}/>New request</button>
+      <LeMenu label="More actions" width={290}
+        button={({props})=><button {...props} className="btn btn-secondary btn-icon" aria-label="More actions" title="More actions"><Icon name="dots-vertical" size={16}/></button>}
+        items={[...folded.map(([ic,l,fn])=>[ic,l,null,fn]), ...(folded.length?['sep']:[]),
+          ['translate','Translate a file yourself','Transversion: translate your own file or digitise handwriting', ()=>openTool('transversion')],
+          'sep',
+          ['book','Term base','Shared names, terms and approved translations', ()=>setPage('termbase')],
+          ['grid','All tools','Everything in the Tools catalogue', ()=>setPage('tools')]]}/>
+    </div>);
+}
+
+// language tools, reachable from the workspace header (replaced by LeHeaderActions' ⋮ menu, D-154)
 function LeToolsMenu({setPage, openTool}){
   return (
     <LeMenu label="Language tools" width={290}
@@ -2060,14 +1972,7 @@ function LE2Workspace({setPage, flash, role}){
     backLabel={work.back==='tasks'?'Back to Tasks':null} onBack={()=>{ if(work.back==='tasks'){ setWork(null); setPage('tasks'); } else setWork(null); }}/></div>;
   const archived = items.filter(i=>i.hold || i.stage==='complete').length;
 
-  const actions = (
-    <React.Fragment>
-      <button className="btn btn-secondary" onClick={()=>setDrawer('archive')}><Icon name="archive" size={15}/>Archive</button>
-      <LeToolsMenu setPage={setPage} openTool={setTool}/>
-      {role!=='translator' && <button className="btn btn-secondary" onClick={()=>setDrawer('team')}><Icon name="users" size={15}/>My team</button>}
-      <button className="btn btn-primary" onClick={()=>setCreating(true)}><Icon name="plus" size={16} sw={2.2}/>New request</button>
-    </React.Fragment>
-  );
+  const actions = <LeHeaderActions role={role} onArchive={()=>setDrawer('archive')} onTeam={()=>setDrawer('team')} onNew={()=>setCreating(true)} setPage={setPage} openTool={setTool}/>;
 
   return (
     <div className="rise">

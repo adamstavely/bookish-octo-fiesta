@@ -66,7 +66,9 @@ function NavDrawer({nav, page, setPage, wsItems, isWsActive, onClose, onHelp, on
           ) : <NavDrawerItem go={go} key={n.id} id={n.id} icon={NAV_ICONS[n.id]||'layers'} label={n.label} active={page===n.id}/>)}
           <div style={{height:1,background:'var(--border)',margin:'var(--space-2-5) var(--space-2)'}}></div>
           <NavDrawerItem go={go} id="termbase" icon="termbase" label="Term base" active={page==='termbase'}/>
-          <NavDrawerItem go={go} icon="help" label="Help and tutorials" onClick={()=>{ onClose(); onHelp(); }}/>
+          <NavDrawerItem go={go} icon="layers" label="What’s on this page" onClick={()=>{ onClose(); setTimeout(()=>window.dispatchEvent(new CustomEvent('imin-overview:open')), 250); }}/>
+          <NavDrawerItem go={go} icon="help" label="Tutorials" onClick={()=>{ onClose(); onHelp(); }}/>
+          <NavDrawerItem go={go} icon="external" label="Help center" onClick={()=>{ onClose(); window.__flash && window.__flash('The Help center is coming soon. For now, use Tutorials or What’s on this page.'); }}/>
           <NavDrawerItem go={go} icon="message" label="Submit feedback" onClick={()=>{ onClose(); onFeedback(); }}/>
           <NavDrawerItem go={go} icon="dots-grid" label="Apps" onClick={()=>{ onClose(); window.__flash && window.__flash('Apps launcher'); }}/>
         </nav>
@@ -161,7 +163,11 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
         <CommandPaletteEntry/>
         <button className={'btn btn-ghost btn-icon hdr-more'+(page==='termbase'?' active':'')} title="Term base" data-tour="termbase" onClick={()=>setPage('termbase')} style={page==='termbase'?{background:'var(--accent-subtle)',color:'var(--accent)'}:undefined}><Icon name="termbase" size={21}/></button>
         <div className="hdr-more" style={{width:1,height:26,background:'var(--border-strong)',margin:'0 var(--space-1)'}}></div>
-        <button className="btn btn-ghost btn-icon hdr-more" title="Help & tutorials" data-tour="help" onClick={()=>window.dispatchEvent(new CustomEvent('mcaap-tour:open'))}><Icon name="help" size={21}/></button>
+        <Menu label="Help" width={260} align="end"
+          items={[{icon:'layers', label:'What’s on this page', description:'Shortcut: ?', onSelect:()=>window.dispatchEvent(new CustomEvent('imin-overview:open'))},
+                  {icon:'book', label:'Tutorials', description:'Step-by-step tours', onSelect:()=>window.dispatchEvent(new CustomEvent('mcaap-tour:open'))},
+                  {icon:'external', label:'Help center', description:'Coming soon', onSelect:()=>window.__flash && window.__flash('The Help center is coming soon. For now, use Tutorials or What’s on this page.')}]}
+          trigger={({props})=><button {...props} className="btn btn-ghost btn-icon hdr-more" title="Help" aria-label="Help" data-tour="help"><Icon name="help" size={21}/></button>}/>
         <button className="btn btn-ghost btn-icon hdr-more" title="Submit feedback" aria-haspopup="dialog" onClick={()=>setFbOpen(true)}><Icon name="message" size={21}/></button>
         {fbOpen && <FeedbackModal onClose={()=>setFbOpen(false)}/>}
         {navOpen && <NavDrawer nav={nav} page={page} setPage={setPage} wsItems={wsItems} isWsActive={isWsActive}

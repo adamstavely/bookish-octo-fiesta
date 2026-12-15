@@ -12,6 +12,8 @@
 //        actions={r=><QueueAction onClick={…}>View</QueueAction>} actionsWidth="180px"   (label + → ; primary when it waits on you)
 //        below={(r, SubRow)=> expanded && <SubRow cells={{file:'Task 1'}} actions={…}/>}
 //        empty={<EmptyState …/>}/>
+// Sorting (D-144): every column with value:r=>… sorts from its header. Click once for its natural order (dir0, default 1 =
+// A to Z / soonest / lowest), again to reverse. defaultSort={key, dir} sets the starting order. Empty values go last.
 
 const QueueCtx = React.createContext(null);
 
@@ -62,8 +64,15 @@ function QueueTile({icon, color='var(--secondary-foreground)', tint='var(--secon
   return <span role="img" aria-label={label} title={label} className="queue__tile" style={{width:size,height:size,background:tint,color}}><Icon name={icon} size={Math.round(size*.47)}/></span>;
 }
 
-function Queue({label, columns, rows, rowKey, cells, actions, actionsWidth='200px', below, empty, rowClass}){
+function Queue({label, columns, rows, rowKey, cells, actions, actionsWidth='200px', below, empty, rowClass, defaultSort}){
   const ref = React.useRef(null);
+  const [sortSt,setSortSt] = React.useState(defaultSort||null);
+  const sc = sortSt && columns.find(c=>c && c.key===sortSt.key && c.value);
+  const view = !sc ? rows : rows.map((r,i)=>[r,i]).sort(([a,ia],[b,ib])=>{
+    const x = sc.value(a), y = sc.value(b), nx = x==null||x==='', ny = y==null||y==='';
+    if(nx||ny) return nx&&ny ? ia-ib : nx ? 1 : -1;
+    const c = typeof x==='string' || typeof y==='string' ? String(x).localeCompare(String(y), undefined, {sensitivity:'base', numeric:true}) : x-y;
+    return c*sortSt.dir || ia-ib; }).map(p=>p[0]);
   const w = useElementWidth(ref);
   const cols = columns.filter(c=>!c.hide || !w || w>c.hide);
   const tpl = cols.map(c=>c.w||'minmax(0,1fr)').join(' ')+(actions?' '+actionsWidth:'');
@@ -80,15 +89,19 @@ function Queue({label, columns, rows, rowKey, cells, actions, actionsWidth='200p
       <div ref={ref} className="queue" role="table" aria-label={label}>
         <div className="queue__grid queue__head" role="row" style={{gridTemplateColumns:tpl}}>
           {cols.map(c=>(
-            <div key={c.key} role="columnheader" className={c.className} aria-sort={c.sort ? (c.sort.active===false?'none':c.sort.dir>0?'ascending':'descending') : undefined}>
-              {c.sort ? <button className="queue__sort" onClick={c.sort.onToggle} aria-label={c.sort.label}>{c.label}<Icon name="chevron_down" size={13} style={{transform:c.sort.dir>0&&c.sort.active!==false?'rotate(180deg)':'none',opacity:c.sort.active===false?.35:1}}/></button> : c.label}
+            <div key={c.key} role="columnheader" className={c.className} aria-sort={c.value ? (sortSt && sortSt.key===c.key ? (sortSt.dir>0?'ascending':'descending') : 'none') : c.sort ? (c.sort.active===false?'none':c.sort.dir>0?'ascending':'descending') : undefined}>
+              {c.value ? (()=>{ const on = sortSt && sortSt.key===c.key, dir = on ? sortSt.dir : (c.dir0||1);
+                  return <button className={'queue__sort'+(on?' is-on':'')} onClick={()=>setSortSt(on ? {key:c.key, dir:-sortSt.dir} : {key:c.key, dir:c.dir0||1})}
+                    aria-label={'Sort by '+(typeof c.label==='string'?c.label.toLowerCase():c.key)+(on?', reverse the order':'')}>{c.label}
+                    <Icon name="chevron_down" size={13} style={{transform:dir>0?'rotate(180deg)':'none',opacity:on?1:.35}}/></button>; })()
+                : c.sort ? <button className="queue__sort" onClick={c.sort.onToggle} aria-label={c.sort.label}>{c.label}<Icon name="chevron_down" size={13} style={{transform:c.sort.dir>0&&c.sort.active!==false?'rotate(180deg)':'none',opacity:c.sort.active===false?.35:1}}/></button> : c.label}
             </div>
           ))}
           {actions && <div role="columnheader"><span className="sr-only">Actions</span></div>}
         </div>
         {rows.length===0 ? empty : (
           <div className="queue__rows" role="rowgroup">
-            {rows.map(r=>{
+            {view.map(r=>{
               const cs = cells(r);
               return (
                 <div key={rowKey(r)} className={'queue__row'+(rowClass?' '+(rowClass(r)||''):'')}>

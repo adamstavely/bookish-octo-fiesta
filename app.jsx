@@ -64,6 +64,9 @@ function App(){
   window.__openRun = openRun;
   window.__agentTweaks = agentProps;
   window.__setPage = setPage;
+  // remember where you came from, for back arrows (D-140)
+  const lastPageRef = React.useRef(page);
+  React.useEffect(()=>{ if(lastPageRef.current!==page){ window.__prevPage = lastPageRef.current; lastPageRef.current = page; } },[page]);
   window.__flash = (m, tone)=>flash(m, tone);
   window.__openAskAI = ()=>setDonovan(true);
   window.__toggleDonovan = toggleDonovan;
@@ -136,7 +139,7 @@ function App(){
   else if(page==='request') body=<RequestPage id={reqPageId} setPage={setPage}/>;
   else if(page==='myprofile') body=<MyProfile setPage={setPage} openTask={openTask} openDevice={openDevice} flash={flash} role={dashRole}/>;
   else if(page==='labs') body=<LabsPage setPage={setPage} flash={flash}/>;
-  else if(page==='termbase') body=<TermbaseWorkspace setPage={setPage} flash={flash}/>;
+  else if(page==='termbase') body=<TermbaseWorkspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='device') body=<DeviceDetail id={deviceId} setPage={setPage} openPerson={openPerson} flash={flash}/>;
   else if(page==='topic') body=<TopicDetail id={topicId} setPage={setPage} openDevice={openDevice} openPerson={openPerson} flash={flash}/>;
   else if(page==='clearance') body=<ClearanceWorkspace setPage={setPage} flash={flash} openKickoff={openKickoff} {...agentProps}/>;
@@ -161,9 +164,10 @@ function App(){
           donovanOpen={donovan} toggleDonovan={()=>toggleDonovan()} {...agentProps}/>
         <div style={{display:'flex',alignItems:'flex-start'}}>
           <div className={mainCls} style={{flex:1,minWidth:0}}>
-            {meta && page!=='tasks' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}/>}
+            {meta && page!=='tasks' && page!=='termbase' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}/>}
             {body}
           </div>
+          <PageOverview page={page}/>
           {donovan && <DonovanPanel ctx={donovanCtx} width={donovanW} setWidth={setDonovanW} onClose={()=>setDonovan(false)}/>}
         </div>
       </div>
