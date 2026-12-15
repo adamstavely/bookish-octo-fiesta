@@ -855,6 +855,38 @@ function Popover({label, trigger, width=340, align='end', children}){
   );
 }
 
+
+// ---------- PaneResizer (D-151): click-and-drag resize for any panel ----------
+// Sits inside the panel, on the edge it shares with its neighbour. Sets a CSS variable (vname) in px on the grid (on="grid", the
+// panel's parent) or on the panel itself (on="self"); the layout reads it as var(vname, default). Width is remembered per k.
+// Hidden until hover; Tab reaches it; ←/→ move 16px, Home/End go to min/max, double-click or Enter resets. Off below 1024px.
+const PANE_KEY = 'imin_pane_w';
+function paneGet(k){ try{ return (JSON.parse(localStorage.getItem(PANE_KEY)||'{}'))[k]; }catch(e){ return undefined; } }
+function paneSet(k, w){ try{ const m = JSON.parse(localStorage.getItem(PANE_KEY)||'{}'); if(w==null) delete m[k]; else m[k] = w; localStorage.setItem(PANE_KEY, JSON.stringify(m)); }catch(e){} }
+function PaneResizer({k, vname, edge='right', on='grid', min=240, max=720, maxPct=.7, label='Resize panel'}){
+  const ref = React.useRef(null);
+  const [w,setW] = React.useState(null);
+  const host = ()=>{ const p = ref.current && ref.current.parentElement; return on==='self' ? p : p && p.parentElement; };
+  const limit = v=>{ const h = host(), hw = on==='self' ? (h && h.parentElement ? h.parentElement.clientWidth : window.innerWidth) : (h ? h.clientWidth : window.innerWidth);
+    return Math.round(Math.max(min, Math.min(max, hw*maxPct, v))); };
+  function apply(v){ const h = host(); if(!h) return; if(v==null){ h.style.removeProperty(vname); setW(null); } else { h.style.setProperty(vname, v+'px'); setW(v); } }
+  React.useLayoutEffect(()=>{ const p = ref.current.parentElement; if(getComputedStyle(p).position==='static') p.style.position='relative';
+    const v = paneGet(k); if(v) apply(limit(v)); },[k]);
+  const cur = ()=>{ const p = ref.current.parentElement; return p.getBoundingClientRect().width; };
+  function down(e){ if(e.button!==0) return; e.preventDefault(); const x0 = e.clientX, w0 = cur(); let last = w0;
+    const move = ev=>{ last = limit(w0 + (edge==='right' ? ev.clientX-x0 : x0-ev.clientX)); apply(last); };
+    const up = ()=>{ window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('is-pane-drag'); paneSet(k, last); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); document.body.classList.add('is-pane-drag'); }
+  function reset(){ apply(null); paneSet(k, null); }
+  function key(e){ const d = edge==='right' ? 1 : -1; let v = null;
+    if(e.key==='ArrowRight') v = cur() + 16*d; else if(e.key==='ArrowLeft') v = cur() - 16*d;
+    else if(e.key==='Home') v = min; else if(e.key==='End') v = max; else if(e.key==='Enter'){ e.preventDefault(); reset(); return; } else return;
+    e.preventDefault(); v = limit(v); apply(v); paneSet(k, v); }
+  return <div ref={ref} className={'pane-rz pane-rz--'+edge} role="separator" aria-orientation="vertical" aria-label={label+' (Enter resets)'} tabIndex={0}
+    aria-valuenow={w || undefined} aria-valuemin={min} aria-valuemax={max} title="Drag to resize · double-click to reset"
+    onPointerDown={down} onDoubleClick={reset} onKeyDown={key}><span className="pane-rz__line" aria-hidden="true"></span><span className="pane-rz__grip" aria-hidden="true"></span></div>;
+}
+
 // ---------- Dialog: the one modal shell (DESIGN_SYSTEM.md §4.10) ----------
 // Sizes sm 440 · md 600 · lg 880 · full. Portal + scrim; role dialog/alertdialog + aria-modal; labelled by label or labelledBy.
 // Focus moves in (first [data-autofocus] or first control), Tab is trapped, Escape closes the top dialog, focus returns on close.
@@ -864,7 +896,7 @@ const DIALOG_SIZES = {sm:440, md:600, lg:880};
 const __dlgStack = [];
 let __dlgLocks = 0;
 const DLG_FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-function Dialog({onClose, size='md', side, label, labelledBy, describedBy, role='dialog', dirty, align='top', panelStyle, className='', children}){
+function Dialog({onClose, size='md', side, label, labelledBy, describedBy, role='dialog', dirty, align='top', panelStyle, className='', resizeKey, children}){
   const panel = React.useRef(null);
   const me = React.useRef(Symbol('dlg'));
   const close = React.useRef(onClose); close.current = onClose;
@@ -918,7 +950,8 @@ function Dialog({onClose, size='md', side, label, labelledBy, describedBy, role=
       <div className={'dlg-wrap'+wrapCls} onMouseDown={outside}>
         <div ref={panel} role={role} aria-modal="true" aria-label={labelledBy?undefined:label} aria-labelledby={labelledBy} aria-describedby={describedBy}
           tabIndex={-1} onInput={()=>!typed && setTyped(true)}
-          className={'dlg'+(drawer?' dlg--drawer':' pop')+(full?' dlg--full':'')+(nudge?' dlg--nudge':'')+(className?' '+className:'')} style={{width,...panelStyle}}>
+          className={'dlg'+(drawer?' dlg--drawer':' pop')+(full?' dlg--full':'')+(nudge?' dlg--nudge':'')+(className?' '+className:'')} style={{width: drawer ? 'var(--dlg-w, '+width+')' : width,...panelStyle}}>
+          {drawer && <PaneResizer on="self" vname="--dlg-w" edge={side==='right'?'left':'right'} k={'drawer:'+(resizeKey||labelledBy||label||'panel')} min={320} max={1100} maxPct={.94} label="Resize panel"/>}
           {children}
         </div>
       </div>
@@ -1081,7 +1114,7 @@ function wsTake(page) {
   if (o && o.page === page) { window.__wsOpen = null; return o.id; }
   return null;
 }
-Object.assign(window, { PageHeader, SegControl, openInWorkspace, wsTake, personFor, Dialog, DIALOG_SIZES, withAlpha, resolveColor, Menu, StatusPill, StatCard, DropZone, usePhase, Loading, Skel, SkeletonText, SkeletonRows, SkeletonCards, SkeletonDoc, Spinner, LOAD_SHOW_AFTER, Popover, EmptyState, ListSelect });
+Object.assign(window, { PaneResizer, paneGet, paneSet, PageHeader, SegControl, openInWorkspace, wsTake, personFor, Dialog, DIALOG_SIZES, withAlpha, resolveColor, Menu, StatusPill, StatCard, DropZone, usePhase, Loading, Skel, SkeletonText, SkeletonRows, SkeletonCards, SkeletonDoc, Spinner, LOAD_SHOW_AFTER, Popover, EmptyState, ListSelect });
 
 // D-108: the filter popover (first built as LeFilter in the Language Support queue, D-0xx). A secondary "Filter · N" button
 // opens checkbox groups; "Clear all" resets. Use it wherever a list or board needs more than a SegControl can hold.

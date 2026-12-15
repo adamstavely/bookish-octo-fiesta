@@ -164,12 +164,9 @@ function DonovanPanel({ctx, width, setWidth, onClose}){
   return (
     <aside aria-label="Ask Donovan" style={{position:'sticky',top:'var(--app-top)',height:'calc(100vh - var(--app-top))',width,flex:'none',
       background:'#fff',borderLeft:'1px solid var(--border)',display:'flex',flexDirection:'column',zIndex:50}}>
-      <div role="separator" aria-orientation="vertical" aria-label="Resize Ask Donovan panel" aria-valuenow={width} aria-valuemin={320} aria-valuemax={640}
-        tabIndex={0} onMouseDown={startDrag} onKeyDown={keyResize}
-        style={{position:'absolute',left:-4,top:0,bottom:0,width:8,cursor:'col-resize',zIndex:2}}
-        onMouseEnter={e=>e.currentTarget.firstChild.style.opacity=1} onMouseLeave={e=>e.currentTarget.firstChild.style.opacity=0}>
-        <span style={{position:'absolute',left:3,top:0,bottom:0,width:2,background:'var(--accent)',opacity:0,transition:'opacity .15s'}}></span>
-      </div>
+      <div role="separator" aria-orientation="vertical" aria-label="Resize Ask Donovan panel (Enter resets)" aria-valuenow={width} aria-valuemin={320} aria-valuemax={640}
+        tabIndex={0} onMouseDown={startDrag} onKeyDown={e=>{ if(e.key==='Enter'){ e.preventDefault(); setWidth(400); } else keyResize(e); }} onDoubleClick={()=>setWidth(400)}
+        className="pane-rz pane-rz--left" title="Drag to resize · double-click to reset"><span className="pane-rz__line" aria-hidden="true"></span><span className="pane-rz__grip" aria-hidden="true"></span></div>
 
       <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',padding:'var(--space-3) var(--space-3-5)',borderBottom:'1px solid var(--border)'}}>
         <FleetToken size={24}/>

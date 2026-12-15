@@ -173,7 +173,6 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
   const [ff,setFf] = React.useState(reviewer?'review':'valuable');
   const [pf,setPf] = React.useState('work');
   const [q,setQ] = React.useState('');
-  const [sort,setSort] = React.useState({col:'added', dir:'desc'});
   const [sel,setSel] = React.useState([]);
   const [groupDlg,setGroupDlg] = React.useState(null);   // {groupId?, files:[ids]}
   const [addPkg,setAddPkg] = React.useState(null);       // subject key
@@ -194,8 +193,6 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
   const countF = k=>subjects.filter(x=>!fileFilters[k] || fileFilters[k].includes(stOf(x))).length;
   const ql=q.trim().toLowerCase();
   let rows = subjects.filter(x=>(!fileFilters[ff] || fileFilters[ff].includes(stOf(x))) && (!ql || (x.group?x.group.name+' ':'')+x.files.map(f=>f.title).join(' ').toLowerCase().includes(ql)));
-  const sortVal = {file:x=>(x.group?x.group.name:x.files[0].title).toLowerCase(), added:x=>Math.max(...x.files.map(f=>f.added)), status:x=>Object.keys(TG_STATUS).indexOf(stOf(x))};
-  rows = rows.slice().sort((a,b)=>{ const va=sortVal[sort.col](a), vb=sortVal[sort.col](b); return (va<vb?-1:va>vb?1:0)*(sort.dir==='asc'?1:-1); });
 
   const live = s.packages.filter(p=>!TG_ARCHIVED.includes(p.status));
   const pkgFilters = {work:['open','drafting'], released:['released'], all:null};
@@ -204,11 +201,6 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
 
   const selectable = sub=>!sub.group && TG_UNSENT.includes(stOf(sub)) && !reviewer;
   const toggleSel = id=>setSel(x=>x.includes(id)?x.filter(i=>i!==id):[...x,id]);
-  const sortCol = (col, label)=>{
-    const on=sort.col===col;
-    return {dir:on&&sort.dir==='asc'?1:-1, active:on, label:'Sort by '+label.toLowerCase(),
-      onToggle:()=>setSort(on?{col, dir:sort.dir==='asc'?'desc':'asc'}:{col, dir:col==='file'?'asc':'desc'})};
-  };
   const openSubject = sub=>go({screen:'justify', key:sub.group?'g:'+sub.group.id:'f:'+sub.files[0].id});
   const showPkg = pkg=>go({screen:'package',pkg:pkg.id});
   const kindLabel = k=>({pdf:'PDF', doc:'Document', documents:'Document', mail:'Email', emails:'Email', audio:'Audio', video:'Video', videos:'Video', image:'Image', images:'Image', code:'Code', sheet:'Spreadsheet'})[k] || 'File';
@@ -245,11 +237,11 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
 
   const fileCols = [
     !reviewer && {key:'sel', label:<span className="sr-only">Select</span>, w:'20px'},
-    {key:'file', label:'File', w:'minmax(0,2.6fr)', sort:sortCol('file','File')},
-    {key:'type', label:'Type', w:'72px'},
-    reviewer && {key:'author', label:'Author', w:'minmax(0,1fr)', hide:860},
-    {key:'added', label:'Added', w:'112px', sort:sortCol('added','Added'), hide:640},
-    {key:'status', label:'Status', w:'164px', sort:sortCol('status','Status')},
+    {key:'file', label:'File', w:'minmax(0,2.6fr)', value:x=>x.group?x.group.name:x.files[0].title},
+    {key:'type', label:'Type', w:'72px', value:x=>x.files[0].valType},
+    reviewer && {key:'author', label:'Author', w:'minmax(0,1fr)', hide:860, value:x=>author(x)},
+    {key:'added', label:'Added', w:'112px', hide:640, dir0:-1, value:x=>Math.max(...x.files.map(f=>f.added))},
+    {key:'status', label:'Status', w:'164px', value:x=>Object.keys(TG_STATUS).indexOf(stOf(x))},
   ].filter(Boolean);
 
   return (
@@ -280,7 +272,7 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
           </div>)}
 
         {tab==='files' ? (
-          <Queue label="Triage files" rows={rows} rowKey={sub=>sub.key} columns={fileCols} actionsWidth="210px"
+          <Queue label="Triage files" rows={rows} rowKey={sub=>sub.key} columns={fileCols} actionsWidth="210px" defaultSort={{key:'added', dir:-1}}
             empty={<div className="card"><EmptyState icon="inbox" title={ql?'No files match':reviewer?'Nothing waiting for your approval':'Queue is empty'}>
               {ql?'Try another search.':reviewer?'Justifications appear here when an investigator sends them.':'Mark a file Valuable in the file viewer and it shows up here.'}</EmptyState></div>}
             cells={sub=>{
@@ -310,10 +302,11 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
             }}/>
         ) : (
           <Queue label="Triage packages" rows={pkgRows} rowKey={p=>p.id} actionsWidth="230px"
+            defaultSort={{key:'created', dir:-1}}
             columns={[
-              {key:'pkg', label:'Package', w:'minmax(0,2.6fr)'},
-              {key:'created', label:'Created', w:'112px', hide:640},
-              {key:'status', label:'Status', w:'164px'},
+              {key:'pkg', label:'Package', w:'minmax(0,2.6fr)', value:p=>p.name},
+              {key:'created', label:'Created', w:'112px', hide:640, dir0:-1, value:p=>p.createdAt},
+              {key:'status', label:'Status', w:'164px', value:p=>p.status},
             ]}
             empty={<div className="card"><EmptyState icon="archive" title={ql?'No packages match':'Queue is empty'}>{ql?'Try another search.':reviewer?'Packages appear here once investigators create them.':'Create a package, then add approved files to it.'}</EmptyState></div>}
             cells={p=>{
@@ -535,7 +528,8 @@ function TgArchive({s, flash, go}){
         <p className="muted" style={{margin:'0 0 var(--space-4)',fontSize:'var(--text-base)'}}>Deleted, denied and not-threshold packages. Restore one to move it back to Open.</p>
         <QueueToolbar search={{value:q, onChange:setQ, placeholder:'Search archived packages', label:'Search archived packages'}}/>
         <Queue label="Archived packages" rows={list} rowKey={p=>p.id} actionsWidth="140px"
-          columns={[{key:'pkg', label:'Package', w:'minmax(0,2.6fr)'},{key:'created', label:'Created', w:'112px', hide:640},{key:'status', label:'Status', w:'164px'}]}
+          defaultSort={{key:'created', dir:-1}}
+          columns={[{key:'pkg', label:'Package', w:'minmax(0,2.6fr)', value:p=>p.name},{key:'created', label:'Created', w:'112px', hide:640, dir0:-1, value:p=>p.createdAt},{key:'status', label:'Status', w:'164px', value:p=>p.status}]}
           empty={<div className="card"><EmptyState icon="archive" title={q.trim()?'No packages match':'The archive is empty'}/></div>}
           cells={p=>({
             pkg:<QueueTitle lead={<QueueTile icon="archive" label="Package"/>} title={p.name}
@@ -762,7 +756,7 @@ function TgJustify({s, subjectKey, reviewer, flash, go, setPage}){
       </div>
       <div style={{flex:1,minHeight:0,display:'flex'}}>
         {typeof RxViewer!=='undefined' ? <RxViewer key={r.id} r={r} q="" showDetails={details} setShowDetails={setDetails}/> : <EmptyState icon="file" title="Preview unavailable"/>}
-        {details && <div style={{width:260,borderLeft:'1px solid var(--border)',padding:'var(--space-4)',fontSize:'var(--text-sm)',flex:'none',overflowY:'auto'}}>
+        {details && <div style={{width:'var(--tg-d, 260px)',borderLeft:'1px solid var(--border)',padding:'var(--space-4)',fontSize:'var(--text-sm)',flex:'none',overflowY:'auto',position:'relative'}}><PaneResizer k="tg-details" vname="--tg-d" edge="left" on="self" min={220} max={560} maxPct={0.5} label="Resize details"/>
           <div className="field-label">Details</div>
           {[['Owner',(PEOPLE[r.who]||{name:'—'}).name],['Modified',r.time],['Size',r.size],['Location',(r.path||[]).join(' / ')]].map(([k,v])=>v && <div key={k} style={{marginBottom:'var(--space-2)'}}><div className="muted" style={{fontSize:'var(--text-xs)'}}>{k}</div><div>{v}</div></div>)}
         </div>}
@@ -784,7 +778,7 @@ function TgJustify({s, subjectKey, reviewer, flash, go, setPage}){
       </div>
       {narrow && <div style={{padding:'var(--space-2) var(--space-4)',borderBottom:'1px solid var(--border)',background:'#fff'}}><SegControl tabs fill label="Pane" value={pane} onChange={setPane} options={[['form',reviewer?'Review':'Justification','pen'],['file','File','file']]}/></div>}
       <div className={'tg-panes'+(narrow?' tg-panes--stack':'')}>
-        {(!narrow || pane==='form') && <section aria-label={reviewer?'Review':'Justification'} className="tg-left"><div className="tg-scroll">{form}</div>{footer}</section>}
+        {(!narrow || pane==='form') && <section aria-label={reviewer?'Review':'Justification'} className="tg-left">{!narrow && <PaneResizer k="tg-panes" vname="--tg-a" edge="right" min={320} max={900} maxPct={0.65} label="Resize the form panel"/>}<div className="tg-scroll">{form}</div>{footer}</section>}
         {(!narrow || pane==='file') && <section aria-label="File" className="tg-right">{viewer}</section>}
       </div>
       {groupDlg && <TgGroupDialog s={s} init={groupDlg} onClose={()=>setGroupDlg(null)} onDone={msg=>{ setGroupDlg(null); flash&&flash(msg); const f=tgLoad().files.find(x=>x.id===sub.files[0].id); if(f&&f.groupId) go({screen:'justify',key:'g:'+f.groupId}); }}/>}

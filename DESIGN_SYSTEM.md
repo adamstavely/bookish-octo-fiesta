@@ -859,6 +859,8 @@ Icon-only buttons are square: 32×32 (default) and 26×26 (small). Tokens: `--bt
 > - **Text (attribute):** type, kind, file format, language, priority, category, tags, classification, risk or severity band, role, source, author, date, ID, version.
 >   - `.attr` (14px regular, secondary text; `.attr--sm` 12px) for plain attributes.
 >   - `.attr--tone` (medium weight) with a colour, only for a value on a scale that needs to stand out: Flash in red, Priority in amber, High risk. The everyday value (Routine, Low) stays plain. Colour text, never bold, never a pill.
+>   - **One signal, one colour (D-141):** when one value is derived from another in the same row, only the source gets colour. Priority follows the due date, so priority is plain text everywhere and the due date carries the urgency (overdue red, under 48 hours orange, later plain, D-112).
+>   - **Amber and red are for urgency and problems (D-143):** due soon, overdue, on hold, missing people. Workflow stages use the accent, navy or a category hue (QC is violet), never the warning or destructive tokens.
 > - **At most one status pill per row**, plus a New marker if needed. Two pills side by side usually means one of them is an attribute.
 > - **Counts** (unread, waiting) are a separate badge, not covered by this rule.
 >
@@ -1524,6 +1526,8 @@ Appears above data tables. Combines search, filters, and actions.
 > - **Content:** `extra` holds the meta line or badges under the title. `action` holds page actions, right-aligned, with at most one primary button.
 
 
+> - **Section tabs** (D-132): when a page has sections, they go in an underline `SegControl` on their own row directly under the page header, never inside it. Example: Term base.
+
 Every internal page in IMIN (everything except the dashboard) opens with a page header. It sits directly below the top nav, inside `.page-container`. It contains: a breadcrumb, the page title (H1), and right-aligned actions.
 
 **Spec (v2.2)**
@@ -1667,6 +1671,18 @@ Variants: `.callout--info`, `.callout--success`, `.callout--warning`, `.callout-
 >   - **Can't segment:** a centred pane offering Retry segmentation, Translate without segments, or Download the original. Without segments, the translation is one text box; Submit for QC needs some text, and "Try segmenting again" goes back.
 >   - **Translator summary cards:** New tasks · Returned from QC · Due soon · Can't segment.
 >   - **Getting in:** the request panel's task card has Preview and start / Continue translating / Review QC / Open task. The manager queue also gives Preview or Continue on the manager's own translation tasks. Everyone previews their own task before accepting it.
+
+> **D-139:** glossary cards and list use the Explore › Folders pattern (star, name, type and updated line, dot-separated meta row, View terms + Details), with Favorites, a type filter, sort (A to Z default) and a Card/List layout switch. Details opens a side panel like a folder's. The by-matter view (D-138) was tried and removed.
+
+> **D-137:** glossary types are Matter, From outside, Office, Shared; shown as a label, not used to group the cards. Cards have fixed one-line rows so the grid lines up; sort defaults to A to Z. Glossaries may disagree: the translator sees a quiet note, not an issue. Promoting a matter term moves only the term (new note), is scanned for matter names, case numbers and file IDs, and is approved by a different owner.
+
+> **Archiving (D-136):** a matter glossary is archived by its owners when the work ends (closed ≠ deleted): read-only, unused, listed under Archived, and can be unarchived. Before archiving, general terms can be moved to the library or an office glossary.
+
+> **Glossary versions (D-135):** supplied glossaries keep every version in full. Loading shows added/changed/removed before it goes live and flags matter overrides it touches; restoring an old version makes it the newest version. Matter glossaries are created with the matter's first task.
+
+> **Glossaries (D-134):** the Term base holds glossaries of four kinds: matter, supplied (from outside, kept as supplied, versioned), office, shared library. When they disagree a task uses them in that order, and the translator still sees the other answers (panel note, ≠ on the chip, quality check). Overriding a supplied term needs a reason. Each glossary names its owners (approvers); nobody approves their own request. Landing: search across all glossaries, then cards.
+
+> **Term base (D-133):** one store for the page and the editor's Terms panel. Into English only; shared library + per-matter lists (a task sees the library and its own matter). Each term: approved translation, also acceptable (when), don't use (why); Names add spellings seen and "keep as is". One Requests queue for new terms, changes, retirements and imports; managers edit directly, translators request; nobody approves their own. The page manages (search, filter, detail with usage, how it's doing, history); the panel uses (this file's terms, propose, open in term base).
 
 > **Translator speed, batch 2 (D-130, D-131):**
 > - Only **approved** terms are used. Chips are numbered (Alt+1–9) and insert at the cursor. "Propose a term" fills the form from your selection; the request waits for a translation manager.
@@ -2141,6 +2157,7 @@ Mutually exclusive view or filter selector. A grey box (`#EEF1F6`, 8px corners, 
 > Every work queue uses `Queue` from `queue.jsx`, taken from Language Support's queue. Used by: Language Support, Triage (files, packages, archive).
 > - **Order on the page:** summary `StatCard`s (optional) → `QueueToolbar` → column header → row cards.
 > - **Toolbar:** scope `SegControl` (with counts) and any filters on the left; the search box on the right, 280px. Search lives here, not in the page header.
+> - **Sorting (D-144):** every column sorts from its header (give it `value`); first click = natural order, second = reverse; one `defaultSort` per queue; status sorts in workflow order.
 > - **Header:** 12px medium muted labels, no fill. Sortable columns are buttons with a chevron and `aria-sort`; the active sort's chevron is solid, others faint.
 > - **Rows:** each row is its own white card (10px radius, `#E9EDF2` border, darker on hover), 8px apart.
 > - **Columns — just enough to choose what to open, no more:**
@@ -4394,3 +4411,25 @@ fast:120ms · base:180ms · slow:240ms · ease-out:cubic-bezier(0,0,0.2,1)
 
 ---
 *IMIN Design System v2.1 · June 2026*
+
+
+> **Results table (D-145).** The Content Explorer Table view uses `RxDataTable` (results_table.jsx). Table views (`RxTableViews` split button + `RxTableEditor` dialog) save columns, order and default sort only, never filters; Standard is built in and read-only; Name is always first and sticky. Header filters sit in a second header row, fitted to the column (text contains, pick list, date/size presets), each with an inline ×, plus Clear all filters. Type and Status header filters are the same state as the left filter panel; every other header filter also shows as a page-header chip. Reordering always has a keyboard path (up/down buttons) beside drag.
+
+
+> **Toolbar buttons and back arrow (D-146).** Toolbar toggles and dropdown triggers are `btn btn-secondary`; a toggle uses `aria-pressed`, and `.btn-secondary[aria-pressed="true"]` gives its on state (same as an active Filter). Dropdowns that change an order or view are a `Menu` opened from a secondary button, not a form-field `ListSelect`. Chips are only for removable filter values. The `PageHeader` back arrow (`lead`) appears only on pages below the top of their breadcrumb, never on a section's main page.
+
+
+> **Folding toggles need room to measure (D-147).** A `SegControl` that folds into ⋮ measures its parent. Give that parent the space the toggle may use (`flex:1 1 auto; min-width:0`), never a wrapper sized to the control, or it folds and never unfolds. **Peek, don't navigate (D-147):** from a task, reference content (a term) opens in a right-side Dialog so the user keeps their place.
+
+
+> **Collapsible side panels (D-148).** A work page's side panel collapses to a 48px rail of stacked tab icons (same as the file viewer rail), never disappears. Below 1024px the rail is a bottom tab bar and the panel a bottom sheet (72vh, handle, scrim, Escape). A filter `SegControl` in a work bar takes at most 40% of the bar and folds into ⋮ past that. **Comments:** a thing's comments open from its Comment button in a popover headed by what it is (e.g. "Segment 4 · page 2"); a red dot means unread for you; every chain is also listed in a Comments panel tab with a link back to its source.
+
+> **D-149.** Panel tabs show icon + label, no counts, and switch to icons only (`iconOnly="auto"`) when tight. In a work bar, secondary text (progress labels) hides before a filter toggle folds; the toggle's 40% cap rises to 60% once that text is gone.
+
+> **D-150.** Task panel width: 396px at ≥1440px (tabs show icon + label), 340px at 1280–1439, 300px below; icons-only tabs there.
+
+> **Resizable panels (D-151).** Any side-by-side panel or side drawer gets a `PaneResizer` on its shared edge: drag, double-click/Enter to reset, ←/→ 16px, Home/End; width remembered per panel; handle shows only on hover/focus; off below 1024px. New split layouts must read their column width from a CSS variable (`var(--x, default)`) and add the resizer.
+
+> **Page overview (D-152).** Every page has a "What's on this page" entry in `PO_PAGES` (page_overview.jsx): areas with a priority (p1 can't be understood or found without help · p2 useful · p3 nice to know), a target selector, a 1–3 word title and a ≤110-character description. Never call out the obvious (titles, greetings, breadcrumbs); point at one example or the working part, not a whole region. At most 5 per screen and callouts never overlap anything: one that can't fit is dropped (D-155). Opened from Help › What's on this page or ?; never auto-opens (first visit only pulses the Help button). When a page gains or renames a main area, update its overview.
+
+> **Page header actions (D-154).** One primary button; secondary buttons beside it; occasional or duplicated actions live in a ⋮ "More actions" menu at the end. When space runs out, secondary buttons fold into the top of ⋮ (last first) before the title truncates.

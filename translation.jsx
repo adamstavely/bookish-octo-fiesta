@@ -95,8 +95,8 @@ function useTranslations(){
 }
 
 // priority is an attribute: text, coloured only when it's urgent (D-039)
-function TrPriority({k}){ const m=TR_PRIORITY[k]; if(!m) return null;
-  return k==='routine' ? <span className="attr">{m.label}</span> : <span className="attr attr--tone" style={{color:m.color}}>{m.label}</span>; }
+// D-141: priority is plain text everywhere. It follows the due date (D-050), and the due date carries the colour.
+function TrPriority({k}){ const m=TR_PRIORITY[k]; if(!m) return null; return <span className="attr">{m.label}</span>; }
 function TrPill({map, k}){ return <StatusPill k={k} map={map} variant="label"/>; }
 function TrLang({lang}){
   return <span className="attr attr--sm">
