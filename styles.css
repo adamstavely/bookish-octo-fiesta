@@ -1801,3 +1801,12 @@ body.is-pane-drag iframe{pointer-events:none}
 .rx-fmenu__x{opacity:0}
 .rx-fmenu__row:hover .rx-fmenu__x,.rx-fmenu__x:focus-visible{opacity:1}
 .rx-fmenu__foot{border-top:1px solid var(--border);margin-top:var(--space-1);padding:var(--space-2) var(--space-2) 0}
+
+/* D-157 Explore search: a fully rounded search field */
+.ex-search{display:flex;align-items:center;gap:var(--space-3);height:56px;padding:0 var(--space-2) 0 var(--space-5);background:#fff;border:1px solid var(--border);border-radius:999px;box-shadow:var(--shadow-md);transition:box-shadow .15s,border-color .15s}
+.ex-search:focus-within{border-color:var(--accent);box-shadow:var(--shadow-md),0 0 0 3px var(--accent-subtle)}
+.ex-search__go{width:40px;height:40px;border-radius:999px}
+/* D-158 */
+.ex-ask{text-align:center;margin:var(--space-2) 0 var(--space-5)}
+.ex-ask__q{margin:0;font-size:var(--text-xl);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-display,-.02em);color:var(--foreground)}
+.ex-ask__sub{margin:var(--space-1-5) 0 0;font-size:var(--text-sm);color:var(--secondary-foreground)}

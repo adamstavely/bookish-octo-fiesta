@@ -1262,3 +1262,12 @@ Status: Approved (2026-12-15). Tyler: the breadcrumb should be Search › Result
 - **Filters chip:** "Filters N ▾" (accent when any are on; "N of M" when some are switched off). Its menu lists every applied filter as a checkbox row: label, value; untick switches it off but keeps it listed; × (on hover) removes it; Clear all at the bottom. Covers folder, type, source, review status, date, include/exclude, group and table column filters.
 - **Keywords** removed from Common filters; the search box is the keyword.
 - Chip rule amended: a chip may open a menu **of its own tokens**, shown with ▾. A chip may carry a leading icon only when it is a text input (the search chip). Every other menu opener stays a secondary button.
+
+### D-157 — Explore search field is fully rounded
+Status: Approved (2026-12-15). Tyler: the Content Explorer search box looks dated; give just the search portion fully rounded corners.
+- The search field is a 56px pill (999px radius): white, 1px border, medium shadow, search icon, input, AI Mode toggle when on, and a round 40px primary Search button. Focus: accent border plus a 3px accent-subtle ring.
+- The card around it is gone. "Search within file contents", Query builder and Search history sit on the page directly beneath the field, aligned to its inner padding.
+
+### D-158 — Content Explorer search opens with a question
+Status: Approved (2026-12-15). Tyler: a text header above the search, "What are you looking for?", with the subtext "Topic, name, or keyword."
+- Centered above the search field: the question (`--text-xl`, semibold, foreground) and the hint (`--text-sm`, secondary text), then the field. Plain text, no gradient, so it doesn't compete with the page title.
