@@ -1,0 +1,17 @@
+{
+  "name": "imin-prototype-build",
+  "private": true,
+  "type": "module",
+  "description": "Builds prototype/IMIN-prototype.html from index.html + JSX",
+  "scripts": {
+    "build": "node build.mjs ../.. ../IMIN-prototype.html"
+  },
+  "dependencies": {
+    "@babel/core": "^7.29.21",
+    "@babel/plugin-transform-block-scoping": "^7.29.20",
+    "@babel/preset-react": "^7.29.17",
+    "@mdi/font": "^7.4.47",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

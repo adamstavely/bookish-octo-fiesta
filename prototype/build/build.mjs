@@ -1,0 +1,92 @@
+// Builds a single self-contained HTML prototype from the IMIN app (index.html + the JSX it loads).
+// Usage: node build.mjs <imin-src-dir> <out.html>
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const babel = require('@babel/core');
+
+const [, , SRC, OUT] = process.argv;
+const rd = (p) => fs.readFileSync(path.join(SRC, p), 'utf8');
+const nm = (p) => path.join(path.dirname(new URL(import.meta.url).pathname), 'node_modules', p);
+const esc = (s) => s.replace(/<\/script/gi, '<\\/script');
+
+const index = rd('index.html');
+
+// 1. Script order exactly as index.html loads it
+const jsx = [...index.matchAll(/<script type="text\/babel" src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+const plainJs = [...new Set([...index.matchAll(/<script src="([^"/:]+\.js)"><\/script>/g)].map((m) => m[1]))];
+
+// 2. Compile each JSX file separately (keeps classic-script global semantics, like Babel standalone)
+const compiled = jsx.map((f) => {
+  const { code } = babel.transformSync(rd(f), {
+    filename: f, babelrc: false, configFile: false,
+    presets: [[require.resolve('@babel/preset-react'), { runtime: 'classic' }]],
+    // Babel standalone (used by index.html) downlevels const/let to var; duplicate top-level names across files rely on that.
+    plugins: [require.resolve('@babel/plugin-transform-block-scoping')],
+    sourceType: 'script', compact: false, comments: false,
+  });
+  return `<script data-src="${f}">\n${esc(code)}\n</script>`;
+});
+
+// 3. Assets as data URIs
+const b64 = (buf, mime) => `data:${mime};base64,${Buffer.from(buf).toString('base64')}`;
+const logo256 = b64(fs.readFileSync(path.join(SRC, 'assets/logo-256.png')), 'image/png');
+const logo96 = b64(fs.readFileSync(path.join(SRC, 'assets/logo-96.png')), 'image/png');
+
+// 4. MDI icon font, inlined (woff2 only)
+const mdiWoff2 = b64(fs.readFileSync(nm('@mdi/font/fonts/materialdesignicons-webfont.woff2')), 'font/woff2');
+let mdiCss = fs.readFileSync(nm('@mdi/font/css/materialdesignicons.min.css'), 'utf8')
+  .replace(/@font-face\{[^}]*\}/, `@font-face{font-family:"Material Design Icons";src:url(${mdiWoff2}) format("woff2");font-weight:normal;font-style:normal}`);
+
+// 5. Google Fonts, inlined (latin subset only)
+async function googleFonts() {
+  const href = index.match(/href="(https:\/\/fonts\.googleapis\.com\/css2[^"]+)"/)[1].replace(/&amp;/g, '&');
+  const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
+  const css = await (await fetch(href, { headers: { 'User-Agent': ua } })).text();
+  const blocks = css.split(/(?=\/\* )/).filter((b) => b.startsWith('/* latin */'));
+  const out = [];
+  for (const b of blocks) {
+    const url = b.match(/url\((https:[^)]+)\)/)[1];
+    const buf = await (await fetch(url)).arrayBuffer();
+    out.push(b.replace(url, b64(buf, 'font/woff2')));
+  }
+  return out.join('\n');
+}
+const fontsCss = await googleFonts();
+
+// Resolve local @imports (tokens.css) inline; drop remote font @imports (already inlined above)
+const styles = rd('styles.css')
+  .replace(/@import\s+url\(['"]?https:[^)]*\)\s*;/g, '')
+  .replace(/@import\s+["']([^"']+\.css)["']\s*;/g, (_, f) => rd(f));
+if (/^\s*@import/m.test(styles)) throw new Error('unresolved @import in styles.css');
+const react = fs.readFileSync(nm('react/umd/react.production.min.js'), 'utf8');
+const reactDom = fs.readFileSync(nm('react-dom/umd/react-dom.production.min.js'), 'utf8');
+const thumb = (index.match(/<template id="__bundler_thumbnail"[\s\S]*?<\/template>/) || [''])[0];
+
+const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>IMIN — Clickable Prototype</title>
+<!-- Standalone build of the IMIN app (index.html + ${jsx.length} JSX modules). Generated ${new Date().toISOString().slice(0, 10)}. No network needed. -->
+<link rel="icon" href="${logo96}"/>
+<style>${fontsCss}</style>
+<style>${mdiCss}</style>
+<style>${styles}</style>
+<script>window.__resources={logo:${JSON.stringify(logo256)}};</script>
+<script>${esc(react)}</script>
+<script>${esc(reactDom)}</script>
+</head>
+${thumb}
+<body>
+<div id="root"></div>
+${compiled.join('\n')}
+${plainJs.map((f) => `<script data-src="${f}">\n${esc(rd(f))}\n</script>`).join('\n')}
+<mcaap-onboarding></mcaap-onboarding>
+</body>
+</html>
+`;
+fs.writeFileSync(OUT, html);
+console.log(`Wrote ${OUT} (${(html.length / 1024 / 1024).toFixed(2)} MB): ${jsx.length} JSX, ${plainJs.length} JS, fonts ${fontsCss ? 'inlined' : 'MISSING'}`);
