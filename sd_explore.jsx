@@ -234,7 +234,7 @@ function SdDatasetCard({ds, matches, q, wide}){
   return (
     <div className="card card-pad card-hover" style={{display:'flex',gap:'var(--space-4)',alignItems:wide?'center':'flex-start',flexDirection:wide?'row':'column',flexWrap:'wrap'}}>
       <span style={{width:40,height:40,borderRadius:10,background:k.tint,color:k.color,display:'flex',alignItems:'center',justifyContent:'center',flex:'none'}}><Icon name="database" size={20}/></span>
-      <div style={{flex:'1 1 260px',minWidth:0,display:'flex',flexDirection:'column',gap:'var(--space-1)'}}>
+      <div style={{flex:wide?'1 1 260px':'1 1 auto',minWidth:0,display:'flex',flexDirection:'column',gap:'var(--space-1)'}}>
         <div style={{fontSize:'var(--text-base)',fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{ds.name}</div>
         <div className="muted" style={{fontSize:'var(--text-sm)'}}>{ds.total.toLocaleString()} records · {sdDsRange(ds)} · {ds.fields.length} fields</div>
         <div className="muted" style={{fontSize:'var(--text-xs)'}}>{k.label} · {ds.source}</div>
