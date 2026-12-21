@@ -160,9 +160,9 @@ function App(){
   else if(page==='le2') body=<LE2Workspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='knowledge') body=<KnowledgeWorkspace setPage={setPage} flash={flash}/>;
   else if(page==='upload') body=<DataUploadWorkspace setPage={setPage} flash={flash}/>;
+  else if(page==='ai-search' && sdVariant()==='analyze') body = sdAskMode()==='hero' ? <Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/> : <SdAskPage setPage={setPage}/>;
   else if(page==='analyze') body=<AnalyzeHome setPage={setPage}/>;
   else if(page==='analyzesearch') body=<AnalyzeResults key={window.__sdAnalyzeQ} setPage={setPage}/>;
-  else if(page==='globalsearch') body=<GlobalSearchPage key={window.__sdGlobalQ} setPage={setPage}/>;
   else if(page==='investigation') body=<InvestigationPage setPage={setPage}/>;
   else if(page==='stewardship') body=<StewardshipPage setPage={setPage}/>;
   else if(page==='dataset') body=<DatasetPage key={(window.__sdDataset||{}).id} setPage={setPage}/>;
@@ -184,6 +184,7 @@ function App(){
         <div style={{display:'flex',alignItems:'flex-start'}}>
           <div className={mainCls} style={{flex:1,minWidth:0}}>
             {meta && page!=='tasks' && page!=='termbase' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}/>}
+            {(page==='dashboard'||page==='ai-search') && sdVariant()==='analyze' && sdAskMode()==='hero' && <SdAskHero/>}
             {body}
           </div>
           <PageOverview page={page}/>

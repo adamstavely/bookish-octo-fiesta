@@ -161,7 +161,6 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
 
         <div style={{flex:1}}></div>
 
-        <SdGlobalSearchBox setPage={setPage}/>
         <CommandPaletteEntry/>
         <SdInvIcon/>
         <button className={'btn btn-ghost btn-icon hdr-more'+(page==='termbase'?' active':'')} title="Term base" data-tour="termbase" onClick={()=>setPage('termbase')} style={page==='termbase'?{background:'var(--accent-subtle)',color:'var(--accent)'}:undefined}><Icon name="termbase" size={21}/></button>

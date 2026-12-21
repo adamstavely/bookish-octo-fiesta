@@ -129,18 +129,6 @@ function SdItemView({it, viewer, compact, children}){
 }
 
 // ---------- header pieces ----------
-function SdGlobalSearchBox({setPage}){
-  useSdTick();
-  const [q,setQ]=React.useState('');
-  if(!SD_V4()) return null;
-  return (
-    <form role="search" onSubmit={e=>{ e.preventDefault(); if(!q.trim()) return; window.__sdGlobalQ=q.trim(); setPage('globalsearch'); setQ(''); window.scrollTo({top:0}); }}
-      style={{display:'flex',alignItems:'center',gap:'var(--space-2)',height:36,width:180,padding:'0 var(--space-3)',border:'1px solid var(--border-strong)',borderRadius:9,background:'var(--background)'}}>
-      <Icon name="search" size={15} style={{color:'var(--muted-foreground)'}}/>
-      <input aria-label="Search everything" value={q} onChange={e=>setQ(e.target.value)} placeholder="Search everything…" style={{flex:1,minWidth:0,border:0,outline:'none',background:'transparent',fontFamily:'inherit',fontSize:'var(--text-sm)'}}/>
-    </form>
-  );
-}
 function SdInvIcon(){
   useSdTick();
   const [open,setOpen]=React.useState(false);
@@ -198,6 +186,7 @@ function AnalyzeHome({setPage}){
         </form>
         <div style={{display:'flex',justifyContent:'center',gap:'var(--space-2)',flexWrap:'wrap',marginTop:'var(--space-3)'}}>
           {qs.map(([l,qq,ic])=><button key={l} className="btn btn-secondary" onClick={()=>sdRunAnalyze(qq)}><Icon name={ic} size={14}/>{l}</button>)}
+          <SdAskEntry style={{marginLeft:'var(--space-2)'}}/>
         </div>
       </div>
       <div className="page" style={{paddingTop:'var(--space-5)',paddingBottom:'var(--space-8)'}}>
@@ -259,7 +248,7 @@ function AnalyzeResults({setPage}){
   const q=window.__sdAnalyzeQ||SD_SUBJECT.number;
   const res=React.useMemo(()=>sdSearch(q),[q]);
   const tabs=[res.calls.length&&['calls','Calls',null,res.calls.length.toLocaleString()],res.tx.length&&['tx','Transactions',null,res.tx.length.toLocaleString()],['ds','Datasets',null,String(res.datasets.length)]].filter(Boolean);
-  const [tab,setTab]=React.useState(tabs[0][0]);
+  const [tab,setTab]=React.useState(()=>{ const t=window.__sdInitTab; window.__sdInitTab=null; return t&&tabs.some(x=>x[0]===t)?t:tabs[0][0]; });
   const files=sdFileCount(q);
   return (
     <div>
@@ -272,46 +261,6 @@ function AnalyzeResults({setPage}){
       {tab==='calls' && <SdRecords key="c" kind="calls" base={res.calls} q={q}/>}
       {tab==='tx' && <SdRecords key="t" kind="transactions" base={res.tx} q={q}/>}
       {tab==='ds' && <SdDatasetRows items={res.datasets} q={q}/>}
-    </div>
-  );
-}
-
-// ---------- global search ----------
-const SD_ENTITY_HITS = {
-  '447700900123':[{name:'Marcus A. Delacroix',sub:'Person · subject · SBJ-4471-K'},{name:'+44 7700 900123',sub:'Phone number · 3 datasets'}],
-  'limassol':[{name:'Limassol acct ••4471',sub:'Bank account · CY17 0020 0128 … 4471'},{name:'A. Kyriakou',sub:'Person · local link in “How did the Q2 retainer reach Limassol?”'}],
-  'meridian':[{name:'Meridian Logistics SARL',sub:'Organization · Lyon'}],
-};
-function GlobalSearchPage({setPage}){
-  useSdTick();
-  const q=window.__sdGlobalQ||SD_SUBJECT.number;
-  const res=sdSearch(q), files=sdFileCount(q)||0, fl=sdFiles(q)||[];
-  const d=sdDigits(q), ents=SD_ENTITY_HITS[d.length>=6?d:q.trim().toLowerCase()]||[];
-  const nRec=res.calls.length+res.tx.length;
-  const sec=(title, icon, sub, cta, onClick, body)=>(
-    <section className="card" style={{padding:0,overflow:'hidden'}}>
-      <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',padding:'var(--space-3-5) var(--space-5)',borderBottom:'1px solid var(--border)'}}>
-        <Icon name={icon} size={17} style={{color:'var(--secondary-foreground)'}}/><h2 className="card-title" style={{margin:0}}>{title}</h2><span className="muted" style={{fontSize:'var(--text-sm)'}}>{sub}</span>
-        <span style={{flex:1}}></span>{cta && <button className="btn btn-secondary" onClick={onClick}>{cta}<Icon name="arrow_right" size={14}/></button>}
-      </div>{body}
-    </section>);
-  const row={display:'flex',alignItems:'center',gap:'var(--space-3)',padding:'var(--space-2-5) var(--space-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'};
-  return (
-    <div>
-      <PageHeader title="Search everything" setPage={setPage} crumbs={[{label:'Results for “'+q+'”'}]}/>
-      <div className="page" style={{paddingTop:'var(--space-5)',paddingBottom:'var(--space-8)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
-        <p className="muted" style={{margin:0,fontSize:'var(--text-sm)'}}>Where “{q}” turns up. Open a section to work with it in its home.</p>
-        {sec('Content','file',files?files+' files':'No files','Open in Explore',()=>window.__runSearch&&window.__runSearch(q),
-          <div>{fl.slice(0,3).map((f,i)=><div key={f.id} style={{...row,borderTop:i?'1px solid var(--border)':0}}><Icon name="file" size={15}/><span style={{flex:1,color:'var(--foreground)',fontWeight:'var(--weight-medium)'}}>{f.title}</span><span className="muted">{f.folder}</span></div>)}
-          {!fl.length && <div style={row} className="muted">Nothing in Explore matches.</div>}</div>)}
-        {sec('Records','table',nRec?nRec.toLocaleString()+' records in '+res.datasets.length+' datasets':'No records','Open in Analyze',()=>sdRunAnalyze(q),
-          <div>{[['Calls',res.calls.length,'phone'],['Transactions',res.tx.length,'bank']].filter(x=>x[1]).map(([l,n,ic],i)=><div key={l} style={{...row,borderTop:i?'1px solid var(--border)':0}}><Icon name={ic} size={15}/><span style={{flex:1,color:'var(--foreground)',fontWeight:'var(--weight-medium)'}}>{l}</span><span style={{fontVariantNumeric:'tabular-nums'}}>{n.toLocaleString()}</span></div>)}
-          {res.datasets.length>0 && <div style={{...row,borderTop:'1px solid var(--border)'}}><Icon name="database" size={15}/><span style={{flex:1}}>{res.datasets.map(x=>x.ds.name).join(' · ')}</span></div>}</div>)}
-        {sec('Entities','users',ents.length+' found',null,null,
-          <div>{ents.map((e,i)=><div key={e.name} style={{...row,borderTop:i?'1px solid var(--border)':0}}><Icon name="users" size={15}/><span style={{flex:1}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{e.name}</b> <span className="muted">· {e.sub}</span></span>
-            <button className="btn btn-ghost" onClick={()=>sdInvAdd({kind:'entity', title:e.name, source:'Entity · '+e.sub, t:null, preview:'Added from global search.'})}><Icon name="plus" size={14}/>Add to investigation</button></div>)}
-          {!ents.length && <div style={row} className="muted">No people, organizations or identifiers match.</div>}</div>)}
-      </div>
     </div>
   );
 }
@@ -329,7 +278,7 @@ function SdInvPanel({onClose, page}){
   const visible=SD_INV.items.filter(i=>sdLevel(i,viewer)!=='hidden');
   const queue=[...SD_INV.incoming, ...visible.filter(i=>['unsorted','lead','later'].includes(i.state))];
   // what's on screen
-  const ctxQ = page==='analyzesearch' ? window.__sdAnalyzeQ : page==='globalsearch' ? window.__sdGlobalQ : null;
+  const ctxQ = page==='analyzesearch' ? window.__sdAnalyzeQ : null;
   const ctxHits = ctxQ ? visible.filter(i=>(i.title+' '+(i.preview||'')).includes(ctxQ)).length : 0;
   return (
     <aside aria-label="Investigation" style={{position:'sticky',top:'var(--app-top)',height:'calc(100vh - var(--app-top))',width:wide?640:400,flex:'none',borderLeft:'1px solid var(--border)',background:'#fff',display:'flex',flexDirection:'column',transition:'width .2s'}}>
@@ -723,4 +672,4 @@ function StewardshipPage({setPage}){
 
 if(!WORKSPACES.some(w=>w.id==='stewardship')) WORKSPACES.push({id:'stewardship', name:'Identity stewardship', icon:'account-check', color:'var(--success)', tint:'var(--success-subtle)', active:2, today:0, desc:'Decide which identity links are shared across investigations'});
 
-Object.assign(window, { SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdGlobalSearchBox, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, GlobalSearchPage, InvestigationPage, StewardshipPage, SdBridge });
+Object.assign(window, { SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, InvestigationPage, StewardshipPage, SdBridge });

@@ -64,8 +64,8 @@ function Dashboard({ setPage, openTask, openCreate, role = 'investigator' }) {
   const [showTeam, setShowTeam] = React.useState(false);
   return (
     <div className="rise">
-      <DashHero openCreate={openCreate} setPage={setPage} openTeam={() => setShowTeam(true)} role={role} />
-      <div className="page" style={{ marginTop: 'calc(-1 * var(--space-10))', position: 'relative', zIndex: 2 }}>
+      {!(sdVariant() === 'analyze' && sdAskMode() === 'hero') && <DashHero openCreate={openCreate} setPage={setPage} openTeam={() => setShowTeam(true)} role={role} />}
+      <div className="page" style={{ marginTop: sdVariant() === 'analyze' && sdAskMode() === 'hero' ? 'var(--space-5)' : 'calc(-1 * var(--space-10))', position: 'relative', zIndex: 2 }}>
         <InAppExperiments />
         {/* role-specific panel: live watch (Labs) for investigators, the queue for translators */}
         {role === 'investigator' && labActive('live_watch') && <div style={{ marginBottom: 'var(--space-5)' }}><LiveWatch /></div>}

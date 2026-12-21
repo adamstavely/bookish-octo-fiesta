@@ -3,7 +3,8 @@
 
 // ---------- filters ----------
 const SD_MONTHS_H1 = [0,1,2,3,4,5];
-function sdEmptyF(){ return {ds:[], dir:[], type:[], months:[], cp:[], minAmt:''}; }
+function sdEmptyF(){ return {ds:[], dir:[], type:[], months:[], cp:[], minAmt:'', from:null, to:null, night:false}; }
+const SD_NIGHT=[22,23,0,1];
 function sdApply(kind, list, f){
   return list.filter(x=>{
     if(f.ds.length && !f.ds.includes(x.ds)) return false;
@@ -12,10 +13,13 @@ function sdApply(kind, list, f){
     if(f.months.length && !f.months.includes(new Date(x.t).getUTCMonth())) return false;
     if(f.cp.length && !f.cp.includes(kind==='calls'?x.other:x.cp)) return false;
     if(kind==='transactions' && f.minAmt && x.eur < Number(f.minAmt)) return false;
+    if(f.from && x.t < f.from) return false;
+    if(f.to && x.t >= f.to) return false;
+    if(f.night && !SD_NIGHT.includes(new Date(x.t).getUTCHours())) return false;
     return true;
   });
 }
-function sdFCount(f){ return f.ds.length+f.dir.length+f.type.length+f.months.length+f.cp.length+(f.minAmt?1:0); }
+function sdFCount(f){ return f.ds.length+f.dir.length+f.type.length+f.months.length+f.cp.length+(f.minAmt?1:0)+(f.from||f.to?1:0)+(f.night?1:0); }
 function sdCount(list, key){ const m={}; list.forEach(x=>{ const k=typeof key==='function'?key(x):x[key]; m[k]=(m[k]||0)+1; }); return m; }
 function sdTop(list, key, n){ return Object.entries(sdCount(list,key)).sort((a,b)=>b[1]-a[1]).slice(0,n); }
 function sdFilterChips(f, setF){
@@ -27,6 +31,8 @@ function sdFilterChips(f, setF){
     ...f.months.map(v=>({k:'m'+v, label:'Month', value:SD_MON[v]+' 2026', remove:()=>tg('months',v)})),
     ...f.cp.map(v=>({k:'cp'+v, label:'Counterparty', value:v, remove:()=>tg('cp',v)})),
     ...(f.minAmt?[{k:'amt', label:'Amount', value:'≥ '+sdEur(Number(f.minAmt)), remove:()=>setF({...f,minAmt:''})}]:[]),
+    ...(f.from||f.to?[{k:'dt', label:'Dates', value:(f.from?sdShortDate(f.from):'…')+' – '+(f.to?sdShortDate(f.to-1):'…'), remove:()=>setF({...f,from:null,to:null})}]:[]),
+    ...(f.night?[{k:'nt', label:'Time', value:'22:00–02:00', remove:()=>setF({...f,night:false})}]:[]),
   ];
 }
 
@@ -181,7 +187,7 @@ function sdAnalyze(o){ window.__sdAnalyze && window.__sdAnalyze(o); }
 // a full records panel: filters · summary · toolbar · table · detail. Used by search results and the dataset preview.
 function SdRecords({kind, base, q, totalOverride, showDataset=true, scopeLabel}){
   useSdTick();
-  const [f,setF]=React.useState(sdEmptyF);
+  const [f,setF]=React.useState(()=>{ const i=window.__sdInitF; window.__sdInitF=null; return i&&i.kind===kind?{...sdEmptyF(),...i.f}:sdEmptyF(); });
   const [sel,setSel]=React.useState([]);
   const [openId,setOpenId]=React.useState(null);
   const list=React.useMemo(()=>sdApply(kind, base, f),[kind,base,f]);
@@ -450,6 +456,12 @@ function SdVariantSwitch(){
             <input type="radio" name="sd-variant" checked={x.id===v} onChange={()=>{ setSdVariant(x.id); window.__flash&&window.__flash('Prototype: '+x.label); }} style={{accentColor:'var(--accent)',marginTop:3}}/>
             <span style={{display:'flex',flexDirection:'column',gap:2,fontSize:'var(--text-sm)'}}><b style={{fontWeight:'var(--weight-semibold)'}}>{x.label}</b><span className="muted" style={{fontSize:'var(--text-xs)',lineHeight:1.4}}>{x.sub}</span></span>
           </label>))}
+        {v==='analyze' && <div style={{margin:'0 var(--space-1)',padding:'var(--space-2) var(--space-2-5)',borderRadius:9,border:'1px solid var(--border)',display:'flex',flexDirection:'column',gap:'var(--space-1-5)'}}>
+          <span className="eyebrow">Search everything lives in</span>
+          {[['page','An AI Search page','Reached from the dashboard, Explore and Analyze'],['hero','The dashboard hero','The first thing you see when you open IMIN']].map(([id,l,sub])=>(
+            <label key={id} style={{display:'flex',gap:'var(--space-2)',fontSize:'var(--text-sm)',cursor:'pointer'}}><input type="radio" name="sd-ask" checked={sdAskMode()===id} onChange={()=>{ setSdAskMode(id); sdAskGo(); }} style={{accentColor:'var(--accent)',marginTop:3}}/>
+              <span><b style={{fontWeight:'var(--weight-semibold)'}}>{l}</b><br/><span className="muted" style={{fontSize:'var(--text-xs)'}}>{sub}</span></span></label>))}
+        </div>}
         <div className="muted" style={{fontSize:'var(--text-xs)',padding:'var(--space-1)'}}>Try it: search <button className="linkish" style={{border:0,background:'transparent',padding:0,font:'inherit',cursor:'pointer'}} onClick={()=>{ setOpen(false); window.__runSearch&&window.__runSearch(SD_SUBJECT.number); }}>{SD_SUBJECT.number}</button> or <button className="linkish" style={{border:0,background:'transparent',padding:0,font:'inherit',cursor:'pointer'}} onClick={()=>{ setOpen(false); window.__runSearch&&window.__runSearch('Limassol'); }}>Limassol</button>, or open Explore › Datasets.</div>
       </div>}
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open} style={{height:32,padding:'0 var(--space-3)',display:'inline-flex',alignItems:'center',gap:'var(--space-1-5)',borderRadius:16,border:'1px solid #D9D3F3',background:'var(--purple-subtle)',color:'var(--purple)',fontFamily:'inherit',fontSize:'var(--text-xs)',fontWeight:'var(--weight-semibold)',cursor:'pointer',boxShadow:'var(--shadow-md)'}}>
