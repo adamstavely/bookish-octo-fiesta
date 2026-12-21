@@ -12839,7 +12839,10 @@ function Header({
     style: {
       flex: 1
     }
-  }), React.createElement(CommandPaletteEntry, null), React.createElement(SdInvIcon, null), React.createElement("button", {
+  }), React.createElement(CommandPaletteEntry, null), React.createElement(SdInvIcon, {
+    page: page,
+    setPage: setPage
+  }), React.createElement("button", {
     className: 'btn btn-ghost btn-icon hdr-more' + (page === 'termbase' ? ' active' : ''),
     title: "Term base",
     "data-tour": "termbase",
@@ -92019,9 +92022,13 @@ function sdInvActive() {
   return SD_INV.list.find(i => i.id === SD_INV.active);
 }
 function sdInvOpen(o) {
-  window.dispatchEvent(new CustomEvent('sdinv:open', {
-    detail: o || {}
-  }));
+  o = o || {};
+  window.__sdInvTab = o.tab || null;
+  window.__sdInvHl = o.highlight || null;
+  window.__setPage && window.__setPage('investigation');
+  window.scrollTo({
+    top: 0
+  });
 }
 var SD_INV_N = 20;
 function sdInvAdd(it) {
@@ -92033,11 +92040,7 @@ function sdInvAdd(it) {
   };
   SD_INV.items.unshift(item);
   sdEmit();
-  sdInvOpen({
-    tab: 'collected',
-    highlight: item.id
-  });
-  window.__flash && window.__flash('Added to “' + sdInvActive().name + '”');
+  window.__flash && window.__flash('Added to “' + sdInvActive().name + '” · find it in Investigations › Collected');
   return item;
 }
 function sdInvAddRecords(kind, ids, q, scope) {
@@ -92206,22 +92209,20 @@ function SdItemView({
     }
   }, it.preview)));
 }
-function SdInvIcon() {
+function SdInvIcon({
+  page,
+  setPage
+}) {
   useSdTick();
-  var [open, setOpen] = React.useState(false);
-  React.useEffect(() => {
-    var h = e => setOpen(e.detail.open);
-    window.addEventListener('sdinv:state', h);
-    return () => window.removeEventListener('sdinv:state', h);
-  }, []);
+  var open = ['investigations-list', 'investigation', 'stewardship'].includes(page);
   if (!sdInvGlobal()) return null;
   var n = SD_INV.items.filter(i => ['unsorted', 'lead', 'later'].includes(i.state)).length + SD_INV.incoming.length;
   return React.createElement("button", {
     className: "btn btn-ghost btn-icon hdr-more",
-    title: 'Investigations · active: ' + sdInvActive().name,
+    title: "Investigations",
     "aria-label": 'Investigations, ' + n + ' items awaiting review',
-    "aria-expanded": open,
-    onClick: () => sdInvOpen(),
+    "aria-current": open ? 'page' : undefined,
+    onClick: () => setPage('investigations-list'),
     style: {
       position: 'relative',
       ...(open ? {
@@ -93024,6 +93025,124 @@ function SdInvPanel({
     queue: queue
   }));
 }
+function SdInvWork({
+  tab
+}) {
+  useSdTick();
+  var [hl, setHl] = React.useState(() => {
+    var h = window.__sdInvHl;
+    window.__sdInvHl = null;
+    return h;
+  });
+  React.useEffect(() => {
+    if (hl) {
+      var t = setTimeout(() => setHl(null), 2500);
+      return () => clearTimeout(t);
+    }
+  }, []);
+  var [showDismissed, setShowDismissed] = React.useState(false);
+  var [removed, setRemoved] = React.useState(null);
+  var viewer = SD_INV.viewer;
+  var visible = SD_INV.items.filter(i => sdLevel(i, viewer) !== 'hidden');
+  var queue = [...SD_INV.incoming, ...visible.filter(i => ['unsorted', 'lead', 'later'].includes(i.state))];
+  if (tab === 'review') return React.createElement("div", {
+    className: "card",
+    style: {
+      maxWidth: 820,
+      margin: '0 auto',
+      width: '100%',
+      display: 'flex',
+      flexDirection: 'column'
+    }
+  }, React.createElement(SdReview, {
+    queue: queue
+  }));
+  return React.createElement("div", {
+    style: {
+      maxWidth: 820,
+      margin: '0 auto',
+      width: '100%',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-2)'
+    }
+  }, React.createElement("div", {
+    className: "muted",
+    style: {
+      fontSize: 'var(--text-sm)',
+      marginBottom: 'var(--space-1)'
+    }
+  }, "Everything added from Explore, a lens or an answer. Sort it here; decide what it means in Review."), removed && React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-2)',
+      fontSize: 'var(--text-sm)',
+      padding: 'var(--space-2) var(--space-3)',
+      borderRadius: 8,
+      background: 'var(--secondary)'
+    }
+  }, React.createElement("span", {
+    style: {
+      flex: 1
+    }
+  }, "Removed \u201C", removed.item.title, "\u201D."), React.createElement("button", {
+    className: "linkish",
+    style: btnLink,
+    onClick: () => {
+      SD_INV.items.splice(removed.at, 0, removed.item);
+      setRemoved(null);
+      sdEmit();
+    }
+  }, "Undo")), visible.filter(i => i.state !== 'dismissed').map(it => React.createElement(SdBasketItem, {
+    key: it.id,
+    it: it,
+    hl: hl === it.id,
+    onRemove: () => {
+      var at = SD_INV.items.indexOf(it);
+      SD_INV.items.splice(at, 1);
+      setRemoved({
+        item: it,
+        at
+      });
+      sdEmit();
+    }
+  })), React.createElement("button", {
+    className: "linkish",
+    style: {
+      ...btnLink,
+      alignSelf: 'flex-start',
+      fontSize: 'var(--text-xs)',
+      marginTop: 'var(--space-2)'
+    },
+    onClick: () => setShowDismissed(s => !s)
+  }, showDismissed ? 'Hide' : 'Show', " dismissed (", visible.filter(i => i.state === 'dismissed').length, ")"), showDismissed && visible.filter(i => i.state === 'dismissed').map(it => React.createElement("div", {
+    key: it.id,
+    style: {
+      padding: 'var(--space-2-5)',
+      borderRadius: 9,
+      border: '1px solid var(--border)',
+      opacity: .85,
+      background: '#fff'
+    }
+  }, React.createElement(SdItemView, {
+    it: it,
+    compact: true
+  }, React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => {
+      it.state = 'unsorted';
+      sdEmit();
+    }
+  }, "Reopen")), React.createElement("div", {
+    className: "muted",
+    style: {
+      fontSize: 'var(--text-xs)',
+      marginLeft: 38,
+      marginTop: 4
+    }
+  }, "Dismissed: ", it.reason))));
+}
 function SdBasketItem({
   it,
   hl,
@@ -93498,6 +93617,13 @@ function InvestigationPage({
   var [side, setSide] = React.useState('account');
   var [exp, setExp] = React.useState(false);
   var [proposing, setProposing] = React.useState(null);
+  var [view, setView] = React.useState(() => {
+    var t = window.__sdInvTab;
+    window.__sdInvTab = null;
+    return t || 'overview';
+  });
+  var nCollected = SD_INV.items.filter(i => i.state !== 'dismissed' && sdLevel(i, SD_INV.viewer) !== 'hidden').length;
+  var nReview = SD_INV.items.filter(i => ['unsorted', 'lead', 'later'].includes(i.state) && sdLevel(i, SD_INV.viewer) !== 'hidden').length + SD_INV.incoming.length;
   var [cq, setCq] = React.useState({
     a: 'calls',
     win: '24',
@@ -93586,15 +93712,27 @@ function InvestigationPage({
     }, SD_VIEWERS.map(v => React.createElement("option", {
       key: v.id,
       value: v.id
-    }, v.label)))), React.createElement("button", {
-      className: "btn btn-secondary",
-      onClick: () => sdInvOpen({
-        tab: 'review'
-      })
-    }, React.createElement(Icon, {
-      name: "check",
-      size: 14
-    }), "Review (", SD_INV.items.filter(i => ['unsorted', 'lead', 'later'].includes(i.state)).length + SD_INV.incoming.length, ")"), React.createElement("button", {
+    }, v.label)))), sdInvGlobal() && React.createElement("select", {
+      "aria-label": "Investigation",
+      value: SD_INV.active,
+      onChange: e => {
+        SD_INV.active = e.target.value;
+        sdEmit();
+      },
+      style: {
+        height: 32,
+        maxWidth: 260,
+        borderRadius: 8,
+        border: '1px solid var(--border-strong)',
+        padding: '0 var(--space-2)',
+        fontFamily: 'inherit',
+        fontSize: 'var(--text-sm)',
+        background: '#fff'
+      }
+    }, SD_INV.list.map(i => React.createElement("option", {
+      key: i.id,
+      value: i.id
+    }, i.name))), React.createElement("button", {
       className: "btn btn-primary",
       onClick: () => setExp(true)
     }, React.createElement(Icon, {
@@ -93618,9 +93756,34 @@ function InvestigationPage({
     name: "alert",
     size: 15
   }), "A shared link you accepted was retracted ", r.when, ": ", r.a, " \u2192 ", r.b, ". ", r.why, " ", r.leads, " lead went back to Review.")), React.createElement("div", {
+    className: "seg-host",
+    style: {
+      flex: 'none',
+      padding: '0 var(--space-5)',
+      borderBottom: '1px solid var(--border)',
+      background: '#fff',
+      height: 45
+    }
+  }, React.createElement(SegControl, {
+    variant: "underline",
+    tabs: true,
+    label: "Investigation sections",
+    value: view,
+    onChange: setView,
+    options: [['overview', 'Overview'], ['collected', 'Collected', null, String(nCollected)], ['review', 'Review', null, String(nReview)]]
+  })), view !== 'overview' && React.createElement("div", {
+    style: {
+      padding: 'var(--space-5)',
+      background: 'rgba(248,250,252,.6)',
+      minHeight: 'calc(100vh - var(--app-top) - 110px)'
+    }
+  }, React.createElement(SdInvWork, {
+    key: view,
+    tab: view
+  })), view === 'overview' && React.createElement(React.Fragment, null, React.createElement("div", {
     style: {
       display: 'flex',
-      minHeight: 'calc(100vh - var(--app-top) - 62px)'
+      minHeight: 'calc(100vh - var(--app-top) - 107px)'
     }
   }, React.createElement("section", {
     style: {
@@ -94094,7 +94257,7 @@ function InvestigationPage({
       fontSize: 'var(--text-xs)',
       color: o.state === 'accepted' ? 'var(--success-foreground)' : 'var(--muted-foreground)'
     }
-  }, o.state === 'accepted' ? 'Accepted · used in correlations' : 'Not used here'))))))), proposing && React.createElement(SdProposeDialog, {
+  }, o.state === 'accepted' ? 'Accepted · used in correlations' : 'Not used here')))))))), proposing && React.createElement(SdProposeDialog, {
     link: proposing,
     onClose: () => setProposing(null)
   }), exp && React.createElement(SdExportDialog, {
@@ -94909,13 +95072,19 @@ function InvestigationsListPage({
     title: "Investigations",
     setPage: setPage,
     wide: true,
-    action: React.createElement("button", {
+    action: React.createElement(React.Fragment, null, React.createElement("button", {
+      className: "btn btn-secondary",
+      onClick: () => setPage('stewardship')
+    }, React.createElement(Icon, {
+      name: "check",
+      size: 14
+    }), "Steward queue"), React.createElement("button", {
       className: "btn btn-primary",
       onClick: () => window.__flash && window.__flash('New investigation created')
     }, React.createElement(Icon, {
       name: "plus",
       size: 14
-    }), "New investigation")
+    }), "New investigation"))
   }), React.createElement("div", {
     className: "page",
     style: {
@@ -94988,7 +95157,7 @@ function InvestigationsListPage({
         background: 'var(--accent-subtle)',
         color: 'var(--accent)'
       }
-    }, "Active in your panel")), React.createElement("span", {
+    }, "Where new items go")), React.createElement("span", {
       className: "muted",
       style: {
         fontSize: 'var(--text-sm)'
@@ -96120,7 +96289,7 @@ function App() {
       }
     }));
   }, [invPanel]);
-  var invOn = invPanel && sdInvGlobal();
+  var invOn = false;
   function runAISearch(q) {
     setAiQuery((q || '').trim());
     setPage('aisearch');

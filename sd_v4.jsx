@@ -71,12 +71,13 @@ const SD_STEWARD = { proposals:[
 ]};
 function sdInvItems(){ return SD_INV.items; }
 function sdInvActive(){ return SD_INV.list.find(i=>i.id===SD_INV.active); }
-function sdInvOpen(o){ window.dispatchEvent(new CustomEvent('sdinv:open', {detail:o||{}})); }
+// Investigations is its own space: opening one goes to its page, on a tab
+function sdInvOpen(o){ o=o||{}; window.__sdInvTab=o.tab||null; window.__sdInvHl=o.highlight||null; window.__setPage&&window.__setPage('investigation'); window.scrollTo({top:0}); }
 let SD_INV_N = 20;
 function sdInvAdd(it){
   const item = {id:'I'+(++SD_INV_N), added:'Just now', state:'unsorted', ...it};
-  SD_INV.items.unshift(item); sdEmit(); sdInvOpen({tab:'collected', highlight:item.id});
-  window.__flash && window.__flash('Added to “'+sdInvActive().name+'”');
+  SD_INV.items.unshift(item); sdEmit();
+  window.__flash && window.__flash('Added to “'+sdInvActive().name+'” · find it in Investigations › Collected');
   return item;
 }
 // add a set of records found in Analyze
@@ -129,15 +130,14 @@ function SdItemView({it, viewer, compact, children}){
 }
 
 // ---------- header pieces ----------
-function SdInvIcon(){
+function SdInvIcon({page, setPage}){
   useSdTick();
-  const [open,setOpen]=React.useState(false);
-  React.useEffect(()=>{ const h=e=>setOpen(e.detail.open); window.addEventListener('sdinv:state',h); return ()=>window.removeEventListener('sdinv:state',h); },[]);
+  const open=['investigations-list','investigation','stewardship'].includes(page);
   if(!sdInvGlobal()) return null;
   const n = SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length + SD_INV.incoming.length;
   return (
-    <button className="btn btn-ghost btn-icon hdr-more" title={'Investigations · active: '+sdInvActive().name} aria-label={'Investigations, '+n+' items awaiting review'} aria-expanded={open}
-      onClick={()=>sdInvOpen()} style={{position:'relative',...(open?{background:'var(--accent-subtle)',color:'var(--accent)'}:{})}}>
+    <button className="btn btn-ghost btn-icon hdr-more" title="Investigations" aria-label={'Investigations, '+n+' items awaiting review'} aria-current={open?'page':undefined}
+      onClick={()=>setPage('investigations-list')} style={{position:'relative',...(open?{background:'var(--accent-subtle)',color:'var(--accent)'}:{})}}>
       <Icon name="briefcase-search" size={21}/>
       {n>0 && <span aria-hidden="true" style={{position:'absolute',top:2,right:0,minWidth:17,height:17,padding:'0 4px',borderRadius:9,background:'var(--brand-gold)',color:'#fff',fontSize:10,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box'}}>{n}</span>}
     </button>
@@ -320,6 +320,32 @@ function SdInvPanel({onClose, page}){
     </aside>
   );
 }
+// Collected and Review, shown as tabs of the investigation page
+function SdInvWork({tab}){
+  useSdTick();
+  const [hl,setHl]=React.useState(()=>{ const h=window.__sdInvHl; window.__sdInvHl=null; return h; });
+  React.useEffect(()=>{ if(hl){ const t=setTimeout(()=>setHl(null),2500); return ()=>clearTimeout(t); } },[]);
+  const [showDismissed,setShowDismissed]=React.useState(false);
+  const [removed,setRemoved]=React.useState(null);
+  const viewer=SD_INV.viewer;
+  const visible=SD_INV.items.filter(i=>sdLevel(i,viewer)!=='hidden');
+  const queue=[...SD_INV.incoming, ...visible.filter(i=>['unsorted','lead','later'].includes(i.state))];
+  if(tab==='review') return <div className="card" style={{maxWidth:820,margin:'0 auto',width:'100%',display:'flex',flexDirection:'column'}}><SdReview queue={queue}/></div>;
+  return (
+    <div style={{maxWidth:820,margin:'0 auto',width:'100%',display:'flex',flexDirection:'column',gap:'var(--space-2)'}}>
+      <div className="muted" style={{fontSize:'var(--text-sm)',marginBottom:'var(--space-1)'}}>Everything added from Explore, a lens or an answer. Sort it here; decide what it means in Review.</div>
+      {removed && <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',fontSize:'var(--text-sm)',padding:'var(--space-2) var(--space-3)',borderRadius:8,background:'var(--secondary)'}}><span style={{flex:1}}>Removed “{removed.item.title}”.</span><button className="linkish" style={btnLink} onClick={()=>{ SD_INV.items.splice(removed.at,0,removed.item); setRemoved(null); sdEmit(); }}>Undo</button></div>}
+      {visible.filter(i=>i.state!=='dismissed').map(it=>(
+        <SdBasketItem key={it.id} it={it} hl={hl===it.id} onRemove={()=>{ const at=SD_INV.items.indexOf(it); SD_INV.items.splice(at,1); setRemoved({item:it,at}); sdEmit(); }}/>))}
+      <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)',marginTop:'var(--space-2)'}} onClick={()=>setShowDismissed(s=>!s)}>{showDismissed?'Hide':'Show'} dismissed ({visible.filter(i=>i.state==='dismissed').length})</button>
+      {showDismissed && visible.filter(i=>i.state==='dismissed').map(it=>(
+        <div key={it.id} style={{padding:'var(--space-2-5)',borderRadius:9,border:'1px solid var(--border)',opacity:.85,background:'#fff'}}>
+          <SdItemView it={it} compact><button className="btn btn-ghost" onClick={()=>{ it.state='unsorted'; sdEmit(); }}>Reopen</button></SdItemView>
+          <div className="muted" style={{fontSize:'var(--text-xs)',marginLeft:38,marginTop:4}}>Dismissed: {it.reason}</div>
+        </div>))}
+    </div>
+  );
+}
 function SdBasketItem({it, hl, onRemove}){
   const [noting,setNoting]=React.useState(false);
   const [note,setNote]=React.useState(it.note||'');
@@ -419,6 +445,9 @@ function InvestigationPage({setPage}){
   const [side,setSide]=React.useState('account');
   const [exp,setExp]=React.useState(false);
   const [proposing,setProposing]=React.useState(null);
+  const [view,setView]=React.useState(()=>{ const t=window.__sdInvTab; window.__sdInvTab=null; return t||'overview'; });
+  const nCollected=SD_INV.items.filter(i=>i.state!=='dismissed'&&sdLevel(i,SD_INV.viewer)!=='hidden').length;
+  const nReview=SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)&&sdLevel(i,SD_INV.viewer)!=='hidden').length+SD_INV.incoming.length;
   const [cq,setCq]=React.useState({a:'calls', win:'24', b:'payments over €50,000'});
   const viewer=SD_INV.viewer;
   const items=SD_INV.items.filter(i=>sdLevel(i,viewer)!=='hidden' && i.state!=='dismissed');
@@ -444,11 +473,16 @@ function InvestigationPage({setPage}){
         action={<React.Fragment>
           <label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>View as
             <select value={viewer} onChange={e=>{ SD_INV.viewer=e.target.value; sdEmit(); }} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{SD_VIEWERS.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
-          <button className="btn btn-secondary" onClick={()=>sdInvOpen({tab:'review'})}><Icon name="check" size={14}/>Review ({SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length+SD_INV.incoming.length})</button>
+          {sdInvGlobal() && <select aria-label="Investigation" value={SD_INV.active} onChange={e=>{ SD_INV.active=e.target.value; sdEmit(); }} style={{height:32,maxWidth:260,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{SD_INV.list.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>}
           <button className="btn btn-primary" onClick={()=>setExp(true)}><Icon name="download" size={14}/>Export account</button>
         </React.Fragment>}/>
       {SD_INV.retracted.map(r=><div key={r.a} role="status" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-5)',background:'var(--warning-subtle)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)',color:'var(--warning-foreground)'}}><Icon name="alert" size={15}/>A shared link you accepted was retracted {r.when}: {r.a} → {r.b}. {r.why} {r.leads} lead went back to Review.</div>)}
-      <div style={{display:'flex',minHeight:'calc(100vh - var(--app-top) - 62px)'}}>
+      <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
+        <SegControl variant="underline" tabs label="Investigation sections" value={view} onChange={setView} options={[['overview','Overview'],['collected','Collected',null,String(nCollected)],['review','Review',null,String(nReview)]]}/>
+      </div>
+      {view!=='overview' && <div style={{padding:'var(--space-5)',background:'rgba(248,250,252,.6)',minHeight:'calc(100vh - var(--app-top) - 110px)'}}><SdInvWork key={view} tab={view}/></div>}
+      {view==='overview' && <React.Fragment>
+      <div style={{display:'flex',minHeight:'calc(100vh - var(--app-top) - 107px)'}}>
         <section style={{flex:1,minWidth:0,padding:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)',background:'rgba(248,250,252,.6)'}}>
           <SdInvRecordSets/>
           {/* lanes */}
@@ -537,6 +571,7 @@ function InvestigationPage({setPage}){
           </div>
         </aside>
       </div>
+      </React.Fragment>}
       {proposing && <SdProposeDialog link={proposing} onClose={()=>setProposing(null)}/>}
       {exp && <SdExportDialog onClose={()=>setExp(false)}/>}
     </div>
@@ -736,14 +771,14 @@ function InvestigationsListPage({setPage}){
   const open=id=>{ SD_INV.active=id; sdEmit(); setPage('investigation'); };
   return (
     <div>
-      <PageHeader title="Investigations" setPage={setPage} wide action={<button className="btn btn-primary" onClick={()=>window.__flash&&window.__flash('New investigation created')}><Icon name="plus" size={14}/>New investigation</button>}/>
+      <PageHeader title="Investigations" setPage={setPage} wide action={<React.Fragment><button className="btn btn-secondary" onClick={()=>setPage('stewardship')}><Icon name="check" size={14}/>Steward queue</button><button className="btn btn-primary" onClick={()=>window.__flash&&window.__flash('New investigation created')}><Icon name="plus" size={14}/>New investigation</button></React.Fragment>}/>
       <div className="page" style={{display:'flex',flexDirection:'column',gap:'var(--space-3)',paddingTop:'var(--space-5)'}}>
         {SD_INV.list.map(inv=>{ const m=SD_INV_META[inv.id]||{team:['tyler'],updated:'—',status:'Open',lead:'tyler'}; const act=inv.id===SD_INV.active;
           const n=act?SD_INV.items.length:12, rev=act?SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length+SD_INV.incoming.length:3, fnd=act?SD_INV.items.filter(i=>i.state==='finding').length:2;
           return <button key={inv.id} onClick={()=>open(inv.id)} className="card card-hover" style={{padding:'var(--space-4)',display:'flex',alignItems:'center',gap:'var(--space-4)',textAlign:'left',cursor:'pointer',fontFamily:'inherit'}}>
             <span style={{width:40,height:40,borderRadius:10,background:'var(--accent-subtle)',color:'var(--accent)',display:'flex',alignItems:'center',justifyContent:'center',flex:'none'}}><Icon name="briefcase-search" size={20}/></span>
             <span style={{flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:2}}>
-              <span style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{inv.name}</b>{act && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>Active in your panel</span>}</span>
+              <span style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{inv.name}</b>{act && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>Where new items go</span>}</span>
               <span className="muted" style={{fontSize:'var(--text-sm)'}}>{inv.id} · led by {PEOPLE[m.lead].name} · updated {m.updated}</span>
             </span>
             <span style={{display:'flex',gap:'var(--space-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}><span><b style={{color:'var(--foreground)'}}>{n}</b> items</span><span><b style={{color:'var(--foreground)'}}>{rev}</b> to review</span><span><b style={{color:'var(--foreground)'}}>{fnd}</b> {fnd===1?'finding':'findings'}</span></span>

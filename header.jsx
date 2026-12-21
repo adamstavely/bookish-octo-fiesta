@@ -162,7 +162,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
         <div style={{flex:1}}></div>
 
         <CommandPaletteEntry/>
-        <SdInvIcon/>
+        <SdInvIcon page={page} setPage={setPage}/>
         <button className={'btn btn-ghost btn-icon hdr-more'+(page==='termbase'?' active':'')} title="Term base" data-tour="termbase" onClick={()=>setPage('termbase')} style={page==='termbase'?{background:'var(--accent-subtle)',color:'var(--accent)'}:undefined}><Icon name="termbase" size={21}/></button>
         <div className="hdr-more" style={{width:1,height:26,background:'var(--border-strong)',margin:'0 var(--space-1)'}}></div>
         <Menu label="Help" width={260} align="end"

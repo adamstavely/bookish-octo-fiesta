@@ -63,7 +63,7 @@ function App(){
     window.addEventListener('sdinv:toggle',t); window.addEventListener('sdinv:open',o);
     return ()=>{ window.removeEventListener('sdinv:toggle',t); window.removeEventListener('sdinv:open',o); }; },[]);
   React.useEffect(()=>{ window.dispatchEvent(new CustomEvent('sdinv:state',{detail:{open:invPanel}})); },[invPanel]);
-  const invOn = invPanel && sdInvGlobal();
+  const invOn = false; // Investigations is its own space now: the header icon goes to a page
   function runAISearch(q){ setAiQuery((q||'').trim()); setPage('aisearch'); window.scrollTo({top:0}); }
   function openPerson(id){ setProfileId(id); setPage('profile'); }
   function openDevice(id){ setDeviceId(id); setPage('device'); }
