@@ -125,7 +125,7 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
             {/* D-147: the host takes the row's free space, so the toggle measures real room and only folds into ⋮ when it truly runs out */}
             <div data-tour="explore-browse" style={{flex:'1 1 auto',minWidth:0,maxWidth:'100%',display:'flex'}}>
               <SegControl tabs label="Browse" value={browse} onChange={setBrowse}
-                options={[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>[b,b,ic])}/>
+                options={[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],['Datasets','database'],...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>[b,b,ic])}/>
             </div>
             {browse!=='Searches' && browse!=='Map' && <React.Fragment>
             {browse==='Folders'
@@ -144,6 +144,7 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
           {browse==='Map' && labActive('map_search') && <div style={{margin:'0 calc(-1 * var(--space-6))'}}><MapSearch flash={flash} setPage={setPage}/></div>}
           {browse==='Folders' && <FolderGrid filter={filter} setPage={setPage} flash={flash} view={gv} ff={folderF} resetFilters={()=>setFolderF(FOLDER_FILTER_DEFAULT)} favs={favs} toggleFav={toggleFav}/>}
           {browse==='Devices' && <DeviceGrid filter={filter} flash={flash} openDevice={openDevice} view={gv} favOnly={favOnly} favs={favs} toggleFav={toggleFav}/>}
+          {browse==='Datasets' && <DatasetsGrid filter={filter}/>}
           {browse==='People' && <EntitiesGrid filter={filter} flash={flash} openEntity={openEntity} view={gv} favOnly={favOnly} favs={favs} toggleFav={toggleFav}/>}
         </div>
       </div>

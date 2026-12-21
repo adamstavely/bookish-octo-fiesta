@@ -202,8 +202,10 @@ function CheckRow({checked, onChange, label, count}){
 // ---------- page ----------
 function ResultsPage({query, setPage, onSearch}){
   const q = query || 'finance';
+  useSdTick();
   const [qbOpen,setQbOpen]=React.useState(false);
-  const [tab,setTab]=React.useState('all');                 // type tab, or 'overview'
+  // structured data prototype: a query that matches call or transaction records opens on the grouped All tab
+  const [tab,setTab]=React.useState(()=>sdVariant()!=='explore' && sdResultTabs(q).tabs.some(t=>t.id!=='sd_ds') ? 'sd_all' : 'all');                 // type tab, or 'overview'
   const [stab,setStab]=React.useState('all');               // status tab
   const [view,setView]=React.useState('card');              // card | grid | list
   const [sort,setSort]=React.useState('Relevance');
@@ -257,7 +259,8 @@ function ResultsPage({query, setPage, onSearch}){
   const keywords = [q, ...extraKw];
   const activeFilterCount = folders.length + ftypes.length + sources.length + review.length + (date!=='Any time'?1:0) + kwOff.length + extraKw.length;
   const narrowing = folders.filter(f=>f!=='Finance').length + ftypes.length + sources.length + (date!=='Any time'?1:0) + review.length + extraKw.length + includes.length + excludes.length + (group?1:0);
-  const total = Math.max(24, Math.round(1755 * Math.pow(0.64, narrowing)));
+  const baseN = sdFileCount(q) || 1755;   // structured data prototype: scenario queries find a known number of files
+  const total = Math.max(Math.min(24, baseN), Math.round(baseN * Math.pow(0.64, narrowing)));
   const scale = total/1755;
   const typeCount = t => Math.max(t.id==='all'?0:3, Math.round(t.n*scale));
 
@@ -350,7 +353,14 @@ function ResultsPage({query, setPage, onSearch}){
   );
 
   const bodyH = 'calc(100vh - var(--app-top) - 62px - 45px)';   // D-097: full-width pages fit the viewport under the notice + nav
-  const TYPES = [{id:'overview',label:'Overview'}, ...RESULT_TYPES];
+  // structured data prototype: record and dataset tabs beside the file types
+  const sd = sdResultTabs(q);
+  const sdGrouped = sdVariant()!=='explore' && sd.tabs.some(t=>t.id!=='sd_ds');
+  const TYPES = sdGrouped
+    ? [{id:'sd_all',label:'All'}, {id:'overview',label:'Overview'}, ...RESULT_TYPES.map(t=>t.id==='all'?{...t,label:'Files'}:t), ...sd.tabs]
+    : [{id:'overview',label:'Overview'}, ...RESULT_TYPES, ...sd.tabs];
+  const curTab = TYPES.some(t=>t.id===tab) ? tab : 'all';
+  const tabCount = t => t.id==='overview' ? null : t.id==='sd_all' ? (total + sd.res.calls.length + sd.res.tx.length + sd.res.datasets.length).toLocaleString() : t.n!=null && String(t.id).startsWith('sd_') ? t.n.toLocaleString() : typeCount(t).toLocaleString();
 
   return (
     <div>
@@ -358,11 +368,13 @@ function ResultsPage({query, setPage, onSearch}){
         crumbs={[{label:'Search',page:'explore'},{label:'Results for “'+q+'”'}]} wide/>
       {/* type tabs */}
       <div className="seg-host" style={{height:45,padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff'}}>
-        <SegControl variant="underline" tabs label="Result types" value={tab} onChange={v=>{ setTab(v); setOpenId(null); }}
-          options={TYPES.map(t=>[t.id, t.label, null, t.id!=='overview' ? typeCount(t).toLocaleString() : null])}/>
+        <SegControl variant="underline" tabs label="Result types" value={curTab} onChange={v=>{ setTab(v); setOpenId(null); }}
+          options={TYPES.map(t=>[t.id, t.label, null, tabCount(t)])}/>
       </div>
 
-      {tab==='overview'
+      {curTab==='sd_all' ? <SdAllGrouped q={q} res={sd.res} filesTotal={total} setTab={setTab} fileTop={all}/>
+      : String(curTab).startsWith('sd_') ? <SdResultBody tab={curTab} q={q} res={sd.res}/>
+      : curTab==='overview'
         ? <ResultsOverview q={q} total={total} setTab={setTab} includes={includes} excludes={excludes} setIncludes={setIncludes} setExcludes={setExcludes} setGroup={setGroup} flash={flash}/>
         : (
         <div style={{display:'flex',height:bodyH,minHeight:420}}>

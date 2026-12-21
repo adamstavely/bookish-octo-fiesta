@@ -103,7 +103,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
   const needCount = (fleetOn && typeof needsYou!=='undefined') ? needsYou().length : 0;
   useLabsTick();
   const isWsActive = page==='workspaces' || isWorkspaceId(page);
-  const wsItems = WORKSPACES.filter(w=>wsEnabled(w.id));
+  const wsItems = WORKSPACES.filter(w=>wsEnabled(w.id) && sdWsVisible(w.id));
 
   return (
     <>

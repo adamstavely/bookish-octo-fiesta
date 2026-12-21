@@ -51,7 +51,12 @@ function App(){
   }
   function teamRequest(type){ setNewReq(false); flash((type?type.label:'Request')+' submitted to your team'); }
 
-  function runSearch(q){ setSearchQuery((q||'').trim()||'finance'); setPage('search'); }
+  function runSearch(q){ setSearchQuery((q||'').trim()||'finance'); setPage('search'); window.scrollTo({top:0}); }
+  window.__runSearch = runSearch;
+  // structured data prototype: the "Analyze in workspace" handoff
+  useSdTick();
+  const [sdCtx, setSdCtx] = React.useState(null);
+  window.__sdAnalyze = setSdCtx;
   function runAISearch(q){ setAiQuery((q||'').trim()); setPage('aisearch'); window.scrollTo({top:0}); }
   function openPerson(id){ setProfileId(id); setPage('profile'); }
   function openDevice(id){ setDeviceId(id); setPage('device'); }
@@ -148,6 +153,8 @@ function App(){
   else if(page==='le2') body=<LE2Workspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='knowledge') body=<KnowledgeWorkspace setPage={setPage} flash={flash}/>;
   else if(page==='upload') body=<DataUploadWorkspace setPage={setPage} flash={flash}/>;
+  else if(page==='dataset') body=<DatasetPage key={(window.__sdDataset||{}).id} setPage={setPage}/>;
+  else if(['dataanalysis','comms','finance','investigations'].includes(page)) body=<SdWorkspace key={page} ws={page} setPage={setPage}/>;
   else if(page==='search') body=<ResultsPage key={searchQuery} query={searchQuery} setPage={setPage} onSearch={runSearch}/>;
   else if(page==='aisearch' && labActive('ai_search_mode')) body=<AISearchPage query={aiQuery} setPage={setPage} onSearch={runSearch} openEntity={openEntity} flash={flash}/>;
   else if(page==='review') body=<TriageWorkspace setPage={setPage} flash={flash} role={dashRole}/>;
@@ -176,6 +183,8 @@ function App(){
       {newReq && <NewRequestModal onClose={()=>setNewReq(false)} onDelegate={openKickoff} onTeamRequest={teamRequest} {...agentProps}/>}
       {kickoff && <KickoffModal onClose={()=>setKickoff(null)} agentId={kickoff.agentId} prefill={kickoff.prefill} launch={launchAgent} {...agentProps}/>}
       <AgentTweaks t={t} setTweak={setTweak}/>
+      {sdCtx && <SdAnalyzeDialog ctx={sdCtx} onClose={()=>setSdCtx(null)} setPage={setPage}/>}
+      <SdVariantSwitch/>
       <ExperimentalGlobal/>
       {/* toast — persistent live region so screen readers announce every message */}
       <div role="status" aria-live="polite" aria-atomic="true" style={{position:'fixed',bottom:26,left:'50%',transform:'translateX(-50%)',zIndex:'var(--z-toast)'}}>
