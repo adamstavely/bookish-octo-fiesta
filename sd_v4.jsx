@@ -137,7 +137,7 @@ function SdInvIcon(){
   const n = SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length + SD_INV.incoming.length;
   return (
     <button className="btn btn-ghost btn-icon hdr-more" title={'Investigations · active: '+sdInvActive().name} aria-label={'Investigations, '+n+' items awaiting review'} aria-expanded={open}
-      onClick={()=>window.dispatchEvent(new CustomEvent('sdinv:toggle'))} style={{position:'relative',...(open?{background:'var(--accent-subtle)',color:'var(--accent)'}:{})}}>
+      onClick={()=>sdInvOpen()} style={{position:'relative',...(open?{background:'var(--accent-subtle)',color:'var(--accent)'}:{})}}>
       <Icon name="briefcase-search" size={21}/>
       {n>0 && <span aria-hidden="true" style={{position:'absolute',top:2,right:0,minWidth:17,height:17,padding:'0 4px',borderRadius:9,background:'var(--brand-gold)',color:'#fff',fontSize:10,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box'}}>{n}</span>}
     </button>
@@ -290,6 +290,7 @@ function SdInvPanel({onClose, page}){
           <select aria-label="Active investigation" value={SD_INV.active} onChange={e=>{ SD_INV.active=e.target.value; sdEmit(); }} style={{flex:1,minWidth:0,height:30,border:0,fontFamily:'inherit',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--foreground)',background:'transparent'}}>
             {SD_INV.list.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>
           <button className="btn btn-ghost btn-icon" aria-label={wide?'Narrow panel':'Widen panel'} title={wide?'Narrow':'Widen for review'} onClick={()=>setWide(w=>!w)}><Icon name={wide?'arrow_right':'arrow_left'} size={15}/></button>
+          <button className="btn btn-ghost btn-icon" aria-label="All investigations" title="All investigations" onClick={()=>window.__setPage&&window.__setPage('investigations-list')}><Icon name="list" size={16}/></button>
           <button className="btn btn-ghost btn-icon" aria-label="Close investigation panel" onClick={onClose}><Icon name="x" size={16}/></button>
         </div>
         <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)'}}>
@@ -439,7 +440,7 @@ function InvestigationPage({setPage}){
   };
   return (
     <div>
-      <PageHeader title="Investigation" setPage={setPage} wide crumbs={[{label:'Investigations'},{label:inv.name}]}
+      <PageHeader title="Investigation" setPage={setPage} wide crumbs={[{label:'Investigations',page:'investigations-list'},{label:inv.name}]}
         action={<React.Fragment>
           <label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>View as
             <select value={viewer} onChange={e=>{ SD_INV.viewer=e.target.value; sdEmit(); }} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{SD_VIEWERS.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
@@ -684,7 +685,9 @@ function sdSrc(s){ return sdVariant()==='unified' ? String(s||'').replace(/^Anal
 function sdInvItemIds(it){
   if(it.ids && it.ids.length) return it.ids;
   if(it.rkind==='calls'){ const n=(it.title.match(/\+[\d ]{8,}/)||[SD_SUBJECT.number])[0].trim();
-    return SD_CALLS.filter(c=>c.other===n && c.t>=Date.UTC(2026,4,1) && c.t<Date.UTC(2026,5,1)).map(c=>c.id); }
+    const want=parseInt((it.title.match(/^[\d,]+/)||['0'])[0].replace(/,/g,''),10);
+    const ids=SD_CALLS.filter(c=>c.other===n && c.t>=Date.UTC(2026,4,8) && c.t<Date.UTC(2026,4,18)).map(c=>c.id);
+    return want? ids.slice(0,want) : ids; }
   if(it.rkind==='transactions') return SD_TX.filter(t=>/Limassol/.test(t.cp)).map(t=>t.id);
   return [];
 }
@@ -725,3 +728,29 @@ function SdInvRecordSets(){
   );
 }
 Object.assign(window, { sdInvItemIds, sdOpenLens, sdOpenItemInLens, SdLensPage, SdInvRecordSets });
+
+// ---------- all investigations ----------
+const SD_INV_META={'INV-7':{lead:'tyler', team:['tyler','lena','priya'], updated:'Just now', status:'Open'},'INV-9':{lead:'lena', team:['lena','diego'], updated:'4 days ago', status:'Open'}};
+function InvestigationsListPage({setPage}){
+  useSdTick();
+  const open=id=>{ SD_INV.active=id; sdEmit(); setPage('investigation'); };
+  return (
+    <div>
+      <PageHeader title="Investigations" setPage={setPage} wide action={<button className="btn btn-primary" onClick={()=>window.__flash&&window.__flash('New investigation created')}><Icon name="plus" size={14}/>New investigation</button>}/>
+      <div className="page" style={{display:'flex',flexDirection:'column',gap:'var(--space-3)',paddingTop:'var(--space-5)'}}>
+        {SD_INV.list.map(inv=>{ const m=SD_INV_META[inv.id]||{team:['tyler'],updated:'—',status:'Open',lead:'tyler'}; const act=inv.id===SD_INV.active;
+          const n=act?SD_INV.items.length:12, rev=act?SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length+SD_INV.incoming.length:3, fnd=act?SD_INV.items.filter(i=>i.state==='finding').length:2;
+          return <button key={inv.id} onClick={()=>open(inv.id)} className="card card-hover" style={{padding:'var(--space-4)',display:'flex',alignItems:'center',gap:'var(--space-4)',textAlign:'left',cursor:'pointer',fontFamily:'inherit'}}>
+            <span style={{width:40,height:40,borderRadius:10,background:'var(--accent-subtle)',color:'var(--accent)',display:'flex',alignItems:'center',justifyContent:'center',flex:'none'}}><Icon name="briefcase-search" size={20}/></span>
+            <span style={{flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:2}}>
+              <span style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{inv.name}</b>{act && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>Active in your panel</span>}</span>
+              <span className="muted" style={{fontSize:'var(--text-sm)'}}>{inv.id} · led by {PEOPLE[m.lead].name} · updated {m.updated}</span>
+            </span>
+            <span style={{display:'flex',gap:'var(--space-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}><span><b style={{color:'var(--foreground)'}}>{n}</b> items</span><span><b style={{color:'var(--foreground)'}}>{rev}</b> to review</span><span><b style={{color:'var(--foreground)'}}>{fnd}</b> {fnd===1?'finding':'findings'}</span></span>
+            <AvatarStack ids={m.team}/>
+          </button>; })}
+      </div>
+    </div>
+  );
+}
+Object.assign(window, { InvestigationsListPage });

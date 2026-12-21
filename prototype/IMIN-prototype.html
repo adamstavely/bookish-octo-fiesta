@@ -92221,7 +92221,7 @@ function SdInvIcon() {
     title: 'Investigations · active: ' + sdInvActive().name,
     "aria-label": 'Investigations, ' + n + ' items awaiting review',
     "aria-expanded": open,
-    onClick: () => window.dispatchEvent(new CustomEvent('sdinv:toggle')),
+    onClick: () => sdInvOpen(),
     style: {
       position: 'relative',
       ...(open ? {
@@ -92869,6 +92869,14 @@ function SdInvPanel({
   }, React.createElement(Icon, {
     name: wide ? 'arrow_right' : 'arrow_left',
     size: 15
+  })), React.createElement("button", {
+    className: "btn btn-ghost btn-icon",
+    "aria-label": "All investigations",
+    title: "All investigations",
+    onClick: () => window.__setPage && window.__setPage('investigations-list')
+  }, React.createElement(Icon, {
+    name: "list",
+    size: 16
   })), React.createElement("button", {
     className: "btn btn-ghost btn-icon",
     "aria-label": "Close investigation panel",
@@ -93547,7 +93555,8 @@ function InvestigationPage({
     setPage: setPage,
     wide: true,
     crumbs: [{
-      label: 'Investigations'
+      label: 'Investigations',
+      page: 'investigations-list'
     }, {
       label: inv.name
     }],
@@ -94747,7 +94756,9 @@ function sdInvItemIds(it) {
   if (it.ids && it.ids.length) return it.ids;
   if (it.rkind === 'calls') {
     var n = (it.title.match(/\+[\d ]{8,}/) || [SD_SUBJECT.number])[0].trim();
-    return SD_CALLS.filter(c => c.other === n && c.t >= Date.UTC(2026, 4, 1) && c.t < Date.UTC(2026, 5, 1)).map(c => c.id);
+    var want = parseInt((it.title.match(/^[\d,]+/) || ['0'])[0].replace(/,/g, ''), 10);
+    var ids = SD_CALLS.filter(c => c.other === n && c.t >= Date.UTC(2026, 4, 8) && c.t < Date.UTC(2026, 4, 18)).map(c => c.id);
+    return want ? ids.slice(0, want) : ids;
   }
   if (it.rkind === 'transactions') return SD_TX.filter(t => /Limassol/.test(t.cp)).map(t => t.id);
   return [];
@@ -94870,6 +94881,144 @@ Object.assign(window, {
   sdOpenItemInLens,
   SdLensPage,
   SdInvRecordSets
+});
+var SD_INV_META = {
+  'INV-7': {
+    lead: 'tyler',
+    team: ['tyler', 'lena', 'priya'],
+    updated: 'Just now',
+    status: 'Open'
+  },
+  'INV-9': {
+    lead: 'lena',
+    team: ['lena', 'diego'],
+    updated: '4 days ago',
+    status: 'Open'
+  }
+};
+function InvestigationsListPage({
+  setPage
+}) {
+  useSdTick();
+  var open = id => {
+    SD_INV.active = id;
+    sdEmit();
+    setPage('investigation');
+  };
+  return React.createElement("div", null, React.createElement(PageHeader, {
+    title: "Investigations",
+    setPage: setPage,
+    wide: true,
+    action: React.createElement("button", {
+      className: "btn btn-primary",
+      onClick: () => window.__flash && window.__flash('New investigation created')
+    }, React.createElement(Icon, {
+      name: "plus",
+      size: 14
+    }), "New investigation")
+  }), React.createElement("div", {
+    className: "page",
+    style: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-3)',
+      paddingTop: 'var(--space-5)'
+    }
+  }, SD_INV.list.map(inv => {
+    var m = SD_INV_META[inv.id] || {
+      team: ['tyler'],
+      updated: '—',
+      status: 'Open',
+      lead: 'tyler'
+    };
+    var act = inv.id === SD_INV.active;
+    var n = act ? SD_INV.items.length : 12,
+      rev = act ? SD_INV.items.filter(i => ['unsorted', 'lead', 'later'].includes(i.state)).length + SD_INV.incoming.length : 3,
+      fnd = act ? SD_INV.items.filter(i => i.state === 'finding').length : 2;
+    return React.createElement("button", {
+      key: inv.id,
+      onClick: () => open(inv.id),
+      className: "card card-hover",
+      style: {
+        padding: 'var(--space-4)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'var(--space-4)',
+        textAlign: 'left',
+        cursor: 'pointer',
+        fontFamily: 'inherit'
+      }
+    }, React.createElement("span", {
+      style: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        background: 'var(--accent-subtle)',
+        color: 'var(--accent)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flex: 'none'
+      }
+    }, React.createElement(Icon, {
+      name: "briefcase-search",
+      size: 20
+    })), React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2
+      }
+    }, React.createElement("span", {
+      style: {
+        display: 'flex',
+        gap: 'var(--space-2)',
+        alignItems: 'center'
+      }
+    }, React.createElement("b", {
+      style: {
+        fontWeight: 'var(--weight-semibold)',
+        color: 'var(--foreground)'
+      }
+    }, inv.name), act && React.createElement("span", {
+      className: "pill pill--sm",
+      style: {
+        background: 'var(--accent-subtle)',
+        color: 'var(--accent)'
+      }
+    }, "Active in your panel")), React.createElement("span", {
+      className: "muted",
+      style: {
+        fontSize: 'var(--text-sm)'
+      }
+    }, inv.id, " \xB7 led by ", PEOPLE[m.lead].name, " \xB7 updated ", m.updated)), React.createElement("span", {
+      style: {
+        display: 'flex',
+        gap: 'var(--space-5)',
+        fontSize: 'var(--text-sm)',
+        color: 'var(--secondary-foreground)'
+      }
+    }, React.createElement("span", null, React.createElement("b", {
+      style: {
+        color: 'var(--foreground)'
+      }
+    }, n), " items"), React.createElement("span", null, React.createElement("b", {
+      style: {
+        color: 'var(--foreground)'
+      }
+    }, rev), " to review"), React.createElement("span", null, React.createElement("b", {
+      style: {
+        color: 'var(--foreground)'
+      }
+    }, fnd), " ", fnd === 1 ? 'finding' : 'findings')), React.createElement(AvatarStack, {
+      ids: m.team
+    }));
+  })));
+}
+Object.assign(window, {
+  InvestigationsListPage
 });
 </script>
 <script data-src="sd_ask.jsx">
@@ -96240,6 +96389,8 @@ function App() {
   });else if (page === 'upload') body = React.createElement(DataUploadWorkspace, {
     setPage: setPage,
     flash: flash
+  });else if (page === 'investigations-list') body = React.createElement(InvestigationsListPage, {
+    setPage: setPage
   });else if (page === 'lens') body = React.createElement(SdLensPage, {
     key: (window.__sdLens || {}).id,
     setPage: setPage
