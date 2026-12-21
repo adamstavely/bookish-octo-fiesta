@@ -111,7 +111,7 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
                   {qbOpen && <QueryBuilderModal initial={query.trim()||undefined} onClose={()=>setQbOpen(false)} onSearch={(nq)=>{ setQuery(nq); onSearch&&onSearch(nq); }}/>}
                   <span style={{width:1,height:13,background:'var(--border-strong)'}}></span>
                   <span className="linkish" style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',whiteSpace:'nowrap'}}><Icon name="history" size={13}/>Search History</span>
-                  {sdVariant()==='analyze' && <React.Fragment><span style={{width:1,height:13,background:'var(--border-strong)'}}></span><SdAskEntry/></React.Fragment>}
+                  {sdInvGlobal() && <React.Fragment><span style={{width:1,height:13,background:'var(--border-strong)'}}></span><SdAskEntry/></React.Fragment>}
                 </div>
               </div>
             </div>

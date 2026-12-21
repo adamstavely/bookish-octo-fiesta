@@ -113,25 +113,29 @@ function SdAnalysis({a, ws, setPage, back}){
   const findings = SD_STORE.findings.filter(f=>f.analysis===a.id);
   const shown = focus ? recs.filter(r=>(kind==='calls'?r.other:r.cp)===focus) : recs;
   const rec = recs.find(r=>r.id===openId);
+  const uni = sdVariant()==='unified';
   return (
     <div>
-      <PageHeader title={sdVariant()==='analyze'?'Analyze':W.name} setPage={setPage} wide crumbs={sdVariant()==='analyze'?[{label:'Analyze',page:'analyze'},{label:a.name}]:[{label:'Analyses',onClick:back},{label:a.name}]}
+      <PageHeader title={uni?(a.fromInv?'Investigation':'Content Explorer'):sdVariant()==='analyze'?'Analyze':W.name} setPage={setPage} wide
+        crumbs={uni ? (a.fromInv ? [{label:'Investigation',page:'investigation'},{label:a.name}] : [{label:'Search',page:'explore'},...(a.q?[{label:'Results for “'+a.q+'”',onClick:()=>window.__runSearch&&window.__runSearch(a.q)}]:[]),{label:a.name}])
+          : sdVariant()==='analyze'?[{label:'Analyze',page:'analyze'},{label:a.name}]:[{label:'Analyses',onClick:back},{label:a.name}]}
         action={<React.Fragment>
-          {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>sdInvAddRecords(kind, sel.length?sel:shown.map(r=>r.id), a.q, sel.length?'selected':'all')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
-          <select aria-label="Review assigned to" defaultValue="" onChange={e=>e.target.value&&window.__flash&&window.__flash('Review assigned to '+PEOPLE[e.target.value].name)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>
-            <option value="">Assign review…</option>{['lena','priya','maya','diego'].map(p=><option key={p} value={p}>{PEOPLE[p].name}</option>)}</select>
-          {sdVariant()!=='analyze' && <button className="btn btn-primary" onClick={()=>setSaving({ids:sel.length?sel:shown.map(r=>r.id), title:''})}><Icon name="flag" size={15}/>Save finding</button>}
+          {sdInvGlobal() && !a.fromInv && <button className="btn btn-secondary" onClick={()=>sdInvAddRecords(kind, sel.length?sel:shown.map(r=>r.id), a.q, sel.length?'selected':'all')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
+          {!uni && <select aria-label="Review assigned to" defaultValue="" onChange={e=>e.target.value&&window.__flash&&window.__flash('Review assigned to '+PEOPLE[e.target.value].name)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>
+            <option value="">Assign review…</option>{['lena','priya','maya','diego'].map(p=><option key={p} value={p}>{PEOPLE[p].name}</option>)}</select>}
+          {!sdInvGlobal() && <button className="btn btn-primary" onClick={()=>setSaving({ids:sel.length?sel:shown.map(r=>r.id), title:''})}><Icon name="flag" size={15}/>Save finding</button>}
         </React.Fragment>}/>
       {/* scope: what this analysis is made of, and where it came from */}
       <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2-5) var(--space-5)',background:'#fff',borderBottom:'1px solid var(--border)',flexWrap:'wrap',fontSize:'var(--text-sm)'}}>
         <span className="pill" style={{background:W.tint,color:W.color}}><Icon name={SD_KIND[kind].icon} size={13}/>{(a.total||recs.length).toLocaleString()} {SD_KIND[kind].label.toLowerCase()}</span>
-        <span className="chip">{a.linked?'Linked to saved search':'Snapshot'}</span>
+        {uni && !a.fromInv ? <span className="chip" style={{borderStyle:'dashed'}}>A view, not saved · add to an investigation to keep it</span>
+          : <span className="chip">{a.linked?'Linked to saved search':'Snapshot'}{a.fromInv?' · in this investigation':''}</span>}
         {a.datasets.map(d=><button key={d} className="chip" onClick={()=>sdOpenDataset(d)} style={{cursor:'pointer'}}><Icon name="database" size={12}/>{SD_DS[d].name}</button>)}
         {(a.filters||[]).map(x=><span key={x} className="chip">{x}</span>)}
         {ws==='dataanalysis' && <span className="chip">Template: {a.template||'Calls'}</span>}
-        {sdVariant()==='analyze' && <span className="chip">Lens: {W.name.replace(' Analysis','')}</span>}
+        {sdInvGlobal() && <span className="chip">Lens: {W.name.replace(' Analysis','')}</span>}
         <span style={{flex:1}}></span>
-        {a.q && <button className="btn btn-ghost" onClick={()=>sdVariant()==='analyze'?sdRunAnalyze(a.q):window.__runSearch&&window.__runSearch(a.q)}><Icon name="arrow_left" size={14}/>Back to {sdVariant()==='analyze'?'records':'Explore'}: “{a.q}”</button>}
+        {a.q && !a.fromInv && <button className="btn btn-ghost" onClick={()=>sdVariant()==='analyze'?sdRunAnalyze(a.q):window.__runSearch&&window.__runSearch(a.q)}><Icon name="arrow_left" size={14}/>Back to {sdVariant()==='analyze'?'records':'Explore'}: “{a.q}”</button>}
       </div>
       <div className="seg-host" style={{height:45,padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff'}}>
         <SegControl variant="underline" tabs label="Views" value={view} onChange={v=>{ setView(v); setOpenId(null); }} options={views.map(([id,l,ic])=>[id,l,ic])}/>
@@ -158,7 +162,7 @@ function SdAnalysis({a, ws, setPage, back}){
         </section>
         {rec ? <SdDetail kind={kind} rec={rec} onClose={()=>setOpenId(null)}/> :
         <SdLeadsPanel kind={kind} leads={leads} leadState={leadState} setLeadState={setLeadState} findings={findings}
-          onReview={l=>{ if(sdVariant()==='analyze'){ sdInvAdd({kind:'records', rkind:kind, title:l.title, source:'Analyze · lead from “'+a.name+'”', t:Math.min(...sdRecords(kind,l.ids).map(r=>r.t)), state:'lead', pattern:true, preview:l.detail, ids:l.ids}); setLeadState(s=>({...s,[l.id]:'sent'})); }
+          onReview={l=>{ if(sdInvGlobal()){ sdInvAdd({kind:'records', rkind:kind, title:l.title, source:uni?'Lens · '+a.name:'Analyze · lead from “'+a.name+'”', t:Math.min(...sdRecords(kind,l.ids).map(r=>r.t)), state:'lead', pattern:true, preview:l.detail, ids:l.ids}); setLeadState(s=>({...s,[l.id]:'sent'})); }
             else setSaving({ids:l.ids, title:l.title, lead:l.id}); }}/>}
       </div>
       {saving && <SdFindingDialog a={a} kind={kind} init={saving} onClose={()=>setSaving(null)}
@@ -183,8 +187,8 @@ function SdLeadsPanel({kind, leads, leadState, setLeadState, findings, onReview}
               <span style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)'}}><span className="pill pill--sm" style={{background:'var(--warning-subtle)',color:'var(--warning-foreground)'}}>Lead · not reviewed</span></span>
               <b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{l.title}</b>
               <span className="muted">{l.detail}</span>
-              <span style={{display:'flex',gap:'var(--space-2)',marginTop:'var(--space-1)'}}>
-                <button className="btn btn-secondary" onClick={()=>onReview(l)}>{sdVariant()==='analyze'?'Add to investigation as a lead':'Review and save as finding'}</button>
+              <span style={{display:'flex',flexWrap:'wrap',gap:'var(--space-2)',marginTop:'var(--space-1)'}}>
+                <button className="btn btn-secondary" onClick={()=>onReview(l)}>{sdInvGlobal()?'Add to investigation as a lead':'Review and save as finding'}</button>
                 <button className="btn btn-ghost" onClick={()=>setLeadState(s=>({...s,[l.id]:'dismissed'}))}>Dismiss</button>
               </span>
             </div>))}
@@ -200,7 +204,7 @@ function SdLeadsPanel({kind, leads, leadState, setLeadState, findings, onReview}
               {f.note && <span style={{color:'var(--secondary-foreground)'}}>{f.note}</span>}
               <span className="muted" style={{fontSize:'var(--text-xs)'}}>{f.ids.length} supporting records · {f.sources} · {f.at}</span>
             </div>))}
-          {!findings.length && <span className="muted" style={{fontSize:'var(--text-sm)'}}>{sdVariant()==='analyze'?'Findings are made in the investigation, when you review a lead.':'A finding keeps its supporting records and where each one came from.'}</span>}
+          {!findings.length && <span className="muted" style={{fontSize:'var(--text-sm)'}}>{sdInvGlobal()?'Findings are made in the investigation, when you review a lead.':'A finding keeps its supporting records and where each one came from.'}</span>}
         </div>
       </div>
       <div>

@@ -7,6 +7,7 @@ const SD_VARIANTS = [
   {id:'explore',       label:'Explore-led',       sub:'Dataset preview and record filtering in Explore, then a light handoff to one Data Analysis workspace'},
   {id:'domain',        label:'Domain-led',        sub:'Unified Explore results, then dedicated Communications and Financial Analysis workspaces'},
   {id:'investigation', label:'Investigation-led', sub:'Unified Explore results added to a shared investigation of calls, transactions and documents'},
+  {id:'unified', label:'Unified Explore', sub:'One Explore for files and records, an AI question box on the home page, lenses as views, and investigations as the only place work is kept'},
   {id:'analyze', label:'Explore + Analyze', sub:'Explore for content, Analyze for structured data, an AI conversation to search everything, and Investigations from the header'},
 ];
 function sdVariant(){ try{ const v=localStorage.getItem('imin_sd_variant'); return SD_VARIANTS.some(x=>x.id===v)?v:'domain'; }catch(e){ return 'domain'; } }
@@ -16,7 +17,9 @@ function useSdTick(){
   React.useEffect(()=>{ const h=()=>setN(n=>n+1); window.addEventListener('sd:change',h); return ()=>window.removeEventListener('sd:change',h); },[]);
 }
 // which workspaces exist in each variant
-const SD_WS_BY_VARIANT = {explore:['dataanalysis'], domain:['comms','finance'], investigation:['investigations'], analyze:['stewardship']};
+const SD_WS_BY_VARIANT = {explore:['dataanalysis'], domain:['comms','finance'], investigation:['investigations'], analyze:['stewardship'], unified:['stewardship']};
+// Variants where investigations are a global layer (header icon, panel, page)
+function sdInvGlobal(){ return ['analyze','unified'].includes(sdVariant()); }
 function sdWsVisible(id){
   const all = ['dataanalysis','comms','finance','investigations','stewardship'];
   return !all.includes(id) || SD_WS_BY_VARIANT[sdVariant()].includes(id);
@@ -202,5 +205,5 @@ function sdNewAnalysis(o){
   SD_STORE.analyses.unshift(a); sdEmit(); return a;
 }
 
-Object.assign(window, { SD_VARIANTS, sdVariant, setSdVariant, useSdTick, sdWsVisible, SD_WS_BY_VARIANT, SD_SUBJECT, SD_CONTACTS, SD_CELLS, SD_DATASETS, SD_DS, SD_KIND,
+Object.assign(window, { sdInvGlobal, SD_VARIANTS, sdVariant, setSdVariant, useSdTick, sdWsVisible, SD_WS_BY_VARIANT, SD_SUBJECT, SD_CONTACTS, SD_CELLS, SD_DATASETS, SD_DS, SD_KIND,
   SD_CALLS, SD_TX, sdSearch, sdFiles, sdMatchCall, sdMatchTx, sdFileCount, sdDigits, sdDate, sdShortDate, sdTime, sdWhen, sdDur, sdHours, sdMoney, sdEur, sdRange, sdDsRange, SD_STORE, sdEmit, sdRecords, sdById, sdNewAnalysis, SD_MON });

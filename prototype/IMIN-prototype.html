@@ -13835,7 +13835,7 @@ function Dashboard({
   var [showTeam, setShowTeam] = React.useState(false);
   return React.createElement("div", {
     className: "rise"
-  }, !(sdVariant() === 'analyze' && sdAskMode() === 'hero') && React.createElement(DashHero, {
+  }, !(sdInvGlobal() && sdAskWhere() === 'hero') && React.createElement(DashHero, {
     openCreate: openCreate,
     setPage: setPage,
     openTeam: () => setShowTeam(true),
@@ -13843,7 +13843,7 @@ function Dashboard({
   }), React.createElement("div", {
     className: "page",
     style: {
-      marginTop: sdVariant() === 'analyze' && sdAskMode() === 'hero' ? 'var(--space-5)' : 'calc(-1 * var(--space-10))',
+      marginTop: sdInvGlobal() && sdAskWhere() === 'hero' ? 'var(--space-5)' : 'calc(-1 * var(--space-10))',
       position: 'relative',
       zIndex: 2
     }
@@ -23395,7 +23395,15 @@ function ResultsPage({
   var q = query || 'finance';
   useSdTick();
   var [qbOpen, setQbOpen] = React.useState(false);
-  var [tab, setTab] = React.useState(() => sdVariant() !== 'explore' && sdResultTabs(q).tabs.some(t => t.id !== 'sd_ds') ? 'sd_all' : 'all');
+  var [tab, setTab] = React.useState(() => {
+    var it = window.__sdInitTab;
+    window.__sdInitTab = null;
+    if (it) return {
+      calls: 'sd_calls',
+      tx: 'sd_tx'
+    }[it] || it;
+    return sdVariant() !== 'explore' && sdResultTabs(q).tabs.some(t => t.id !== 'sd_ds') ? 'sd_all' : 'all';
+  });
   var [stab, setStab] = React.useState('all');
   var [view, setView] = React.useState('card');
   var [sort, setSort] = React.useState('Relevance');
@@ -23788,7 +23796,7 @@ function ResultsPage({
   }, React.createElement(Icon, {
     name: "save",
     size: 15
-  }), "Save / Subscribe"), sdVariant() === 'analyze' && React.createElement("button", {
+  }), "Save / Subscribe"), sdInvGlobal() && React.createElement("button", {
     className: "btn btn-secondary",
     onClick: () => {
       var f = openId && all.find(r => r.id === openId);
@@ -65454,7 +65462,7 @@ function ContentWorkspace({
   }, React.createElement(Icon, {
     name: "history",
     size: 13
-  }), "Search History"), sdVariant() === 'analyze' && React.createElement(React.Fragment, null, React.createElement("span", {
+  }), "Search History"), sdInvGlobal() && React.createElement(React.Fragment, null, React.createElement("span", {
     style: {
       width: 1,
       height: 13,
@@ -86849,6 +86857,10 @@ var SD_VARIANTS = [{
   label: 'Investigation-led',
   sub: 'Unified Explore results added to a shared investigation of calls, transactions and documents'
 }, {
+  id: 'unified',
+  label: 'Unified Explore',
+  sub: 'One Explore for files and records, an AI question box on the home page, lenses as views, and investigations as the only place work is kept'
+}, {
   id: 'analyze',
   label: 'Explore + Analyze',
   sub: 'Explore for content, Analyze for structured data, an AI conversation to search everything, and Investigations from the header'
@@ -86879,8 +86891,12 @@ var SD_WS_BY_VARIANT = {
   explore: ['dataanalysis'],
   domain: ['comms', 'finance'],
   investigation: ['investigations'],
-  analyze: ['stewardship']
+  analyze: ['stewardship'],
+  unified: ['stewardship']
 };
+function sdInvGlobal() {
+  return ['analyze', 'unified'].includes(sdVariant());
+}
 function sdWsVisible(id) {
   var all = ['dataanalysis', 'comms', 'finance', 'investigations', 'stewardship'];
   return !all.includes(id) || SD_WS_BY_VARIANT[sdVariant()].includes(id);
@@ -87496,6 +87512,7 @@ function sdNewAnalysis(o) {
   return a;
 }
 Object.assign(window, {
+  sdInvGlobal,
   SD_VARIANTS,
   sdVariant,
   setSdVariant,
@@ -88239,7 +88256,7 @@ function SdDetail({
   }, React.createElement(Icon, {
     name: "check",
     size: 14
-  }), "Mark valuable"), sdVariant() === 'analyze' && React.createElement("button", {
+  }), "Mark valuable"), sdInvGlobal() && React.createElement("button", {
     className: "btn btn-secondary",
     onClick: () => sdInvAddRecords(kind, [rec.id], null, 'selected')
   }, React.createElement(Icon, {
@@ -88252,9 +88269,11 @@ function sdAnalyzeLabel(kind) {
   if (v === 'investigation') return 'Add to investigation';
   if (v === 'explore') return 'Analyze in workspace';
   if (v === 'analyze') return 'Open as analysis';
+  if (v === 'unified') return 'View in lens';
   return kind === 'calls' ? 'Analyze calls' : 'Analyze transactions';
 }
 function sdAnalyze(o) {
+  if (sdVariant() === 'unified') return sdOpenLens(o);
   window.__sdAnalyze && window.__sdAnalyze(o);
 }
 function SdRecords({
@@ -88343,7 +88362,7 @@ function SdRecords({
   }, React.createElement(Icon, {
     name: "check",
     size: 14
-  }), "Mark valuable"), sdVariant() === 'analyze' && React.createElement("button", {
+  }), "Mark valuable"), sdInvGlobal() && React.createElement("button", {
     className: "btn btn-secondary",
     onClick: () => {
       sdInvAddRecords(kind, sel, q, 'selected');
@@ -88397,7 +88416,7 @@ function SdRecords({
   }, React.createElement(Icon, {
     name: "x",
     size: 12
-  })))), sdVariant() === 'analyze' && React.createElement("button", {
+  })))), sdInvGlobal() && React.createElement("button", {
     className: "btn btn-secondary",
     disabled: !list.length,
     onClick: () => sdInvAddRecords(kind, list.map(x => x.id), q, filtered ? 'filtered' : 'all')
@@ -88562,7 +88581,7 @@ function SdDatasetCard({
         filters: []
       });
     }
-  }, sdVariant() === 'investigation' ? 'Add to investigation' : sdVariant() === 'analyze' ? 'Open as analysis' : 'Analyze in workspace')));
+  }, sdVariant() === 'investigation' ? 'Add to investigation' : sdVariant() === 'analyze' ? 'Open as analysis' : sdVariant() === 'unified' ? 'View in lens' : 'Analyze in workspace')));
 }
 function SdAllGrouped({
   q,
@@ -89878,11 +89897,25 @@ function SdAnalysis({
   var findings = SD_STORE.findings.filter(f => f.analysis === a.id);
   var shown = focus ? recs.filter(r => (kind === 'calls' ? r.other : r.cp) === focus) : recs;
   var rec = recs.find(r => r.id === openId);
+  var uni = sdVariant() === 'unified';
   return React.createElement("div", null, React.createElement(PageHeader, {
-    title: sdVariant() === 'analyze' ? 'Analyze' : W.name,
+    title: uni ? a.fromInv ? 'Investigation' : 'Content Explorer' : sdVariant() === 'analyze' ? 'Analyze' : W.name,
     setPage: setPage,
     wide: true,
-    crumbs: sdVariant() === 'analyze' ? [{
+    crumbs: uni ? a.fromInv ? [{
+      label: 'Investigation',
+      page: 'investigation'
+    }, {
+      label: a.name
+    }] : [{
+      label: 'Search',
+      page: 'explore'
+    }, ...(a.q ? [{
+      label: 'Results for “' + a.q + '”',
+      onClick: () => window.__runSearch && window.__runSearch(a.q)
+    }] : []), {
+      label: a.name
+    }] : sdVariant() === 'analyze' ? [{
       label: 'Analyze',
       page: 'analyze'
     }, {
@@ -89893,13 +89926,13 @@ function SdAnalysis({
     }, {
       label: a.name
     }],
-    action: React.createElement(React.Fragment, null, sdVariant() === 'analyze' && React.createElement("button", {
+    action: React.createElement(React.Fragment, null, sdInvGlobal() && !a.fromInv && React.createElement("button", {
       className: "btn btn-secondary",
       onClick: () => sdInvAddRecords(kind, sel.length ? sel : shown.map(r => r.id), a.q, sel.length ? 'selected' : 'all')
     }, React.createElement(Icon, {
       name: "briefcase-search",
       size: 14
-    }), "Add to investigation"), React.createElement("select", {
+    }), "Add to investigation"), !uni && React.createElement("select", {
       "aria-label": "Review assigned to",
       defaultValue: "",
       onChange: e => e.target.value && window.__flash && window.__flash('Review assigned to ' + PEOPLE[e.target.value].name),
@@ -89917,7 +89950,7 @@ function SdAnalysis({
     }, "Assign review\u2026"), ['lena', 'priya', 'maya', 'diego'].map(p => React.createElement("option", {
       key: p,
       value: p
-    }, PEOPLE[p].name))), sdVariant() !== 'analyze' && React.createElement("button", {
+    }, PEOPLE[p].name))), !sdInvGlobal() && React.createElement("button", {
       className: "btn btn-primary",
       onClick: () => setSaving({
         ids: sel.length ? sel : shown.map(r => r.id),
@@ -89947,9 +89980,14 @@ function SdAnalysis({
   }, React.createElement(Icon, {
     name: SD_KIND[kind].icon,
     size: 13
-  }), (a.total || recs.length).toLocaleString(), " ", SD_KIND[kind].label.toLowerCase()), React.createElement("span", {
+  }), (a.total || recs.length).toLocaleString(), " ", SD_KIND[kind].label.toLowerCase()), uni && !a.fromInv ? React.createElement("span", {
+    className: "chip",
+    style: {
+      borderStyle: 'dashed'
+    }
+  }, "A view, not saved \xB7 add to an investigation to keep it") : React.createElement("span", {
     className: "chip"
-  }, a.linked ? 'Linked to saved search' : 'Snapshot'), a.datasets.map(d => React.createElement("button", {
+  }, a.linked ? 'Linked to saved search' : 'Snapshot', a.fromInv ? ' · in this investigation' : ''), a.datasets.map(d => React.createElement("button", {
     key: d,
     className: "chip",
     onClick: () => sdOpenDataset(d),
@@ -89964,13 +90002,13 @@ function SdAnalysis({
     className: "chip"
   }, x)), ws === 'dataanalysis' && React.createElement("span", {
     className: "chip"
-  }, "Template: ", a.template || 'Calls'), sdVariant() === 'analyze' && React.createElement("span", {
+  }, "Template: ", a.template || 'Calls'), sdInvGlobal() && React.createElement("span", {
     className: "chip"
   }, "Lens: ", W.name.replace(' Analysis', '')), React.createElement("span", {
     style: {
       flex: 1
     }
-  }), a.q && React.createElement("button", {
+  }), a.q && !a.fromInv && React.createElement("button", {
     className: "btn btn-ghost",
     onClick: () => sdVariant() === 'analyze' ? sdRunAnalyze(a.q) : window.__runSearch && window.__runSearch(a.q)
   }, React.createElement(Icon, {
@@ -90102,12 +90140,12 @@ function SdAnalysis({
     setLeadState: setLeadState,
     findings: findings,
     onReview: l => {
-      if (sdVariant() === 'analyze') {
+      if (sdInvGlobal()) {
         sdInvAdd({
           kind: 'records',
           rkind: kind,
           title: l.title,
-          source: 'Analyze · lead from “' + a.name + '”',
+          source: uni ? 'Lens · ' + a.name : 'Analyze · lead from “' + a.name + '”',
           t: Math.min(...sdRecords(kind, l.ids).map(r => r.t)),
           state: 'lead',
           pattern: true,
@@ -90236,13 +90274,14 @@ function SdLeadsPanel({
   }, l.detail), React.createElement("span", {
     style: {
       display: 'flex',
+      flexWrap: 'wrap',
       gap: 'var(--space-2)',
       marginTop: 'var(--space-1)'
     }
   }, React.createElement("button", {
     className: "btn btn-secondary",
     onClick: () => onReview(l)
-  }, sdVariant() === 'analyze' ? 'Add to investigation as a lead' : 'Review and save as finding'), React.createElement("button", {
+  }, sdInvGlobal() ? 'Add to investigation as a lead' : 'Review and save as finding'), React.createElement("button", {
     className: "btn btn-ghost",
     onClick: () => setLeadState(s => ({
       ...s,
@@ -90296,7 +90335,7 @@ function SdLeadsPanel({
     style: {
       fontSize: 'var(--text-sm)'
     }
-  }, sdVariant() === 'analyze' ? 'Findings are made in the investigation, when you review a lead.' : 'A finding keeps its supporting records and where each one came from.'))), React.createElement("div", null, React.createElement("h2", {
+  }, sdInvGlobal() ? 'Findings are made in the investigation, when you review a lead.' : 'A finding keeps its supporting records and where each one came from.'))), React.createElement("div", null, React.createElement("h2", {
     className: "card-title",
     style: {
       margin: 0
@@ -92097,7 +92136,7 @@ function SdItemView({
   var P = it.policy && SD_POLICIES[it.policy];
   var lock = P && lvl !== 'full';
   var title = !lock ? it.title : lvl === 'existence' ? 'Restricted item' : lvl === 'metadata' ? it.category + ' · restricted' : it.category + ' · restricted';
-  var line = !lock ? it.source : lvl === 'existence' ? 'You can’t see what this is.' : it.meta + ' · controlled by ' + P.owner;
+  var line = !lock ? sdSrc(it.source) : lvl === 'existence' ? 'You can’t see what this is.' : it.meta + ' · controlled by ' + P.owner;
   return React.createElement("div", {
     style: {
       display: 'flex',
@@ -92175,7 +92214,7 @@ function SdInvIcon() {
     window.addEventListener('sdinv:state', h);
     return () => window.removeEventListener('sdinv:state', h);
   }, []);
-  if (!SD_V4()) return null;
+  if (!sdInvGlobal()) return null;
   var n = SD_INV.items.filter(i => ['unsorted', 'lead', 'later'].includes(i.state)).length + SD_INV.incoming.length;
   return React.createElement("button", {
     className: "btn btn-ghost btn-icon hdr-more",
@@ -92215,6 +92254,10 @@ function SdInvIcon() {
   }, n));
 }
 function sdRunAnalyze(q) {
+  if (sdVariant() === 'unified') {
+    window.__sdInitTab = window.__sdInitTab || 'sd_all';
+    return window.__runSearch && window.__runSearch(q);
+  }
   window.__sdAnalyzeQ = q;
   window.__setPage && window.__setPage('analyzesearch');
   window.scrollTo({
@@ -93252,8 +93295,8 @@ function SdReview({
       alignSelf: 'flex-start',
       fontSize: 'var(--text-xs)'
     },
-    onClick: () => it.kind === 'records' || it.kind === 'search' ? sdRunAnalyze(it.title.match(/“(.+)”/) ? it.title.match(/“(.+)”/)[1] : it.title.split(' with ')[1] || SD_SUBJECT.number) : sdRunAnalyze(it.title)
-  }, "Open the evidence in Analyze"), it.kind === 'file' && lvl === 'full' && React.createElement("button", {
+    onClick: () => it.kind === 'records' && sdVariant() === 'unified' ? sdOpenItemInLens(it) : it.kind === 'records' || it.kind === 'search' ? sdRunAnalyze(it.title.match(/“(.+)”/) ? it.title.match(/“(.+)”/)[1] : it.title.split(' with ')[1] || SD_SUBJECT.number) : sdRunAnalyze(it.title)
+  }, "Open the evidence"), it.kind === 'file' && lvl === 'full' && React.createElement("button", {
     className: "linkish",
     style: {
       ...btnLink,
@@ -93345,7 +93388,7 @@ function SdReview({
     }
   }, React.createElement("div", {
     className: "eyebrow"
-  }, "This finding rests on"), React.createElement("span", null, lvl === 'full' ? it.title : 'A restricted item (' + SD_POLICIES[it.policy].name + ')', " \xB7 ", it.source.split(' · ')[0]), (it.warnings || []).map(w => React.createElement("span", {
+  }, "This finding rests on"), React.createElement("span", null, lvl === 'full' ? it.title : 'A restricted item (' + SD_POLICIES[it.policy].name + ')', " \xB7 ", sdSrc(it.source).split(' · ')[0]), (it.warnings || []).map(w => React.createElement("span", {
     key: w,
     style: {
       color: 'var(--warning-foreground)'
@@ -93580,7 +93623,7 @@ function InvestigationPage({
       gap: 'var(--space-4)',
       background: 'rgba(248,250,252,.6)'
     }
-  }, React.createElement("div", {
+  }, React.createElement(SdInvRecordSets, null), React.createElement("div", {
     className: "card card-pad"
   }, React.createElement(SectionHead, {
     title: "Timeline",
@@ -94697,8 +94740,142 @@ Object.assign(window, {
   StewardshipPage,
   SdBridge
 });
+function sdSrc(s) {
+  return sdVariant() === 'unified' ? String(s || '').replace(/^Analyze\b/, 'Explore') : s;
+}
+function sdInvItemIds(it) {
+  if (it.ids && it.ids.length) return it.ids;
+  if (it.rkind === 'calls') {
+    var n = (it.title.match(/\+[\d ]{8,}/) || [SD_SUBJECT.number])[0].trim();
+    return SD_CALLS.filter(c => c.other === n && c.t >= Date.UTC(2026, 4, 1) && c.t < Date.UTC(2026, 5, 1)).map(c => c.id);
+  }
+  if (it.rkind === 'transactions') return SD_TX.filter(t => /Limassol/.test(t.cp)).map(t => t.id);
+  return [];
+}
+function sdOpenLens(o) {
+  var recs = sdRecords(o.kind, o.ids);
+  var ds = o.datasets && o.datasets.length ? o.datasets : [...new Set(recs.map(r => r.ds))];
+  var lens = o.kind === 'calls' ? 'Communications' : 'Financial';
+  window.__sdLens = {
+    id: 'LV' + Date.now(),
+    kind: o.kind,
+    ids: o.ids,
+    q: o.q || null,
+    datasets: ds,
+    total: o.ids.length,
+    filters: o.filters || [],
+    linked: !!o.linked,
+    fromInv: !!o.fromInv,
+    name: o.name || (o.q ? '“' + o.q + '”' : ds.length === 1 ? SD_DS[ds[0]].name : o.ids.length.toLocaleString() + ' records') + ' · ' + lens + ' lens'
+  };
+  window.__setPage && window.__setPage('lens');
+  window.scrollTo({
+    top: 0
+  });
+}
+function sdOpenItemInLens(it) {
+  sdOpenLens({
+    kind: it.rkind,
+    ids: sdInvItemIds(it),
+    fromInv: true,
+    linked: it.linked,
+    name: it.title + ' · ' + (it.rkind === 'calls' ? 'Communications' : 'Financial') + ' lens'
+  });
+}
+function SdLensPage({
+  setPage
+}) {
+  var L = window.__sdLens;
+  var a = React.useMemo(() => L && {
+    ...L
+  }, [L && L.id]);
+  if (!a) return React.createElement("div", {
+    className: "page"
+  }, React.createElement(EmptyState, {
+    title: "No records open",
+    sub: "Open records from Explore or an investigation."
+  }));
+  return React.createElement(SdAnalysis, {
+    a: a,
+    ws: a.kind === 'calls' ? 'comms' : 'finance',
+    setPage: setPage,
+    back: () => setPage('explore')
+  });
+}
+function SdInvRecordSets() {
+  useSdTick();
+  if (sdVariant() !== 'unified') return null;
+  var viewer = SD_INV.viewer;
+  var sets = SD_INV.items.filter(i => i.kind === 'records' && i.state !== 'dismissed');
+  return React.createElement("div", {
+    className: "card card-pad"
+  }, React.createElement(SectionHead, {
+    title: "Record sets",
+    sub: "Records this investigation holds. Open one in its lens to work on it; leads you find come back to Review.",
+    icon: "table"
+  }), React.createElement("div", {
+    style: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))',
+      gap: 'var(--space-2)',
+      marginTop: 'var(--space-3)'
+    }
+  }, sets.map(it => {
+    var lvl = sdLevel(it, viewer),
+      ok = lvl === 'full';
+    return React.createElement("div", {
+      key: it.id,
+      style: {
+        border: '1px solid var(--border)',
+        borderRadius: 10,
+        padding: 'var(--space-3)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4
+      }
+    }, React.createElement("span", {
+      className: "eyebrow",
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 4
+      }
+    }, React.createElement(Icon, {
+      name: ok ? SD_KIND[it.rkind].icon : 'lock',
+      size: 12
+    }), ok ? it.rkind === 'calls' ? 'Communications' : 'Financial' : 'Restricted', " \xB7 ", it.linked ? 'linked' : 'snapshot'), React.createElement("span", {
+      style: {
+        fontWeight: 'var(--weight-semibold)',
+        fontSize: 'var(--text-sm)'
+      }
+    }, ok ? it.title : lvl === 'existence' ? 'Restricted record set' : it.category || 'Restricted record set'), ok ? React.createElement("button", {
+      className: "linkish",
+      style: {
+        ...btnLink,
+        alignSelf: 'flex-start',
+        fontSize: 'var(--text-xs)'
+      },
+      onClick: () => sdOpenItemInLens(it)
+    }, "Open in lens \u2192") : React.createElement("span", {
+      className: "muted",
+      style: {
+        fontSize: 'var(--text-xs)'
+      }
+    }, it.policy, " \xB7 request access to open"));
+  })));
+}
+Object.assign(window, {
+  sdInvItemIds,
+  sdOpenLens,
+  sdOpenItemInLens,
+  SdLensPage,
+  SdInvRecordSets
+});
 </script>
 <script data-src="sd_ask.jsx">
+function sdAskWhere() {
+  return sdVariant() === 'unified' ? 'hero' : sdAskMode();
+}
 function sdAskMode() {
   try {
     return localStorage.getItem('imin_sd_ask') === 'hero' ? 'hero' : 'page';
@@ -94714,7 +94891,7 @@ function setSdAskMode(m) {
 }
 function sdAskGo(q) {
   if (q) window.__sdAskPrefill = q;
-  window.__setPage && window.__setPage(sdAskMode() === 'hero' ? 'dashboard' : 'ai-search');
+  window.__setPage && window.__setPage(sdAskWhere() === 'hero' ? 'dashboard' : 'ai-search');
   window.scrollTo({
     top: 0
   });
@@ -94726,6 +94903,9 @@ function sdAskGo(q) {
 var SD_ASK = {
   turns: []
 };
+function sdRecHome() {
+  return sdVariant() === 'unified' ? 'Explore' : 'Analyze';
+}
 var SD_ASK_PROMPTS = ['Who was Delacroix calling in the days before the Limassol transfer?', 'Where did the Q2 retainer go?', 'What do we know about +357 96 555 018?'];
 var SD_TRANSFER_T = Date.UTC(2026, 4, 15, 9, 12);
 function sdAskIntent(q, prev) {
@@ -94804,7 +94984,7 @@ function sdAskAnswer(q, prev) {
     };
     a.branches = [{
       icon: 'table',
-      home: 'Analyze',
+      home: sdRecHome(),
       label: 'Open ' + recs.length.toLocaleString() + ' calls',
       sub: 'Filtered to ' + range + (p.night ? ', late night' : ''),
       go: () => {
@@ -94817,7 +94997,7 @@ function sdAskAnswer(q, prev) {
       }
     }, top[0] && {
       icon: 'users',
-      home: 'Analyze',
+      home: sdRecHome(),
       label: 'Open ' + top[0][0],
       sub: 'Every record with this number',
       go: () => sdRunAnalyze(top[0][0])
@@ -94863,9 +95043,15 @@ function sdAskAnswer(q, prev) {
         label: 'Request access',
         sub: 'From the Liaison office · logged',
         go: () => window.__flash && window.__flash('Access requested from Liaison office · logged')
-      }, {
+      }, sdVariant() === 'unified' ? {
+        icon: 'database',
+        home: 'Explore',
+        label: 'What the bank export covers',
+        sub: 'Dataset coverage and quality',
+        go: () => sdOpenDataset('ds-meridian-bank')
+      } : {
         icon: 'users',
-        home: 'Analyze',
+        home: sdRecHome(),
         label: 'What we hold for this account',
         sub: 'Coverage by month: Identifiers',
         go: () => {
@@ -94903,7 +95089,7 @@ function sdAskAnswer(q, prev) {
       }];
       a.branches = [{
         icon: 'table',
-        home: 'Analyze',
+        home: sdRecHome(),
         label: 'Open ' + tx.length + ' transactions',
         sub: 'To Limassol acct ••4471',
         go: () => {
@@ -94964,7 +95150,7 @@ function sdAskAnswer(q, prev) {
     }];
     a.branches = [{
       icon: 'table',
-      home: 'Analyze',
+      home: sdRecHome(),
       label: 'Open ' + calls.length.toLocaleString() + ' records',
       sub: 'Every call and message',
       go: () => sdRunAnalyze(n)
@@ -95174,10 +95360,10 @@ function SdAskTurn({
       border: '1px solid var(--border)',
       wordBreak: 'break-word'
     }
-  }, a.query), a.branches[0] && a.branches[0].home === 'Analyze' && React.createElement("button", {
+  }, a.query), a.branches[0] && a.branches[0].home === sdRecHome() && React.createElement("button", {
     className: "btn btn-secondary",
     onClick: a.branches[0].go
-  }, "Edit in Analyze"))), a.sources.length > 0 && React.createElement("div", {
+  }, "Edit in ", sdRecHome()))), a.sources.length > 0 && React.createElement("div", {
     style: {
       display: 'flex',
       gap: 'var(--space-1-5)',
@@ -95614,7 +95800,7 @@ function SdAskEntry({
   style
 }) {
   useSdTick();
-  if (sdVariant() !== 'analyze') return null;
+  if (!sdInvGlobal()) return null;
   return React.createElement("button", {
     className: "linkish",
     onClick: () => sdAskGo(),
@@ -95633,6 +95819,7 @@ function SdAskEntry({
   }), "Ask across everything");
 }
 Object.assign(window, {
+  sdAskWhere,
   sdAskMode,
   setSdAskMode,
   sdAskGo,
@@ -95784,7 +95971,7 @@ function App() {
       }
     }));
   }, [invPanel]);
-  var invOn = invPanel && sdVariant() === 'analyze';
+  var invOn = invPanel && sdInvGlobal();
   function runAISearch(q) {
     setAiQuery((q || '').trim());
     setPage('aisearch');
@@ -96053,7 +96240,10 @@ function App() {
   });else if (page === 'upload') body = React.createElement(DataUploadWorkspace, {
     setPage: setPage,
     flash: flash
-  });else if (page === 'ai-search' && sdVariant() === 'analyze') body = sdAskMode() === 'hero' ? React.createElement(Dashboard, {
+  });else if (page === 'lens') body = React.createElement(SdLensPage, {
+    key: (window.__sdLens || {}).id,
+    setPage: setPage
+  });else if (page === 'ai-search' && sdInvGlobal()) body = sdAskWhere() === 'hero' ? React.createElement(Dashboard, {
     setPage: setPage,
     openTask: openTask,
     openCreate: openNewRequest,
@@ -96140,7 +96330,7 @@ function App() {
     title: meta.title,
     tour: meta.tour,
     setPage: setPage
-  }), (page === 'dashboard' || page === 'ai-search') && sdVariant() === 'analyze' && sdAskMode() === 'hero' && React.createElement(SdAskHero, null), body), React.createElement(PageOverview, {
+  }), (page === 'dashboard' || page === 'ai-search') && sdInvGlobal() && sdAskWhere() === 'hero' && React.createElement(SdAskHero, null), body), React.createElement(PageOverview, {
     page: page
   }), invOn && React.createElement(SdInvPanel, {
     page: page,

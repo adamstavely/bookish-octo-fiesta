@@ -205,7 +205,9 @@ function ResultsPage({query, setPage, onSearch}){
   useSdTick();
   const [qbOpen,setQbOpen]=React.useState(false);
   // structured data prototype: a query that matches call or transaction records opens on the grouped All tab
-  const [tab,setTab]=React.useState(()=>sdVariant()!=='explore' && sdResultTabs(q).tabs.some(t=>t.id!=='sd_ds') ? 'sd_all' : 'all');                 // type tab, or 'overview'
+  const [tab,setTab]=React.useState(()=>{ const it=window.__sdInitTab; window.__sdInitTab=null;
+    if(it) return {calls:'sd_calls', tx:'sd_tx'}[it]||it;
+    return sdVariant()!=='explore' && sdResultTabs(q).tabs.some(t=>t.id!=='sd_ds') ? 'sd_all' : 'all'; });                 // type tab, or 'overview'
   const [stab,setStab]=React.useState('all');               // status tab
   const [view,setView]=React.useState('card');              // card | grid | list
   const [sort,setSort]=React.useState('Relevance');
@@ -348,7 +350,7 @@ function ResultsPage({query, setPage, onSearch}){
       <button className="btn btn-secondary" aria-haspopup="dialog" onClick={()=>setQbOpen(true)}><Icon name="filter" size={14}/>Query builder</button>
       {qbOpen && <QueryBuilderModal initial={q} onClose={()=>setQbOpen(false)} onSearch={(nq)=>onSearch&&onSearch(nq)}/>}
       <button className="btn btn-secondary" onClick={()=>flash('Saved and subscribed · “'+q+'”')}><Icon name="save" size={15}/>Save / Subscribe</button>
-      {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>{ const f=openId&&all.find(r=>r.id===openId);
+      {sdInvGlobal() && <button className="btn btn-secondary" onClick={()=>{ const f=openId&&all.find(r=>r.id===openId);
         sdInvAdd(f ? {kind:'file', title:f.title, source:'Explore · '+(f.folder||'Files'), t:null, preview:'Added from Explore results for “'+q+'”.'} : {kind:'search', title:'Search: “'+q+'”', source:'Explore · linked search', t:null, linked:true, preview:total+' files. New matches will be added for review.'}); }}><Icon name="briefcase-search" size={14}/>{openId?'Add file to investigation':'Add search to investigation'}</button>}
       <button className="btn btn-secondary" onClick={()=>setPage('explore')}><Icon name="history" size={14}/>History</button>
     </React.Fragment>

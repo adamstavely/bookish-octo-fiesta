@@ -3,17 +3,21 @@
 // and branch cards that open Explore, Analyze or a profile already filtered to what the answer used.
 // Two placements to compare: an AI Search page (option 1) and a dashboard hero (option 3).
 
+// where "search everything" lives: Unified Explore always uses the home page hero
+function sdAskWhere(){ return sdVariant()==='unified' ? 'hero' : sdAskMode(); }
 function sdAskMode(){ try{ return localStorage.getItem('imin_sd_ask')==='hero'?'hero':'page'; }catch(e){ return 'page'; } }
 function setSdAskMode(m){ try{ localStorage.setItem('imin_sd_ask', m); }catch(e){} sdEmit(); }
 // go to wherever "search everything" lives in the current placement
 function sdAskGo(q){
   if(q) window.__sdAskPrefill=q;
-  window.__setPage && window.__setPage(sdAskMode()==='hero' ? 'dashboard' : 'ai-search');
+  window.__setPage && window.__setPage(sdAskWhere()==='hero' ? 'dashboard' : 'ai-search');
   window.scrollTo({top:0});
   setTimeout(()=>{ const el=document.getElementById('sd-ask-input'); el && el.focus(); }, 80);
 }
 
 const SD_ASK = { turns:[] };
+// where records open: Analyze, or Explore in Unified Explore
+function sdRecHome(){ return sdVariant()==='unified' ? 'Explore' : 'Analyze'; }
 const SD_ASK_PROMPTS = [
   'Who was Delacroix calling in the days before the Limassol transfer?',
   'Where did the Q2 retainer go?',
@@ -55,8 +59,8 @@ function sdAskAnswer(q, prev){
     a.sources=[...dsN.map(d=>({kind:'dataset', label:SD_DS[d].name, ds:d})), {kind:'file', label:'Lyon_office_wire_instructions_FINAL.eml', q:'Lyon_office_wire_instructions_FINAL'}];
     const f={from:p.from, to:p.to, night:!!p.night};
     a.branches=[
-      {icon:'table', home:'Analyze', label:'Open '+recs.length.toLocaleString()+' calls', sub:'Filtered to '+range+(p.night?', late night':''), go:()=>{ window.__sdInitTab='calls'; window.__sdInitF={kind:'calls', f}; sdRunAnalyze(SD_SUBJECT.number); }},
-      top[0] && {icon:'users', home:'Analyze', label:'Open '+top[0][0], sub:'Every record with this number', go:()=>sdRunAnalyze(top[0][0])},
+      {icon:'table', home:sdRecHome(), label:'Open '+recs.length.toLocaleString()+' calls', sub:'Filtered to '+range+(p.night?', late night':''), go:()=>{ window.__sdInitTab='calls'; window.__sdInitF={kind:'calls', f}; sdRunAnalyze(SD_SUBJECT.number); }},
+      top[0] && {icon:'users', home:sdRecHome(), label:'Open '+top[0][0], sub:'Every record with this number', go:()=>sdRunAnalyze(top[0][0])},
       {icon:'file', home:'Explore', label:'Open 3 files', sub:'Emails and documents from that week', go:()=>window.__runSearch&&window.__runSearch(SD_SUBJECT.number)},
     ].filter(Boolean);
     a.follow=p.night?['Now the money','What about June?']:['Only late at night','Now the money'];
@@ -75,7 +79,8 @@ function sdAskAnswer(q, prev){
       a.query='transactions · from account = CY17 0020 0128 … 4471 · after 15 May 2026';
       a.sources=[{kind:'dataset', label:SD_DS['ds-meridian-bank'].name, ds:'ds-meridian-bank'},{kind:'restricted', label:'Restricted item · PA-7'}];
       a.branches=[{icon:'lock', home:'Access', label:'Request access', sub:'From the Liaison office · logged', go:()=>window.__flash&&window.__flash('Access requested from Liaison office · logged')},
-        {icon:'users', home:'Analyze', label:'What we hold for this account', sub:'Coverage by month: Identifiers', go:()=>{ window.__setPage('analyze'); window.__flash&&window.__flash('Open the Identifiers tab to see coverage gaps'); }}];
+        sdVariant()==='unified' ? {icon:'database', home:'Explore', label:'What the bank export covers', sub:'Dataset coverage and quality', go:()=>sdOpenDataset('ds-meridian-bank')}
+          : {icon:'users', home:sdRecHome(), label:'What we hold for this account', sub:'Coverage by month: Identifiers', go:()=>{ window.__setPage('analyze'); window.__flash&&window.__flash('Open the Identifiers tab to see coverage gaps'); }}];
       a.follow=['Who was he calling that week?'];
     } else {
       a.text=[['On ',{b:'15 May'},', ',{b:'€240,000'},' left Meridian Logistics’ account for ',{chip:'Limassol acct ••4471', kind:'entity'},', referenced “',big?big.ref:'Consulting retainer Q2','”. '],
@@ -83,7 +88,7 @@ function sdAskAnswer(q, prev){
       a.query='transactions · counterparty = Limassol acct ••4471 · Jan – Jun 2026';
       a.sources=[{kind:'dataset', label:SD_DS['ds-meridian-bank'].name, ds:'ds-meridian-bank'},{kind:'file', label:'Lyon_office_wire_instructions_FINAL.eml', q:'Lyon_office_wire_instructions_FINAL'},{kind:'file', label:'Meridian retainer agreement (signed).pdf', q:'Meridian retainer agreement'}];
       a.branches=[
-        {icon:'table', home:'Analyze', label:'Open '+tx.length+' transactions', sub:'To Limassol acct ••4471', go:()=>{ window.__sdInitTab='tx'; window.__sdInitF={kind:'transactions', f:{cp:['Limassol acct ••4471']}}; sdRunAnalyze('Limassol'); }},
+        {icon:'table', home:sdRecHome(), label:'Open '+tx.length+' transactions', sub:'To Limassol acct ••4471', go:()=>{ window.__sdInitTab='tx'; window.__sdInitF={kind:'transactions', f:{cp:['Limassol acct ••4471']}}; sdRunAnalyze('Limassol'); }},
         {icon:'file', home:'Explore', label:'Open the wire instructions', sub:'Email sent 22:51 on 14 May', go:()=>window.__runSearch&&window.__runSearch('Limassol')},
       ];
       a.follow=['Where did it go after Limassol?','Who was he calling that week?'];
@@ -99,7 +104,7 @@ function sdAskAnswer(q, prev){
     a.query='calls · other party = '+n+' · all datasets';
     a.sources=[{kind:'dataset', label:'Carrier records — May', ds:'ds-car-may'},{kind:'dataset', label:'Carrier records — June', ds:'ds-car-jun'},{kind:'dataset', label:'iPhone 15 Pro call log (EV-2041)', ds:'ds-ev2041'},{kind:'link', label:'Identity link · local · Likely'}];
     a.branches=[
-      {icon:'table', home:'Analyze', label:'Open '+calls.length.toLocaleString()+' records', sub:'Every call and message', go:()=>sdRunAnalyze(n)},
+      {icon:'table', home:sdRecHome(), label:'Open '+calls.length.toLocaleString()+' records', sub:'Every call and message', go:()=>sdRunAnalyze(n)},
       {icon:'file', home:'Explore', label:'Open 3 emails', sub:'That mention the number', go:()=>window.__runSearch&&window.__runSearch(n)},
       {icon:'briefcase-search', home:'Investigation', label:'See the identity link', sub:'Local · proposed for sharing', go:()=>window.__setPage('investigation')},
     ];
@@ -139,7 +144,7 @@ function SdAskTurn({a, last, onFollow}){
               <Icon name={showQ?'chevron_down':'chevron_right'} size={13}/>How these numbers were counted<span style={{flex:1}}></span><span className="muted">Counts come from this query, not from the AI’s text</span></button>
             {showQ && <div style={{padding:'0 var(--space-3) var(--space-2-5)',display:'flex',alignItems:'center',gap:'var(--space-2)'}}>
               <code style={{flex:1,fontFamily:'ui-monospace,Menlo,monospace',fontSize:'var(--text-xs)',color:'var(--foreground)',padding:'var(--space-2)',borderRadius:6,background:'#fff',border:'1px solid var(--border)',wordBreak:'break-word'}}>{a.query}</code>
-              {a.branches[0] && a.branches[0].home==='Analyze' && <button className="btn btn-secondary" onClick={a.branches[0].go}>Edit in Analyze</button>}
+              {a.branches[0] && a.branches[0].home===sdRecHome() && <button className="btn btn-secondary" onClick={a.branches[0].go}>Edit in {sdRecHome()}</button>}
             </div>}
           </div>}
           {a.sources.length>0 && <div style={{display:'flex',gap:'var(--space-1-5)',flexWrap:'wrap',alignItems:'center'}}>
@@ -251,8 +256,8 @@ function SdAskHero(){
 // small "ask" entry shown in Explore and Analyze
 function SdAskEntry({style}){
   useSdTick();
-  if(sdVariant()!=='analyze') return null;
+  if(!sdInvGlobal()) return null;
   return <button className="linkish" onClick={()=>sdAskGo()} style={{...btnLink,display:'inline-flex',alignItems:'center',gap:'var(--space-1-5)',whiteSpace:'nowrap',color:'var(--purple)',...style}}><Icon name="sparkle" size={13}/>Ask across everything</button>;
 }
 
-Object.assign(window, { sdAskMode, setSdAskMode, sdAskGo, SD_ASK, SdAskPage, SdAskHero, SdAskEntry });
+Object.assign(window, { sdAskWhere, sdAskMode, setSdAskMode, sdAskGo, SD_ASK, SdAskPage, SdAskHero, SdAskEntry });

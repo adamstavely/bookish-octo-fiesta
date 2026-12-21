@@ -167,7 +167,7 @@ function SdDetail({kind, rec, onClose}){
         <div style={{display:'flex',flexWrap:'wrap',gap:'var(--space-2)'}}>
           <button className="btn btn-secondary" onClick={()=>window.__runSearch&&window.__runSearch(other)}><Icon name="search" size={14}/>Search Explore for {kind==='calls'?'this number':'this counterparty'}</button>
           <button className="btn btn-secondary" onClick={()=>window.__flash&&window.__flash('Marked valuable · record '+rec.id)}><Icon name="check" size={14}/>Mark valuable</button>
-          {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>sdInvAddRecords(kind,[rec.id],null,'selected')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
+          {sdInvGlobal() && <button className="btn btn-secondary" onClick={()=>sdInvAddRecords(kind,[rec.id],null,'selected')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
         </div>
       </div>
     </aside>
@@ -180,9 +180,10 @@ function sdAnalyzeLabel(kind){
   if(v==='investigation') return 'Add to investigation';
   if(v==='explore') return 'Analyze in workspace';
   if(v==='analyze') return 'Open as analysis';
+  if(v==='unified') return 'View in lens';
   return kind==='calls'?'Analyze calls':'Analyze transactions';
 }
-function sdAnalyze(o){ window.__sdAnalyze && window.__sdAnalyze(o); }
+function sdAnalyze(o){ if(sdVariant()==='unified') return sdOpenLens(o); window.__sdAnalyze && window.__sdAnalyze(o); }
 
 // a full records panel: filters · summary · toolbar · table · detail. Used by search results and the dataset preview.
 function SdRecords({kind, base, q, totalOverride, showDataset=true, scopeLabel}){
@@ -208,14 +209,14 @@ function SdRecords({kind, base, q, totalOverride, showDataset=true, scopeLabel})
             <button className="btn btn-ghost" onClick={()=>setSel([])}>Clear</button>
             <span style={{flex:1}}></span>
             <button className="btn btn-secondary" onClick={()=>window.__flash&&window.__flash(sel.length+' records marked valuable')}><Icon name="check" size={14}/>Mark valuable</button>
-            {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>{ sdInvAddRecords(kind, sel, q, 'selected'); setSel([]); }}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
+            {sdInvGlobal() && <button className="btn btn-secondary" onClick={()=>{ sdInvAddRecords(kind, sel, q, 'selected'); setSel([]); }}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
             <button className="btn btn-primary" onClick={()=>sdAnalyze(ctx(sel,'selected'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)} ({sel.length})</button>
           </React.Fragment>) : (<React.Fragment>
             <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em'}}>{count.toLocaleString()} {filtered||!scopeLabel?'matching ':''}{one}{count===1?'':'s'}</span>
             <span className="muted" style={{fontSize:'var(--text-sm)'}}>{scopeLabel || ('from '+nDs+' dataset'+(nDs===1?'':'s')+' · '+sdRange(list))}</span>
             <span style={{flex:1}}></span>
             {chips.map(c=><span key={c.k} className="chip" style={{display:'inline-flex',alignItems:'center',gap:'var(--space-1)'}}><span className="muted">{c.label}</span> {c.value}<button aria-label={'Remove '+c.label+' '+c.value} onClick={c.remove} style={{border:0,background:'transparent',cursor:'pointer',padding:0,display:'flex',color:'var(--muted-foreground)'}}><Icon name="x" size={12}/></button></span>)}
-            {sdVariant()==='analyze' && <button className="btn btn-secondary" disabled={!list.length} onClick={()=>sdInvAddRecords(kind, list.map(x=>x.id), q, filtered?'filtered':'all')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
+            {sdInvGlobal() && <button className="btn btn-secondary" disabled={!list.length} onClick={()=>sdInvAddRecords(kind, list.map(x=>x.id), q, filtered?'filtered':'all')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
             <button className="btn btn-primary" disabled={!list.length} onClick={()=>sdAnalyze(ctx(list.map(x=>x.id), filtered?'filtered':'all'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)}</button>
           </React.Fragment>)}
         </div>
@@ -253,7 +254,7 @@ function SdDatasetCard({ds, matches, q, wide}){
       <div style={{display:'flex',gap:'var(--space-2)',flex:'none'}}>
         <button className="btn btn-secondary" onClick={()=>sdOpenDataset(ds.id, matches?q:null)}>Browse records</button>
         <button className="btn btn-primary" onClick={()=>{ const recs=(ds.kind==='calls'?SD_CALLS:SD_TX).filter(x=>x.ds===ds.id);
-          sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':sdVariant()==='analyze'?'Open as analysis':'Analyze in workspace'}</button>
+          sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':sdVariant()==='analyze'?'Open as analysis':sdVariant()==='unified'?'View in lens':'Analyze in workspace'}</button>
       </div>
     </div>
   );

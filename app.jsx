@@ -63,7 +63,7 @@ function App(){
     window.addEventListener('sdinv:toggle',t); window.addEventListener('sdinv:open',o);
     return ()=>{ window.removeEventListener('sdinv:toggle',t); window.removeEventListener('sdinv:open',o); }; },[]);
   React.useEffect(()=>{ window.dispatchEvent(new CustomEvent('sdinv:state',{detail:{open:invPanel}})); },[invPanel]);
-  const invOn = invPanel && sdVariant()==='analyze';
+  const invOn = invPanel && sdInvGlobal();
   function runAISearch(q){ setAiQuery((q||'').trim()); setPage('aisearch'); window.scrollTo({top:0}); }
   function openPerson(id){ setProfileId(id); setPage('profile'); }
   function openDevice(id){ setDeviceId(id); setPage('device'); }
@@ -160,7 +160,8 @@ function App(){
   else if(page==='le2') body=<LE2Workspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='knowledge') body=<KnowledgeWorkspace setPage={setPage} flash={flash}/>;
   else if(page==='upload') body=<DataUploadWorkspace setPage={setPage} flash={flash}/>;
-  else if(page==='ai-search' && sdVariant()==='analyze') body = sdAskMode()==='hero' ? <Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/> : <SdAskPage setPage={setPage}/>;
+  else if(page==='lens') body=<SdLensPage key={(window.__sdLens||{}).id} setPage={setPage}/>;
+  else if(page==='ai-search' && sdInvGlobal()) body = sdAskWhere()==='hero' ? <Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/> : <SdAskPage setPage={setPage}/>;
   else if(page==='analyze') body=<AnalyzeHome setPage={setPage}/>;
   else if(page==='analyzesearch') body=<AnalyzeResults key={window.__sdAnalyzeQ} setPage={setPage}/>;
   else if(page==='investigation') body=<InvestigationPage setPage={setPage}/>;
@@ -184,7 +185,7 @@ function App(){
         <div style={{display:'flex',alignItems:'flex-start'}}>
           <div className={mainCls} style={{flex:1,minWidth:0}}>
             {meta && page!=='tasks' && page!=='termbase' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}/>}
-            {(page==='dashboard'||page==='ai-search') && sdVariant()==='analyze' && sdAskMode()==='hero' && <SdAskHero/>}
+            {(page==='dashboard'||page==='ai-search') && sdInvGlobal() && sdAskWhere()==='hero' && <SdAskHero/>}
             {body}
           </div>
           <PageOverview page={page}/>

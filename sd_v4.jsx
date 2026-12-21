@@ -107,7 +107,7 @@ function SdItemView({it, viewer, compact, children}){
   const P=it.policy&&SD_POLICIES[it.policy];
   const lock = P && lvl!=='full';
   const title = !lock ? it.title : lvl==='existence' ? 'Restricted item' : lvl==='metadata' ? it.category+' · restricted' : it.category+' · restricted';
-  const line  = !lock ? it.source : lvl==='existence' ? 'You can’t see what this is.' : it.meta+' · controlled by '+P.owner;
+  const line  = !lock ? sdSrc(it.source) : lvl==='existence' ? 'You can’t see what this is.' : it.meta+' · controlled by '+P.owner;
   return (
     <div style={{display:'flex',flexDirection:'column',gap:'var(--space-1)'}}>
       <div style={{display:'flex',alignItems:'flex-start',gap:'var(--space-2-5)'}}>
@@ -133,7 +133,7 @@ function SdInvIcon(){
   useSdTick();
   const [open,setOpen]=React.useState(false);
   React.useEffect(()=>{ const h=e=>setOpen(e.detail.open); window.addEventListener('sdinv:state',h); return ()=>window.removeEventListener('sdinv:state',h); },[]);
-  if(!SD_V4()) return null;
+  if(!sdInvGlobal()) return null;
   const n = SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length + SD_INV.incoming.length;
   return (
     <button className="btn btn-ghost btn-icon hdr-more" title={'Investigations · active: '+sdInvActive().name} aria-label={'Investigations, '+n+' items awaiting review'} aria-expanded={open}
@@ -145,7 +145,9 @@ function SdInvIcon(){
 }
 
 // ---------- Analyze: home ----------
-function sdRunAnalyze(q){ window.__sdAnalyzeQ=q; window.__setPage&&window.__setPage('analyzesearch'); window.scrollTo({top:0}); }
+// opens records for a query: Analyze's results, or Explore's unified results in Unified Explore
+function sdRunAnalyze(q){ if(sdVariant()==='unified'){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
+  window.__sdAnalyzeQ=q; window.__setPage&&window.__setPage('analyzesearch'); window.scrollTo({top:0}); }
 const SD_IDENTIFIERS = [
   {id:'+44 7700 900123', label:'Phone · M. Delacroix', cov:{'ds-car-may':[4],'ds-car-jun':[5],'ds-ev2041':[0,1,2,3,4,5]}, note:'No location data before May.'},
   {id:'+357 96 555 018', label:'Phone · unknown CY mobile', cov:{'ds-car-may':[4],'ds-car-jun':[5],'ds-ev2041':[0,1,2,3,4,5]}, note:'Only seen in contact with the subject’s number; no subscriber record.'},
@@ -371,7 +373,7 @@ function SdReview({queue}){
         <div style={{display:'flex',gap:'var(--space-1-5)',flexWrap:'wrap'}}><SdStatePill s={it.state}/>{SD_INV.incoming.includes(it) && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>New since your last look</span>}{it.pattern && <span className="pill pill--sm" style={{background:'var(--secondary)',color:'var(--secondary-foreground)'}}>Pattern-based</span>}</div>
         <SdItemView it={it}/>
         {it.note && <div style={{fontSize:'var(--text-xs)',color:'var(--secondary-foreground)'}}>Your note: {it.note}</div>}
-        {it.kind!=='file' && lvl==='full' && <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>it.kind==='records'||it.kind==='search'?sdRunAnalyze(it.title.match(/“(.+)”/)?it.title.match(/“(.+)”/)[1]:it.title.split(' with ')[1]||SD_SUBJECT.number):sdRunAnalyze(it.title)}>Open the evidence in Analyze</button>}
+        {it.kind!=='file' && lvl==='full' && <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>it.kind==='records'&&sdVariant()==='unified'?sdOpenItemInLens(it):it.kind==='records'||it.kind==='search'?sdRunAnalyze(it.title.match(/“(.+)”/)?it.title.match(/“(.+)”/)[1]:it.title.split(' with ')[1]||SD_SUBJECT.number):sdRunAnalyze(it.title)}>Open the evidence</button>}
         {it.kind==='file' && lvl==='full' && <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>window.__runSearch&&window.__runSearch(it.title.split('.')[0])}>Open the file in Explore</button>}
       </div>
       {!mode && <div style={{display:'flex',gap:'var(--space-2)',flexWrap:'wrap'}}>
@@ -388,7 +390,7 @@ function SdReview({queue}){
         </div>
         <div style={{padding:'var(--space-2-5) var(--space-3)',borderRadius:9,background:'var(--background)',border:'1px solid var(--border)',fontSize:'var(--text-xs)',display:'flex',flexDirection:'column',gap:4}}>
           <div className="eyebrow">This finding rests on</div>
-          <span>{lvl==='full'?it.title:'A restricted item ('+SD_POLICIES[it.policy].name+')'} · {it.source.split(' · ')[0]}</span>
+          <span>{lvl==='full'?it.title:'A restricted item ('+SD_POLICIES[it.policy].name+')'} · {sdSrc(it.source).split(' · ')[0]}</span>
           {(it.warnings||[]).map(w=><span key={w} style={{color:'var(--warning-foreground)'}}>⚠ {w}</span>)}
           {it.pattern && <span style={{color:'var(--warning-foreground)'}}>⚠ Pattern-based: it shows that something happened often, not why.</span>}
           {it.policy && <span className="muted">Readers without access will see this finding rests on 1 item they can’t see.</span>}
@@ -447,6 +449,7 @@ function InvestigationPage({setPage}){
       {SD_INV.retracted.map(r=><div key={r.a} role="status" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-5)',background:'var(--warning-subtle)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)',color:'var(--warning-foreground)'}}><Icon name="alert" size={15}/>A shared link you accepted was retracted {r.when}: {r.a} → {r.b}. {r.why} {r.leads} lead went back to Review.</div>)}
       <div style={{display:'flex',minHeight:'calc(100vh - var(--app-top) - 62px)'}}>
         <section style={{flex:1,minWidth:0,padding:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)',background:'rgba(248,250,252,.6)'}}>
+          <SdInvRecordSets/>
           {/* lanes */}
           <div className="card card-pad">
             <SectionHead title="Timeline" sub={'25 Apr – 20 May 2026 · one lane per kind of evidence · viewing as '+SD_VIEWERS.find(v=>v.id===viewer).label} icon="history"/>
@@ -673,3 +676,52 @@ function StewardshipPage({setPage}){
 if(!WORKSPACES.some(w=>w.id==='stewardship')) WORKSPACES.push({id:'stewardship', name:'Identity stewardship', icon:'account-check', color:'var(--success)', tint:'var(--success-subtle)', active:2, today:0, desc:'Decide which identity links are shared across investigations'});
 
 Object.assign(window, { SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, InvestigationPage, StewardshipPage, SdBridge });
+
+// in Unified Explore there is no Analyze: records come from Explore
+function sdSrc(s){ return sdVariant()==='unified' ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
+// ---------- Variant 5 (Unified Explore): lenses are views, not saved objects ----------
+// record ids an investigation item stands for (seeded items carry no ids, so derive them)
+function sdInvItemIds(it){
+  if(it.ids && it.ids.length) return it.ids;
+  if(it.rkind==='calls'){ const n=(it.title.match(/\+[\d ]{8,}/)||[SD_SUBJECT.number])[0].trim();
+    return SD_CALLS.filter(c=>c.other===n && c.t>=Date.UTC(2026,4,1) && c.t<Date.UTC(2026,5,1)).map(c=>c.id); }
+  if(it.rkind==='transactions') return SD_TX.filter(t=>/Limassol/.test(t.cp)).map(t=>t.id);
+  return [];
+}
+function sdOpenLens(o){
+  const recs=sdRecords(o.kind, o.ids);
+  const ds=o.datasets&&o.datasets.length?o.datasets:[...new Set(recs.map(r=>r.ds))];
+  const lens=o.kind==='calls'?'Communications':'Financial';
+  window.__sdLens={id:'LV'+Date.now(), kind:o.kind, ids:o.ids, q:o.q||null, datasets:ds, total:o.ids.length, filters:o.filters||[], linked:!!o.linked, fromInv:!!o.fromInv,
+    name:o.name || ((o.q?'“'+o.q+'”':ds.length===1?SD_DS[ds[0]].name:o.ids.length.toLocaleString()+' records')+' · '+lens+' lens')};
+  window.__setPage && window.__setPage('lens'); window.scrollTo({top:0});
+}
+function sdOpenItemInLens(it){ sdOpenLens({kind:it.rkind, ids:sdInvItemIds(it), fromInv:true, linked:it.linked, name:it.title+' · '+(it.rkind==='calls'?'Communications':'Financial')+' lens'}); }
+function SdLensPage({setPage}){
+  const L=window.__sdLens;
+  const a=React.useMemo(()=>L&&({...L}),[L&&L.id]);
+  if(!a) return <div className="page"><EmptyState title="No records open" sub="Open records from Explore or an investigation."/></div>;
+  return <SdAnalysis a={a} ws={a.kind==='calls'?'comms':'finance'} setPage={setPage} back={()=>setPage('explore')}/>;
+}
+// record sets held by the active investigation, each opening in its lens
+function SdInvRecordSets(){
+  useSdTick();
+  if(sdVariant()!=='unified') return null;
+  const viewer=SD_INV.viewer;
+  const sets=SD_INV.items.filter(i=>i.kind==='records' && i.state!=='dismissed');
+  return (
+    <div className="card card-pad">
+      <SectionHead title="Record sets" sub="Records this investigation holds. Open one in its lens to work on it; leads you find come back to Review." icon="table"/>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))',gap:'var(--space-2)',marginTop:'var(--space-3)'}}>
+        {sets.map(it=>{ const lvl=sdLevel(it,viewer), ok=lvl==='full';
+          return <div key={it.id} style={{border:'1px solid var(--border)',borderRadius:10,padding:'var(--space-3)',display:'flex',flexDirection:'column',gap:4}}>
+            <span className="eyebrow" style={{display:'flex',alignItems:'center',gap:4}}><Icon name={ok?SD_KIND[it.rkind].icon:'lock'} size={12}/>{ok?(it.rkind==='calls'?'Communications':'Financial'):'Restricted'} · {it.linked?'linked':'snapshot'}</span>
+            <span style={{fontWeight:'var(--weight-semibold)',fontSize:'var(--text-sm)'}}>{ok?it.title:(lvl==='existence'?'Restricted record set':it.category||'Restricted record set')}</span>
+            {ok ? <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>sdOpenItemInLens(it)}>Open in lens →</button>
+              : <span className="muted" style={{fontSize:'var(--text-xs)'}}>{it.policy} · request access to open</span>}
+          </div>; })}
+      </div>
+    </div>
+  );
+}
+Object.assign(window, { sdInvItemIds, sdOpenLens, sdOpenItemInLens, SdLensPage, SdInvRecordSets });
