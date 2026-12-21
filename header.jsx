@@ -94,6 +94,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
 
   const nav = [
     {id:'explore', label:'Explore'},
+    ...(sdVariant()==='analyze'?[{id:'analyze', label:'Analyze'}]:[]),
     {id:'tasks', label:'Tasks'},
     {id:'workspaces', label:'Workspaces', dropdown:true},
     {id:'metrics', label:'Metrics'},
@@ -154,13 +155,15 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
               )}
             </div>
           ) : (
-            <button key={n.id} className={'navlink'+(page===n.id?' active':'')} data-tour={'nav-'+n.id} onClick={()=>setPage(n.id)}>{n.label}</button>
+            <button key={n.id} className={'navlink'+(page===n.id||(n.id==='analyze'&&['analyzesearch','dataset','comms','finance'].includes(page))?' active':'')} data-tour={'nav-'+n.id} onClick={()=>setPage(n.id)}>{n.label}</button>
           ))}
         </nav>
 
         <div style={{flex:1}}></div>
 
+        <SdGlobalSearchBox setPage={setPage}/>
         <CommandPaletteEntry/>
+        <SdInvIcon/>
         <button className={'btn btn-ghost btn-icon hdr-more'+(page==='termbase'?' active':'')} title="Term base" data-tour="termbase" onClick={()=>setPage('termbase')} style={page==='termbase'?{background:'var(--accent-subtle)',color:'var(--accent)'}:undefined}><Icon name="termbase" size={21}/></button>
         <div className="hdr-more" style={{width:1,height:26,background:'var(--border-strong)',margin:'0 var(--space-1)'}}></div>
         <Menu label="Help" width={260} align="end"

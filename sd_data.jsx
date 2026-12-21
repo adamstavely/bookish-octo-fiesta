@@ -7,6 +7,7 @@ const SD_VARIANTS = [
   {id:'explore',       label:'Explore-led',       sub:'Dataset preview and record filtering in Explore, then a light handoff to one Data Analysis workspace'},
   {id:'domain',        label:'Domain-led',        sub:'Unified Explore results, then dedicated Communications and Financial Analysis workspaces'},
   {id:'investigation', label:'Investigation-led', sub:'Unified Explore results added to a shared investigation of calls, transactions and documents'},
+  {id:'analyze', label:'Explore + Analyze', sub:'Explore for content, Analyze for structured data, global search, and Investigations from the header'},
 ];
 function sdVariant(){ try{ const v=localStorage.getItem('imin_sd_variant'); return SD_VARIANTS.some(x=>x.id===v)?v:'domain'; }catch(e){ return 'domain'; } }
 function setSdVariant(v){ try{ localStorage.setItem('imin_sd_variant', v); }catch(e){} window.dispatchEvent(new Event('sd:change')); }
@@ -15,9 +16,9 @@ function useSdTick(){
   React.useEffect(()=>{ const h=()=>setN(n=>n+1); window.addEventListener('sd:change',h); return ()=>window.removeEventListener('sd:change',h); },[]);
 }
 // which workspaces exist in each variant
-const SD_WS_BY_VARIANT = {explore:['dataanalysis'], domain:['comms','finance'], investigation:['investigations']};
+const SD_WS_BY_VARIANT = {explore:['dataanalysis'], domain:['comms','finance'], investigation:['investigations'], analyze:['stewardship']};
 function sdWsVisible(id){
-  const all = ['dataanalysis','comms','finance','investigations'];
+  const all = ['dataanalysis','comms','finance','investigations','stewardship'];
   return !all.includes(id) || SD_WS_BY_VARIANT[sdVariant()].includes(id);
 }
 

@@ -125,7 +125,7 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
             {/* D-147: the host takes the row's free space, so the toggle measures real room and only folds into ⋮ when it truly runs out */}
             <div data-tour="explore-browse" style={{flex:'1 1 auto',minWidth:0,maxWidth:'100%',display:'flex'}}>
               <SegControl tabs label="Browse" value={browse} onChange={setBrowse}
-                options={[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],['Datasets','database'],...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>[b,b,ic])}/>
+                options={[['Searches','search'],['Folders','folder'],['Devices','device'],['People','users'],...(sdVariant()!=='analyze'?[['Datasets','database']]:[]),...(labActive('map_search')?[['Map','globe']]:[])].map(([b,ic])=>[b,b,ic])}/>
             </div>
             {browse!=='Searches' && browse!=='Map' && <React.Fragment>
             {browse==='Folders'

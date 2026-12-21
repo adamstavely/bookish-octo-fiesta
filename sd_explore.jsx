@@ -161,6 +161,7 @@ function SdDetail({kind, rec, onClose}){
         <div style={{display:'flex',flexWrap:'wrap',gap:'var(--space-2)'}}>
           <button className="btn btn-secondary" onClick={()=>window.__runSearch&&window.__runSearch(other)}><Icon name="search" size={14}/>Search Explore for {kind==='calls'?'this number':'this counterparty'}</button>
           <button className="btn btn-secondary" onClick={()=>window.__flash&&window.__flash('Marked valuable · record '+rec.id)}><Icon name="check" size={14}/>Mark valuable</button>
+          {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>sdInvAddRecords(kind,[rec.id],null,'selected')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
         </div>
       </div>
     </aside>
@@ -172,6 +173,7 @@ function sdAnalyzeLabel(kind){
   const v=sdVariant();
   if(v==='investigation') return 'Add to investigation';
   if(v==='explore') return 'Analyze in workspace';
+  if(v==='analyze') return 'Open as analysis';
   return kind==='calls'?'Analyze calls':'Analyze transactions';
 }
 function sdAnalyze(o){ window.__sdAnalyze && window.__sdAnalyze(o); }
@@ -200,12 +202,14 @@ function SdRecords({kind, base, q, totalOverride, showDataset=true, scopeLabel})
             <button className="btn btn-ghost" onClick={()=>setSel([])}>Clear</button>
             <span style={{flex:1}}></span>
             <button className="btn btn-secondary" onClick={()=>window.__flash&&window.__flash(sel.length+' records marked valuable')}><Icon name="check" size={14}/>Mark valuable</button>
+            {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>{ sdInvAddRecords(kind, sel, q, 'selected'); setSel([]); }}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
             <button className="btn btn-primary" onClick={()=>sdAnalyze(ctx(sel,'selected'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)} ({sel.length})</button>
           </React.Fragment>) : (<React.Fragment>
             <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em'}}>{count.toLocaleString()} {filtered||!scopeLabel?'matching ':''}{one}{count===1?'':'s'}</span>
             <span className="muted" style={{fontSize:'var(--text-sm)'}}>{scopeLabel || ('from '+nDs+' dataset'+(nDs===1?'':'s')+' · '+sdRange(list))}</span>
             <span style={{flex:1}}></span>
             {chips.map(c=><span key={c.k} className="chip" style={{display:'inline-flex',alignItems:'center',gap:'var(--space-1)'}}><span className="muted">{c.label}</span> {c.value}<button aria-label={'Remove '+c.label+' '+c.value} onClick={c.remove} style={{border:0,background:'transparent',cursor:'pointer',padding:0,display:'flex',color:'var(--muted-foreground)'}}><Icon name="x" size={12}/></button></span>)}
+            {sdVariant()==='analyze' && <button className="btn btn-secondary" disabled={!list.length} onClick={()=>sdInvAddRecords(kind, list.map(x=>x.id), q, filtered?'filtered':'all')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
             <button className="btn btn-primary" disabled={!list.length} onClick={()=>sdAnalyze(ctx(list.map(x=>x.id), filtered?'filtered':'all'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)}</button>
           </React.Fragment>)}
         </div>
@@ -243,7 +247,7 @@ function SdDatasetCard({ds, matches, q, wide}){
       <div style={{display:'flex',gap:'var(--space-2)',flex:'none'}}>
         <button className="btn btn-secondary" onClick={()=>sdOpenDataset(ds.id, matches?q:null)}>Browse records</button>
         <button className="btn btn-primary" onClick={()=>{ const recs=(ds.kind==='calls'?SD_CALLS:SD_TX).filter(x=>x.ds===ds.id);
-          sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':'Analyze in workspace'}</button>
+          sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':sdVariant()==='analyze'?'Open as analysis':'Analyze in workspace'}</button>
       </div>
     </div>
   );
@@ -274,6 +278,7 @@ function SdAllGrouped({q, res, filesTotal, setTab, fileTop}){
 function sdResultTabs(q){
   const res=sdSearch(q), v=sdVariant();
   const tabs=[];
+  if(v==='analyze') return {res, tabs};   // records live in Analyze; Explore shows a bridge instead
   if(v!=='explore'){
     if(res.calls.length) tabs.push({id:'sd_calls', label:'Calls', n:res.calls.length});
     if(res.tx.length) tabs.push({id:'sd_tx', label:'Transactions', n:res.tx.length});
@@ -312,7 +317,9 @@ function DatasetPage({setPage}){
   const k=SD_KIND[ds.kind];
   return (
     <div>
-      <PageHeader title="Content Explorer" setPage={setPage} wide crumbs={[{label:'Search',page:'explore'},{label:'Datasets',page:'explore'},{label:ds.name}]}/>
+      {sdVariant()==='analyze'
+        ? <PageHeader title="Analyze" setPage={setPage} wide crumbs={[{label:'Analyze',page:'analyze'},{label:'Datasets',page:'analyze'},{label:ds.name}]}/>
+        : <PageHeader title="Content Explorer" setPage={setPage} wide crumbs={[{label:'Search',page:'explore'},{label:'Datasets',page:'explore'},{label:ds.name}]}/>}
       <div style={{background:'#fff',borderBottom:'1px solid var(--border)',padding:'var(--space-4) var(--space-5) 0'}}>
         <div style={{display:'flex',alignItems:'center',gap:'var(--space-4)',flexWrap:'wrap'}}>
           <span style={{width:44,height:44,borderRadius:11,background:k.tint,color:k.color,display:'flex',alignItems:'center',justifyContent:'center'}}><Icon name="database" size={22}/></span>
@@ -364,6 +371,7 @@ function SdAnalyzeDialog({ctx, onClose, setPage}){
   useSdTick();
   const v=sdVariant(), kind=ctx.kind, K=SD_KIND[kind];
   const ws = v==='explore' ? 'dataanalysis' : v==='investigation' ? 'investigations' : K.ws;
+  const lens = v==='analyze';
   const wsName = {dataanalysis:'Data Analysis', comms:'Communications Analysis', finance:'Financial Analysis', investigations:'Investigations'}[ws];
   const n = ctx.total || ctx.ids.length;
   const existing = v==='investigation' ? SD_STORE.investigations : SD_STORE.analyses.filter(a=>a.ws===ws||(ws==='dataanalysis'));
@@ -392,11 +400,11 @@ function SdAnalyzeDialog({ctx, onClose, setPage}){
       <span style={{display:'flex',flexDirection:'column',gap:2,fontSize:'var(--text-sm)'}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{label}</b>{sub&&<span className="muted">{sub}</span>}</span>
     </label>);
   return (
-    <Dialog onClose={onClose} size={560} label={(v==='investigation'?'Add to investigation':'Open in '+wsName)}>
+    <Dialog onClose={onClose} size={560} label={v==='investigation'?'Add to investigation':lens?'Open as analysis':'Open in '+wsName}>
       <div style={{padding:'var(--space-5) var(--space-5) 0',display:'flex',gap:'var(--space-3)',alignItems:'flex-start'}}>
         <span style={{width:40,height:40,borderRadius:10,background:K.tint,color:K.color,display:'flex',alignItems:'center',justifyContent:'center',flex:'none'}}><Icon name={v==='investigation'?'briefcase-search':K.icon} size={20}/></span>
         <div style={{flex:1,minWidth:0}}>
-          <h2 style={{margin:0,fontSize:'var(--text-lg)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.02em'}}>{v==='investigation'?'Add to an investigation':'Open in '+wsName}</h2>
+          <h2 style={{margin:0,fontSize:'var(--text-lg)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.02em'}}>{v==='investigation'?'Add to an investigation':lens?'Open as an analysis · '+wsName.replace(' Analysis','')+' lens':'Open in '+wsName}</h2>
           <div style={{fontSize:'var(--text-sm)',color:'var(--secondary-foreground)',marginTop:'var(--space-1)'}}>
             <b style={{color:'var(--foreground)'}}>{n.toLocaleString()} {ctx.scope==='selected'?'selected':ctx.scope==='dataset'?'':'matching'} {K.label.toLowerCase()}</b> from {ctx.datasets.length} dataset{ctx.datasets.length===1?'':'s'}</div>
           <div className="muted" style={{fontSize:'var(--text-sm)'}}>{ctx.range}{involving}</div>

@@ -57,6 +57,13 @@ function App(){
   useSdTick();
   const [sdCtx, setSdCtx] = React.useState(null);
   window.__sdAnalyze = setSdCtx;
+  // Variant 4: the investigations panel
+  const [invPanel, setInvPanel] = React.useState(false);
+  React.useEffect(()=>{ const t=()=>setInvPanel(o=>!o), o=()=>setInvPanel(true);
+    window.addEventListener('sdinv:toggle',t); window.addEventListener('sdinv:open',o);
+    return ()=>{ window.removeEventListener('sdinv:toggle',t); window.removeEventListener('sdinv:open',o); }; },[]);
+  React.useEffect(()=>{ window.dispatchEvent(new CustomEvent('sdinv:state',{detail:{open:invPanel}})); },[invPanel]);
+  const invOn = invPanel && sdVariant()==='analyze';
   function runAISearch(q){ setAiQuery((q||'').trim()); setPage('aisearch'); window.scrollTo({top:0}); }
   function openPerson(id){ setProfileId(id); setPage('profile'); }
   function openDevice(id){ setDeviceId(id); setPage('device'); }
@@ -126,7 +133,7 @@ function App(){
     : (wsName ? wsName + ' › Queue' : 'This page');
   const donovanCtx = {page, role:dashRole, focus, label: page==='search' ? 'Content Explorer › '+(focus||'Results for “'+searchQuery+'”') : ctxLabel};
   // available width for page content → stack layouts when the panel squeezes it
-  const mainW = vw - (donovan ? donovanW : 0);
+  const mainW = vw - (donovan ? donovanW : 0) - (invOn ? 400 : 0);
   const mainCls = 'main-col' + (mainW < 1100 ? ' lt1100' : '') + (mainW < 860 ? ' lt860' : '') + (mainW < 640 ? ' lt640' : '');
 
   useLabsTick();
@@ -153,6 +160,11 @@ function App(){
   else if(page==='le2') body=<LE2Workspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='knowledge') body=<KnowledgeWorkspace setPage={setPage} flash={flash}/>;
   else if(page==='upload') body=<DataUploadWorkspace setPage={setPage} flash={flash}/>;
+  else if(page==='analyze') body=<AnalyzeHome setPage={setPage}/>;
+  else if(page==='analyzesearch') body=<AnalyzeResults key={window.__sdAnalyzeQ} setPage={setPage}/>;
+  else if(page==='globalsearch') body=<GlobalSearchPage key={window.__sdGlobalQ} setPage={setPage}/>;
+  else if(page==='investigation') body=<InvestigationPage setPage={setPage}/>;
+  else if(page==='stewardship') body=<StewardshipPage setPage={setPage}/>;
   else if(page==='dataset') body=<DatasetPage key={(window.__sdDataset||{}).id} setPage={setPage}/>;
   else if(['dataanalysis','comms','finance','investigations'].includes(page)) body=<SdWorkspace key={page} ws={page} setPage={setPage}/>;
   else if(page==='search') body=<ResultsPage key={searchQuery} query={searchQuery} setPage={setPage} onSearch={runSearch}/>;
@@ -175,6 +187,7 @@ function App(){
             {body}
           </div>
           <PageOverview page={page}/>
+          {invOn && <SdInvPanel page={page} onClose={()=>setInvPanel(false)}/>}
           {donovan && <DonovanPanel ctx={donovanCtx} width={donovanW} setWidth={setDonovanW} onClose={()=>setDonovan(false)}/>}
         </div>
       </div>

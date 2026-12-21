@@ -348,6 +348,8 @@ function ResultsPage({query, setPage, onSearch}){
       <button className="btn btn-secondary" aria-haspopup="dialog" onClick={()=>setQbOpen(true)}><Icon name="filter" size={14}/>Query builder</button>
       {qbOpen && <QueryBuilderModal initial={q} onClose={()=>setQbOpen(false)} onSearch={(nq)=>onSearch&&onSearch(nq)}/>}
       <button className="btn btn-secondary" onClick={()=>flash('Saved and subscribed · “'+q+'”')}><Icon name="save" size={15}/>Save / Subscribe</button>
+      {sdVariant()==='analyze' && <button className="btn btn-secondary" onClick={()=>{ const f=openId&&all.find(r=>r.id===openId);
+        sdInvAdd(f ? {kind:'file', title:f.title, source:'Explore · '+(f.folder||'Files'), t:null, preview:'Added from Explore results for “'+q+'”.'} : {kind:'search', title:'Search: “'+q+'”', source:'Explore · linked search', t:null, linked:true, preview:total+' files. New matches will be added for review.'}); }}><Icon name="briefcase-search" size={14}/>{openId?'Add file to investigation':'Add search to investigation'}</button>}
       <button className="btn btn-secondary" onClick={()=>setPage('explore')}><Icon name="history" size={14}/>History</button>
     </React.Fragment>
   );
@@ -372,6 +374,7 @@ function ResultsPage({query, setPage, onSearch}){
           options={TYPES.map(t=>[t.id, t.label, null, tabCount(t)])}/>
       </div>
 
+      {sdVariant()==='analyze' && (sd.res.calls.length+sd.res.tx.length)>0 && <SdBridge icon="table" text={<span>Also in Analyze: <b>{(sd.res.calls.length+sd.res.tx.length).toLocaleString()} records</b> ({[sd.res.calls.length&&sd.res.calls.length.toLocaleString()+' calls', sd.res.tx.length&&sd.res.tx.length+' transactions'].filter(Boolean).join(' · ')}) in {sd.res.datasets.length} datasets.</span>} cta="Open in Analyze" onClick={()=>sdRunAnalyze(q)}/>}
       {curTab==='sd_all' ? <SdAllGrouped q={q} res={sd.res} filesTotal={total} setTab={setTab} fileTop={all}/>
       : String(curTab).startsWith('sd_') ? <SdResultBody tab={curTab} q={q} res={sd.res}/>
       : curTab==='overview'
@@ -429,7 +432,7 @@ function ResultsPage({query, setPage, onSearch}){
                   <Acc key={s.id} title={s.title} icon={s.icon} count={s.count} open={acc[s.id]} onToggle={()=>setAcc(a=>({...a,[s.id]:!a[s.id]}))}>{s.body}</Acc>
                 ))}
                 <div className="eyebrow" style={{margin:'var(--space-4) 0 var(--space-0-5)'}}>Type-specific filters</div>
-                <Acc title={tab==='all'?'Documents':RESULT_TYPES.find(t=>t.id===tab).label} icon={TYPE_ICON[tab==='all'?'documents':tab]||'file'} open={acc.typeSpec} onToggle={()=>setAcc(a=>({...a,typeSpec:!a.typeSpec}))}>
+                <Acc title={!RESULT_TYPES.some(t=>t.id===tab&&t.id!=='all')?'Documents':RESULT_TYPES.find(t=>t.id===tab).label} icon={TYPE_ICON[tab==='all'?'documents':tab]||'file'} open={acc.typeSpec} onToggle={()=>setAcc(a=>({...a,typeSpec:!a.typeSpec}))}>
                   {['Has attachments','Contains tables','Non-English','Scanned (OCR)'].map(t=><CheckRow key={t} checked={false} onChange={()=>flash(t+' filter')} label={t}/>)}
                 </Acc>
               </div>
