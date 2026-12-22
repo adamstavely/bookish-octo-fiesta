@@ -95,7 +95,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
   const nav = [
     {id:'explore', label:'Explore'},
     ...(sdVariant()==='analyze'?[{id:'analyze', label:'Analyze'}]:[]),
-    ...(sdVariant()==='requirements'?[{id:'requirements', label:'Requirements'}]:[]),
+    ...(['requirements','monitoring'].includes(sdVariant())?[{id:'requirements', label:'Requirements'}]:[]),
     {id:'tasks', label:'Tasks'},
     {id:'workspaces', label:'Workspaces', dropdown:true},
     {id:'metrics', label:'Metrics'},

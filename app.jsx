@@ -165,6 +165,7 @@ function App(){
   else if(page==='sdentity') body=<ProfilePage key={window.__sdProfile} setPage={setPage}/>;
   else if(page==='methods') body=<MethodsWorkbench setPage={setPage}/>;
   else if(page==='travel') body=<TravelWorkspace setPage={setPage}/>;
+  else if(page==='finmon') body=<FinanceMonitor setPage={setPage}/>;
   else if(page==='telemetry') body=<TelemetryWorkspace setPage={setPage}/>;
   else if(page==='investigations-list') body=<InvestigationsListPage setPage={setPage}/>;
   else if(page==='lens') body=<SdLensPage key={(window.__sdLens||{}).id} setPage={setPage}/>;
@@ -193,7 +194,8 @@ function App(){
           <div className={mainCls} style={{flex:1,minWidth:0}}>
             {meta && page!=='tasks' && page!=='termbase' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}/>}
             {(page==='dashboard'||page==='ai-search') && sdInvGlobal() && sdAskWhere()==='hero' && <SdAskHero/>}
-            {page==='dashboard' && sdVariant()==='requirements' && <SdReqHomeStrip setPage={setPage}/>}
+            {page==='dashboard' && sdVariant()==='monitoring' && <SdAlertHome setPage={setPage}/>}
+            {page==='dashboard' && ['requirements','monitoring'].includes(sdVariant()) && <SdReqHomeStrip setPage={setPage}/>}
             {body}
           </div>
           <PageOverview page={page}/>

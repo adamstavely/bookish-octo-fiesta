@@ -155,7 +155,7 @@ function SdInvIcon({page, setPage}){
 
 // ---------- Analyze: home ----------
 // opens records for a query: Analyze's results, or Explore's unified results in Unified Explore
-function sdRunAnalyze(q){ if(['unified','specialist','requirements'].includes(sdVariant())){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
+function sdRunAnalyze(q){ if(['unified','specialist','requirements','monitoring'].includes(sdVariant())){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
   window.__sdAnalyzeQ=q; window.__setPage&&window.__setPage('analyzesearch'); window.scrollTo({top:0}); }
 const SD_IDENTIFIERS = [
   {id:'+44 7700 900123', label:'Phone · M. Delacroix', cov:{'ds-car-may':[4],'ds-car-jun':[5],'ds-ev2041':[0,1,2,3,4,5]}, note:'No location data before May.'},
@@ -727,7 +727,7 @@ if(!WORKSPACES.some(w=>w.id==='stewardship')) WORKSPACES.push({id:'stewardship',
 Object.assign(window, { sdInvSetActive, SD_INV_STORE, SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, InvestigationPage, StewardshipPage, SdBridge });
 
 // in Unified Explore there is no Analyze: records come from Explore
-function sdSrc(s){ return ['unified','specialist','requirements'].includes(sdVariant()) ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
+function sdSrc(s){ return ['unified','specialist','requirements','monitoring'].includes(sdVariant()) ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
 // ---------- Variant 5 (Unified Explore): lenses are views, not saved objects ----------
 // record ids an investigation item stands for (seeded items carry no ids, so derive them)
 function sdInvItemIds(it){

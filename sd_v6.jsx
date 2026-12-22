@@ -4,8 +4,8 @@
 // Telemetry (tracks: playback, fusion, anomalies, pattern of life). Case work still lives in investigations.
 
 // travel and track data are present in Variants 6 and 7; in 7 they open in viewers, not workspaces
-const SD_V6 = () => ['specialist','requirements'].includes(sdVariant());
-const SD_V7 = () => sdVariant()==='requirements';
+const SD_V6 = () => ['specialist','requirements','monitoring'].includes(sdVariant());
+const SD_V7 = () => ['requirements','monitoring'].includes(sdVariant());
 const SD_U = (y,m,d,h,mi) => Date.UTC(y,m-1,d,h||0,mi||0);
 
 // ======================= TRAVEL DATA =======================
@@ -143,7 +143,7 @@ function sdTrackSearch(q){
 
 // ======================= SHARED BITS =======================
 function sdWsScopeFromInv(){ const inv=sdInvActive(); return {inv:inv.name, people:['Marcus A. Delacroix','Richard Hale'], range:'25 Apr – 20 Jun 2026'}; }
-function sdOpenWs(ws, scoped){ const sc=scoped?sdWsScopeFromInv():null; if(ws==='travel') SD_TR.scope=sc; else SD_TEL.scope=sc; window.__setPage&&window.__setPage(ws); window.scrollTo({top:0}); }
+function sdOpenWs(ws, scoped){ window.__sdWsMode='viewer'; const sc=scoped?sdWsScopeFromInv():null; if(ws==='travel') SD_TR.scope=sc; else SD_TEL.scope=sc; window.__setPage&&window.__setPage(ws); window.scrollTo({top:0}); }
 function SdScopeBar({scope, onClear}){
   if(!scope) return null;
   return <div role="status" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-5)',background:'var(--accent-subtle)',color:'var(--accent)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)'}}>
@@ -162,12 +162,13 @@ Object.assign(SD_KIND_ICON, SD_KIND_ICON_V6);
 function TravelWorkspace({setPage}){
   useSdTick();
   const [tab,setTab]=React.useState('itinerary');
+  const [mode]=React.useState(sdTakeWsMode);
   const [who,setWho]=React.useState('sbj');
   const pending=SD_TR_MATCH.filter(m=>!SD_TR.matches[m.frag]).length;
   const newAlerts=SD_TR.watches.reduce((s,w)=>s+w.alerts.filter(a=>a.isNew).length,0);
   return (
     <div>
-      <PageHeader title={SD_V7()?'Itinerary viewer':'Travel'} setPage={setPage} wide crumbs={SD_V7()?[{label:'Explore',page:'explore'},{label:SD_TR_PEOPLE[who].name}]:[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}
+      <PageHeader title={sdIsViewer(mode)?'Itinerary viewer':'Travel'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:SD_TR_PEOPLE[who].name}]:[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}
         action={<React.Fragment>
           {SD_V7() && <SdStartDraftBtn what={()=>({name:'Draft · travel of '+SD_TR_PEOPLE[who].name, item:{kind:'travel', title:'Travel history · '+SD_TR_PEOPLE[who].name, source:'Itinerary viewer', t:SD_U(2026,5,2), preview:sdTrTrips(who).map(t=>sdShortDate(t.start)+' '+t.places.join(', ')).join(' · ')}})}/>}
           <label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Person
@@ -175,14 +176,16 @@ function TravelWorkspace({setPage}){
         </React.Fragment>}/>
       <SdScopeBar scope={SD_TR.scope} onClear={()=>{ SD_TR.scope=null; sdEmit(); }}/>
       <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
-        <SegControl variant="underline" tabs label="Travel" value={tab} onChange={setTab} options={[['itinerary','Itinerary'],['match','Name matching',null,String(pending)],['co','Co-travellers'],['watch','Watches',null,newAlerts?newAlerts+' new':null]]}/>
+        <SegControl variant="underline" tabs label="Travel" value={tab} onChange={setTab} options={sdTabsFor('travel', mode, [['itinerary','Itinerary'],['match','Name matching',null,String(pending)],['co','Co-travellers'],['watch','Watches',null,newAlerts?newAlerts+' new':null]])}/>
       </div>
+      <SdMonitorFrame ws="travel" mode={mode} cur={{tab, who}} apply={g=>{ g.tab&&setTab(g.tab); g.who&&setWho(g.who); }}>
       <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
         {tab==='itinerary' && <SdItinerary who={who}/>}
         {tab==='match' && <SdNameMatch/>}
         {tab==='co' && <SdCoTravel who={who}/>}
         {tab==='watch' && <SdWatches/>}
       </div>
+      </SdMonitorFrame>
     </div>
   );
 }
@@ -315,14 +318,16 @@ function SdTelMap({ep, m, fused, focus}){
 function TelemetryWorkspace({setPage}){
   useSdTick();
   const [tab,setTab]=React.useState('map');
+  const [mode]=React.useState(sdTakeWsMode);
   return (
     <div>
-      <PageHeader title={SD_V7()?'Track viewer':'Telemetry'} setPage={setPage} wide crumbs={SD_V7()?[{label:'Explore',page:'explore'},{label:'Tracks'}]:[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
+      <PageHeader title={sdIsViewer(mode)?'Track viewer':'Telemetry'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:'Tracks'}]:[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
         action={SD_V7() && <SdStartDraftBtn what={()=>({name:'Draft · 9H-VJX and KYRENIA STAR', item:{kind:'track', title:'9H-VJX Geneva → Larnaca, 4 Jun', source:'Track viewer · ADS-B', t:SD_U(2026,6,4,7,20), preview:'Departed 07:20, 39 minutes after Delacroix passed the Geneva eGate.'}})}/>}/>
       <SdScopeBar scope={SD_TEL.scope} onClear={()=>{ SD_TEL.scope=null; sdEmit(); }}/>
       <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
-        <SegControl variant="underline" tabs label="Telemetry" value={tab} onChange={setTab} options={[['map','Map & playback'],['fusion','Fusion',null,String(SD_TEL_FUSION.filter(u=>!SD_TEL.fusion[u.id]).length)],['anom','Anomalies',null,String(SD_TEL_ANOM.length)],['pol','Pattern of life'],['src','Sources & quality']]}/>
+        <SegControl variant="underline" tabs label="Telemetry" value={tab} onChange={setTab} options={sdTabsFor('telemetry', mode, [['map','Map & playback'],['fusion','Fusion',null,String(SD_TEL_FUSION.filter(u=>!SD_TEL.fusion[u.id]).length)],['anom','Anomalies',null,String(SD_TEL_ANOM.length)],['pol','Pattern of life'],['src','Sources & quality']])}/>
       </div>
+      <SdMonitorFrame ws="telemetry" mode={mode} cur={{tab, ep:SD_TEL.ep}} apply={g=>{ g.tab&&setTab(g.tab); if(g.ep){ SD_TEL.ep=g.ep; sdEmit(); } }}>
       <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
         {tab==='map' && <SdTelPlayback/>}
         {tab==='fusion' && <SdTelFusion/>}
@@ -330,6 +335,7 @@ function TelemetryWorkspace({setPage}){
         {tab==='pol' && <SdTelPattern/>}
         {tab==='src' && <SdTelSources/>}
       </div>
+      </SdMonitorFrame>
     </div>
   );
 }

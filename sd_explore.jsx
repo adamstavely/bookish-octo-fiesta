@@ -181,7 +181,7 @@ function sdAnalyzeLabel(kind){
   if(v==='explore') return 'Analyze in workspace';
   if(v==='analyze') return 'Open as analysis';
   if(v==='unified') return 'View in lens';
-  if(v==='specialist'||v==='requirements') return null;   // records are plain results here
+  if(v==='specialist'||v==='requirements'||v==='monitoring') return null;   // records are plain results here
   return kind==='calls'?'Analyze calls':'Analyze transactions';
 }
 function sdAnalyze(o){ if(sdVariant()==='unified') return sdOpenLens(o); window.__sdAnalyze && window.__sdAnalyze(o); }
