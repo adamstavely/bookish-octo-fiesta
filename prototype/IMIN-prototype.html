@@ -102837,7 +102837,8 @@ function SdTelDecide({
 }
 function SdTelAssessDialog({
   subj,
-  onClose
+  onClose,
+  onSent
 }) {
   var [to, setTo] = React.useState('REQ-2057');
   var [conf, setConf] = React.useState('Likely');
@@ -102964,6 +102965,7 @@ function SdTelAssessDialog({
       sdEmit();
       window.__flash && window.__flash('Assessment sent to ' + to + ' · under Kyrenia Marine Ltd');
       onClose();
+      onSent && onSent(to);
     }
   }, "Send assessment"))));
 }
@@ -103029,7 +103031,7 @@ function sdT8RuleFrom(a) {
     val: '0.5 nm'
   };
   if (/Area/.test(r)) return {
-    who: a.asset,
+    who: a.asset || 'KYRENIA STAR',
     cond: 'area',
     val: r.replace('Area · ', '')
   };
@@ -103959,11 +103961,889 @@ function SdTelAnoms8({
     }));
   }));
 }
+var SD_T8_Q = {
+  AL1: {
+    why: 'Watch on 9H-VJX: any departure.',
+    ctx: ['Left 39 minutes after Delacroix passed the Geneva eGate (Travel)', '4 of its 5 Larnaca arrivals this year came within 48 h of a payment to ••4471'],
+    next: 'Follow the flight on the map, then check the timeline for payments around the arrival.'
+  },
+  AL4: {
+    why: 'Landed at Larnaca within 48 h of a payment to Limassol acct ••4471.',
+    ctx: ['4 of 5 arrivals this year were within 48 h of a payment', 'No accommodation found in Cyprus for Delacroix (Travel)'],
+    next: 'See what else happened around the arrival on the timeline.'
+  },
+  AL6: {
+    why: 'Entered an area you watch: Limassol approaches.',
+    ctx: ['Its home port: 6 entries in 30 days', 'Diego mentioned it in his handover note'],
+    next: 'Usually routine. Check the area, and close it if nothing is unusual.'
+  },
+  AL5: {
+    why: 'Stopped within 0.5 nm of another vessel for more than 15 minutes.',
+    ctx: ['Happened during its 6 h AIS gap; only satellite radar saw it', 'The other vessel never broadcast AIS'],
+    next: 'Look at the meeting and label it planned or chance.'
+  },
+  AL2: {
+    why: 'AIS off for more than 2 h where coverage is good: only 2% of vessels lose AIS here.',
+    ctx: ['Went dark 19 minutes after the wire instructions were emailed', '€240,000 went to ••4471 the next morning'],
+    next: 'Label the gap, then write an assessment for REQ-2057.'
+  },
+  AL3: {
+    why: 'A radar track may be the same aircraft as 9H-VJX.',
+    ctx: ['96% match; it would fill a 38-minute ADS-B gap'],
+    next: 'Merge the tracks or keep them separate.'
+  }
+};
+SD_MW.alerts.telemetry.push({
+  id: 'AL0b',
+  isNew: false,
+  sev: 'Low',
+  asset: 'KYRENIA STAR',
+  who: 'diego',
+  when: '3 Jun',
+  title: 'KYRENIA STAR left Limassol',
+  rule: 'Area · Limassol approaches',
+  go: {
+    tab: 'areas'
+  },
+  state: 'done',
+  outcome: 'No further action · scheduled charter'
+}, {
+  id: 'AL0a',
+  isNew: false,
+  sev: 'Medium',
+  asset: '9H-VJX',
+  who: 'diego',
+  when: '2 Jun',
+  title: '9H-VJX returned to Geneva',
+  rule: 'Watch · 9H-VJX',
+  go: {
+    tab: 'map',
+    ep: 'flight'
+  },
+  state: 'done',
+  outcome: 'Added to an investigation · INV-9'
+});
+var SD_T8_HEALTH = {
+  'Watch · 9H-VJX': [3, 0],
+  'Arrivals at Larnaca near payments': [2, 0],
+  'AIS dark in good coverage': [4, 1],
+  'Meeting at sea': [2, 1],
+  'Area · Limassol approaches': [6, 4],
+  'Area · Larnaca approach': [1, 0],
+  'Fusion · new candidates': [5, 2]
+};
+var SD_SEV_RANK = {
+  High: 0,
+  Medium: 1,
+  Low: 2
+};
+var SD_SEV_COL = {
+  High: ['#FEE2E2', '#B91C1C'],
+  Medium: ['var(--warning-subtle)', 'var(--warning-foreground)'],
+  Low: ['var(--secondary)', 'var(--secondary-foreground)']
+};
+var SD_T8_DONE = ['Labelled', 'Added to an investigation', 'Assessment sent', 'No further action'];
+var SD_T8_DISMISS = ['Coverage gap', 'Known, explained activity', 'Not relevant to any requirement', 'Duplicate'];
+function sdT8Open() {
+  return SD_MW.alerts.telemetry.filter(a => !a.state || a.state === 'progress');
+}
+function sdT8Order(l) {
+  return [...l].sort((a, b) => SD_SEV_RANK[a.sev] - SD_SEV_RANK[b.sev] || (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
+}
+function SdSev({
+  s
+}) {
+  return React.createElement("span", {
+    className: "pill pill--sm",
+    style: {
+      background: SD_SEV_COL[s][0],
+      color: SD_SEV_COL[s][1]
+    }
+  }, s);
+}
+function SdT8Status({
+  a
+}) {
+  var st = a.state === 'done' ? ['Done', 'var(--success-subtle)', 'var(--success-foreground)'] : a.state === 'dismissed' ? ['Dismissed', 'var(--secondary)', 'var(--secondary-foreground)'] : a.state === 'snoozed' ? ['Snoozed', 'var(--secondary)', 'var(--secondary-foreground)'] : a.state === 'progress' ? ['In progress', 'var(--accent-subtle)', 'var(--accent)'] : a.isNew ? ['New', 'var(--accent)', '#fff'] : ['Open', 'var(--secondary)', 'var(--secondary-foreground)'];
+  return React.createElement("span", {
+    className: "pill pill--sm",
+    style: {
+      background: st[1],
+      color: st[2]
+    }
+  }, st[0]);
+}
+var sdSel = {
+  width: 'auto',
+  height: 30,
+  borderRadius: 8,
+  border: '1px solid var(--border-strong)',
+  fontFamily: 'inherit',
+  fontSize: 'var(--text-sm)',
+  background: '#fff'
+};
+function SdTelQueue({
+  sel,
+  setSel,
+  onWork,
+  onRule,
+  work
+}) {
+  useSdTick();
+  var [f, setF] = React.useState('open');
+  var [grp, setGrp] = React.useState(false);
+  var [chk, setChk] = React.useState([]);
+  var [note, setNote] = React.useState('');
+  var all = SD_MW.alerts.telemetry,
+    open = sdT8Open();
+  var cnt = {
+    open: open.length,
+    mine: open.filter(a => a.who === 'tyler').length,
+    none: open.filter(a => !a.who).length,
+    snoozed: all.filter(a => a.state === 'snoozed').length,
+    closed: all.filter(a => a.state === 'done' || a.state === 'dismissed').length
+  };
+  var list = f === 'open' ? sdT8Order(open) : f === 'mine' ? sdT8Order(open.filter(a => a.who === 'tyler')) : f === 'none' ? sdT8Order(open.filter(a => !a.who)) : f === 'snoozed' ? all.filter(a => a.state === 'snoozed') : all.filter(a => a.state === 'done' || a.state === 'dismissed');
+  var groups = grp ? [...new Set(list.map(a => a.asset))].map(g => [g, list.filter(a => a.asset === g)]) : [[null, list]];
+  var S = all.find(a => a.id === sel),
+    Q = S && (SD_T8_Q[S.id] || {});
+  var team = SD_MW.team.telemetry;
+  var highNone = open.filter(a => !a.who && a.sev === 'High').length;
+  var cols = '28px 76px minmax(0,1fr) 130px 110px 96px';
+  var bulk = fn => {
+    chk.forEach(id => fn(all.find(a => a.id === id)));
+    setChk([]);
+    sdEmit();
+  };
+  var chip = (k, l) => React.createElement("button", {
+    key: k,
+    className: "chip",
+    "aria-pressed": f === k,
+    onClick: () => {
+      setF(k);
+      setChk([]);
+    },
+    style: f === k ? {
+      background: 'var(--accent-subtle)',
+      color: 'var(--accent)',
+      borderColor: 'var(--accent)'
+    } : null
+  }, l, " ", React.createElement("span", {
+    className: "muted",
+    style: {
+      marginLeft: 4
+    }
+  }, cnt[k]));
+  return React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 'var(--space-4)',
+      alignItems: 'flex-start'
+    }
+  }, React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-4)'
+    }
+  }, React.createElement("section", {
+    className: "card",
+    "aria-label": "From the last shift",
+    style: {
+      padding: 'var(--space-3) var(--space-4)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-2)'
+    }
+  }, React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-2)'
+    }
+  }, React.createElement(Icon, {
+    name: "swap-horizontal",
+    size: 16
+  }), React.createElement("b", {
+    style: {
+      flex: 1
+    }
+  }, "From the last shift"), team.shift.map(([p, s]) => React.createElement("span", {
+    key: p,
+    title: PEOPLE[p].name + ' · ' + s,
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 4,
+      fontSize: 'var(--text-xs)'
+    },
+    className: "muted"
+  }, React.createElement(Avatar, {
+    id: p,
+    size: 18
+  }), PEOPLE[p].name.split(' ')[0], ": ", s))), team.notes.slice(0, 2).map((n, i) => React.createElement("div", {
+    key: i,
+    style: {
+      fontSize: 'var(--text-sm)'
+    }
+  }, React.createElement("span", {
+    className: "muted"
+  }, PEOPLE[n.who].name, " \xB7 ", n.when, ": "), n.text)), React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 'var(--space-2)'
+    }
+  }, React.createElement("input", {
+    "aria-label": "Handover note",
+    value: note,
+    onChange: e => setNote(e.target.value),
+    placeholder: "Leave a note for the next shift\u2026",
+    style: {
+      ...sdSel,
+      flex: 1,
+      height: 32,
+      padding: '0 var(--space-2)'
+    }
+  }), React.createElement("button", {
+    className: "btn btn-ghost",
+    disabled: !note.trim(),
+    onClick: () => {
+      team.notes.unshift({
+        who: 'tyler',
+        when: 'Just now',
+        text: note.trim()
+      });
+      setNote('');
+      sdEmit();
+    }
+  }, "Add note"))), React.createElement("section", {
+    className: "card",
+    style: {
+      padding: 0,
+      overflow: 'hidden'
+    }
+  }, React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-2)',
+      padding: 'var(--space-3) var(--space-4)',
+      flexWrap: 'wrap',
+      borderBottom: '1px solid var(--border)'
+    }
+  }, chip('open', 'Open'), chip('mine', 'Mine'), chip('none', 'Unassigned'), chip('snoozed', 'Snoozed'), chip('closed', 'Closed'), React.createElement("span", {
+    style: {
+      flex: 1
+    }
+  }), highNone > 0 && f === 'open' && React.createElement("span", {
+    style: {
+      fontSize: 'var(--text-sm)',
+      color: '#B91C1C',
+      fontWeight: 600
+    }
+  }, highNone, " high, nobody on ", highNone > 1 ? 'them' : 'it'), React.createElement("label", {
+    className: "muted",
+    style: {
+      display: 'flex',
+      gap: 4,
+      alignItems: 'center',
+      fontSize: 'var(--text-sm)'
+    }
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: grp,
+    onChange: () => setGrp(g => !g)
+  }), "Group by asset")), chk.length > 0 && React.createElement("div", {
+    role: "toolbar",
+    "aria-label": "Selected alerts",
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-2)',
+      padding: 'var(--space-2) var(--space-4)',
+      background: 'var(--accent-subtle)',
+      fontSize: 'var(--text-sm)'
+    }
+  }, React.createElement("b", null, chk.length, " selected"), React.createElement("span", {
+    style: {
+      flex: 1
+    }
+  }), React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => bulk(a => {
+      a.who = 'tyler';
+    })
+  }, "Assign to me"), React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => bulk(a => {
+      a.state = 'snoozed';
+    })
+  }, "Snooze"), React.createElement("select", {
+    "aria-label": "Dismiss selected",
+    defaultValue: "",
+    style: sdSel,
+    onChange: e => {
+      var r = e.target.value;
+      if (r) bulk(a => {
+        a.state = 'dismissed';
+        a.isNew = false;
+        a.outcome = 'Dismissed · ' + r.toLowerCase();
+      });
+    }
+  }, React.createElement("option", {
+    value: ""
+  }, "Dismiss\u2026"), SD_T8_DISMISS.map(x => React.createElement("option", {
+    key: x
+  }, x)))), React.createElement("div", {
+    role: "row",
+    style: {
+      display: 'grid',
+      gridTemplateColumns: cols,
+      gap: 'var(--space-3)',
+      padding: 'var(--space-2) var(--space-4)',
+      fontSize: 'var(--text-xs)',
+      color: 'var(--secondary-foreground)',
+      borderBottom: '1px solid var(--border)'
+    }
+  }, React.createElement("span", null), React.createElement("span", null, "Severity"), React.createElement("span", null, "Alert"), React.createElement("span", null, "Asset"), React.createElement("span", null, "Assigned"), React.createElement("span", null, "Status")), groups.map(([g, l]) => React.createElement(React.Fragment, {
+    key: g || 'all'
+  }, g && React.createElement("div", {
+    className: "eyebrow",
+    style: {
+      padding: 'var(--space-2) var(--space-4)',
+      background: 'var(--background)'
+    }
+  }, g, " \xB7 ", l.length), l.map(a => React.createElement("div", {
+    key: a.id,
+    role: "row",
+    "aria-selected": sel === a.id,
+    onClick: () => setSel(a.id),
+    onDoubleClick: () => onWork(a),
+    style: {
+      display: 'grid',
+      gridTemplateColumns: cols,
+      gap: 'var(--space-3)',
+      alignItems: 'center',
+      padding: 'var(--space-2-5) var(--space-4)',
+      borderBottom: '1px solid var(--border)',
+      cursor: 'pointer',
+      background: sel === a.id ? 'var(--accent-subtle)' : work === a.id ? '#F8FAFF' : '#fff'
+    }
+  }, React.createElement("input", {
+    type: "checkbox",
+    "aria-label": 'Select ' + a.title,
+    checked: chk.includes(a.id),
+    onClick: e => e.stopPropagation(),
+    onChange: () => setChk(c => c.includes(a.id) ? c.filter(x => x !== a.id) : [...c, a.id])
+  }), React.createElement("span", null, React.createElement(SdSev, {
+    s: a.sev
+  })), React.createElement("button", {
+    style: {
+      ...btnLink,
+      textAlign: 'left',
+      minWidth: 0
+    },
+    onClick: e => {
+      e.stopPropagation();
+      setSel(a.id);
+    }
+  }, React.createElement("span", {
+    style: {
+      display: 'block',
+      color: 'var(--foreground)',
+      fontWeight: a.isNew ? 600 : 400,
+      fontSize: 'var(--text-sm)'
+    }
+  }, a.title), React.createElement("span", {
+    className: "muted",
+    style: {
+      fontSize: 'var(--text-xs)'
+    }
+  }, a.when, " \xB7 ", a.rule, a.outcome ? ' · ' + a.outcome : '')), React.createElement("span", {
+    style: {
+      fontSize: 'var(--text-sm)'
+    }
+  }, a.asset), React.createElement("span", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 6,
+      fontSize: 'var(--text-sm)'
+    }
+  }, a.who ? React.createElement(React.Fragment, null, React.createElement(Avatar, {
+    id: a.who,
+    size: 20
+  }), PEOPLE[a.who].name.split(' ')[0]) : React.createElement("span", {
+    className: "muted"
+  }, "Nobody")), React.createElement("span", null, React.createElement(SdT8Status, {
+    a: a
+  })))))), !list.length && React.createElement("div", {
+    className: "muted",
+    style: {
+      padding: 'var(--space-5) var(--space-4)',
+      fontSize: 'var(--text-sm)'
+    }
+  }, f === 'mine' ? 'Nothing assigned to you. Pick one from Open.' : 'Nothing here.')), React.createElement("section", {
+    className: "card",
+    style: {
+      padding: 0,
+      overflow: 'hidden'
+    },
+    "aria-label": "Alert rules"
+  }, React.createElement("div", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      padding: 'var(--space-3) var(--space-4)',
+      borderBottom: '1px solid var(--border)'
+    }
+  }, React.createElement("b", {
+    style: {
+      flex: 1
+    }
+  }, "Alert rules"), React.createElement("span", {
+    className: "muted",
+    style: {
+      fontSize: 'var(--text-xs)',
+      marginRight: 'var(--space-3)'
+    }
+  }, "Last 30 days. Dismissals with a reason count against a rule."), React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => onRule(null)
+  }, React.createElement(Icon, {
+    name: "plus",
+    size: 14
+  }), "New rule")), SD_MW.rules.telemetry.map(r => {
+    var h = SD_T8_HEALTH[r[0]] || [0, 0],
+      noisy = h[0] >= 4 && h[1] / h[0] >= .5;
+    return React.createElement("div", {
+      key: r[0],
+      style: {
+        display: 'grid',
+        gridTemplateColumns: '28px minmax(0,1fr) 80px 160px 64px',
+        gap: 'var(--space-3)',
+        alignItems: 'center',
+        padding: 'var(--space-2) var(--space-4)',
+        borderBottom: '1px solid var(--border)',
+        fontSize: 'var(--text-sm)'
+      }
+    }, React.createElement("input", {
+      type: "checkbox",
+      "aria-label": 'Rule on: ' + r[0],
+      checked: r[1],
+      onChange: () => {
+        r[1] = !r[1];
+        sdEmit();
+      }
+    }), React.createElement("span", {
+      style: {
+        opacity: r[1] ? 1 : .5
+      }
+    }, r[0]), React.createElement("span", {
+      className: "muted"
+    }, h[0] ? h[0] + ' fired' : 'New'), React.createElement("span", null, h[1] ? React.createElement("span", {
+      style: {
+        color: noisy ? 'var(--warning-foreground)' : 'var(--secondary-foreground)',
+        fontWeight: noisy ? 600 : 400
+      }
+    }, h[1], " dismissed", noisy ? ' · noisy' : '') : React.createElement("span", {
+      className: "muted"
+    }, "None dismissed")), React.createElement("button", {
+      className: "btn btn-ghost",
+      onClick: () => onRule(all.find(a => a.rule === r[0]) || {
+        rule: r[0],
+        asset: null
+      })
+    }, "Tune"));
+  }))), React.createElement("aside", {
+    className: "card",
+    "aria-label": S ? 'Alert preview' : 'How to use this workspace',
+    style: {
+      width: 360,
+      flex: 'none',
+      padding: 'var(--space-4)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-3)',
+      position: 'sticky',
+      top: 'var(--space-4)'
+    }
+  }, !S ? React.createElement(React.Fragment, null, React.createElement("b", {
+    style: {
+      fontSize: 'var(--text-md)'
+    }
+  }, "How this workspace works"), [['1', 'Pick an alert', 'Highest severity first. Assign it to yourself or a teammate.'], ['2', 'Work it', 'Start working opens the right tool: the map, the timeline, areas, meetings. A bar at the top keeps the alert in view.'], ['3', 'Close it', 'Label it, write an assessment, add it to an investigation or dismiss it with a reason. Then take the next one.']].map(([n, t, d]) => React.createElement("div", {
+    key: n,
+    style: {
+      display: 'flex',
+      gap: 'var(--space-3)'
+    }
+  }, React.createElement("span", {
+    style: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      background: 'var(--accent-subtle)',
+      color: 'var(--accent)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontWeight: 700,
+      flex: 'none',
+      fontSize: 'var(--text-sm)'
+    }
+  }, n), React.createElement("span", {
+    style: {
+      fontSize: 'var(--text-sm)'
+    }
+  }, React.createElement("b", null, t), React.createElement("br", null), React.createElement("span", {
+    className: "muted"
+  }, d)))), React.createElement("div", {
+    className: "muted",
+    style: {
+      fontSize: 'var(--text-xs)'
+    }
+  }, "The other tabs are the tools. You can open them any time to look around without an alert."), open.length > 0 && React.createElement("button", {
+    className: "btn btn-primary",
+    onClick: () => onWork(sdT8Order(open.filter(a => a.who === 'tyler' || !a.who))[0] || sdT8Order(open)[0])
+  }, "Start with the top alert")) : React.createElement(React.Fragment, null, React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 'var(--space-2)',
+      alignItems: 'center'
+    }
+  }, React.createElement(SdSev, {
+    s: S.sev
+  }), React.createElement(SdT8Status, {
+    a: S
+  }), React.createElement("span", {
+    style: {
+      flex: 1
+    }
+  }), React.createElement("button", {
+    className: "btn btn-ghost btn-icon",
+    "aria-label": "Close preview",
+    onClick: () => setSel(null)
+  }, React.createElement(Icon, {
+    name: "x",
+    size: 14
+  }))), React.createElement("b", {
+    style: {
+      fontSize: 'var(--text-md)'
+    }
+  }, S.title), React.createElement("span", {
+    className: "muted",
+    style: {
+      fontSize: 'var(--text-sm)'
+    }
+  }, S.asset, " \xB7 ", S.when), S.outcome && React.createElement("div", {
+    style: {
+      fontSize: 'var(--text-sm)',
+      padding: 'var(--space-2)',
+      borderRadius: 8,
+      background: 'var(--background)'
+    }
+  }, React.createElement("b", null, S.state === 'done' ? 'Closed' : 'Dismissed'), " by ", PEOPLE[S.who || 'tyler'].name, ": ", S.outcome), Q.why && React.createElement("div", null, React.createElement("div", {
+    className: "eyebrow"
+  }, "Why it fired"), React.createElement("div", {
+    style: {
+      fontSize: 'var(--text-sm)'
+    }
+  }, Q.why, " ", React.createElement("span", {
+    className: "muted"
+  }, "Rule: ", S.rule))), Q.ctx && React.createElement("div", null, React.createElement("div", {
+    className: "eyebrow"
+  }, "Already known"), Q.ctx.map(c => React.createElement("div", {
+    key: c,
+    style: {
+      fontSize: 'var(--text-sm)',
+      display: 'flex',
+      gap: 6
+    }
+  }, React.createElement(Icon, {
+    name: "chevron-right",
+    size: 14,
+    style: {
+      marginTop: 3,
+      color: 'var(--muted-foreground)'
+    }
+  }), c))), Q.next && React.createElement("div", {
+    style: {
+      fontSize: 'var(--text-sm)',
+      padding: 'var(--space-2) var(--space-2-5)',
+      borderRadius: 8,
+      background: 'var(--accent-subtle)',
+      color: 'var(--accent)'
+    }
+  }, React.createElement("b", null, "Suggested first step: "), Q.next), S.state !== 'done' && S.state !== 'dismissed' ? React.createElement(React.Fragment, null, React.createElement("button", {
+    className: "btn btn-primary",
+    onClick: () => onWork(S)
+  }, work === S.id ? 'Back to working on it' : 'Start working', React.createElement(Icon, {
+    name: "arrow_right",
+    size: 14
+  })), React.createElement("div", {
+    style: {
+      display: 'flex',
+      gap: 'var(--space-2)',
+      flexWrap: 'wrap',
+      alignItems: 'center'
+    }
+  }, React.createElement("select", {
+    "aria-label": "Assign alert",
+    value: S.who || '',
+    onChange: e => {
+      S.who = e.target.value || null;
+      sdEmit();
+    },
+    style: sdSel
+  }, React.createElement("option", {
+    value: ""
+  }, "Nobody"), ['tyler', 'maya', 'diego'].map(p => React.createElement("option", {
+    key: p,
+    value: p
+  }, PEOPLE[p].name))), React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => {
+      S.state = S.state === 'snoozed' ? null : 'snoozed';
+      sdEmit();
+      window.__flash && window.__flash(S.state ? 'Snoozed until tomorrow' : 'Back in the queue');
+    }
+  }, S.state === 'snoozed' ? 'Unsnooze' : 'Snooze'), React.createElement("select", {
+    "aria-label": "Dismiss alert",
+    defaultValue: "",
+    style: sdSel,
+    onChange: e => {
+      var r = e.target.value;
+      if (!r) return;
+      S.state = 'dismissed';
+      S.isNew = false;
+      S.outcome = 'Dismissed · ' + r.toLowerCase();
+      setSel(null);
+      sdEmit();
+      window.__flash && window.__flash('Dismissed · counted against “' + S.rule + '”');
+    }
+  }, React.createElement("option", {
+    value: ""
+  }, "Dismiss\u2026"), SD_T8_DISMISS.map(x => React.createElement("option", {
+    key: x
+  }, x))))) : React.createElement("button", {
+    className: "btn btn-ghost",
+    style: {
+      alignSelf: 'flex-start'
+    },
+    onClick: () => {
+      S.state = null;
+      S.outcome = null;
+      sdEmit();
+    }
+  }, "Reopen"))));
+}
+function SdTelWorkBar({
+  a,
+  onQueue,
+  onNext,
+  onClose,
+  onAssess,
+  nextUp
+}) {
+  var Q = SD_T8_Q[a.id] || {};
+  return React.createElement("div", {
+    role: "status",
+    "aria-label": "Working on",
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-2)',
+      padding: 'var(--space-2-5) var(--space-5)',
+      background: 'var(--accent-subtle)',
+      borderBottom: '1px solid var(--border)',
+      fontSize: 'var(--text-sm)',
+      flexWrap: 'wrap'
+    }
+  }, React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: onQueue
+  }, React.createElement(Icon, {
+    name: "chevron-left",
+    size: 14
+  }), "Queue"), React.createElement(SdSev, {
+    s: a.sev
+  }), React.createElement("span", {
+    style: {
+      flex: 1,
+      minWidth: 260
+    }
+  }, React.createElement("b", null, a.title), Q.next && React.createElement("span", {
+    className: "muted"
+  }, " \xB7 Next step: ", Q.next)), React.createElement("span", {
+    className: "eyebrow",
+    style: {
+      marginRight: 2
+    }
+  }, "Close it"), React.createElement("button", {
+    className: "btn btn-secondary",
+    onClick: onAssess
+  }, "Write assessment"), React.createElement("select", {
+    "aria-label": "Mark done",
+    defaultValue: "",
+    style: sdSel,
+    onChange: e => {
+      var r = e.target.value;
+      if (r) onClose('done', r);
+    }
+  }, React.createElement("option", {
+    value: ""
+  }, "Done because\u2026"), SD_T8_DONE.map(x => React.createElement("option", {
+    key: x
+  }, x))), React.createElement("select", {
+    "aria-label": "Dismiss alert",
+    defaultValue: "",
+    style: sdSel,
+    onChange: e => {
+      var r = e.target.value;
+      if (r) onClose('dismissed', r);
+    }
+  }, React.createElement("option", {
+    value: ""
+  }, "Dismiss\u2026"), SD_T8_DISMISS.map(x => React.createElement("option", {
+    key: x
+  }, x))), nextUp && React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: onNext,
+    title: 'Next: ' + nextUp.title
+  }, "Skip to next", React.createElement(Icon, {
+    name: "chevron-right",
+    size: 14
+  })));
+}
+function SdTelViewsMenu({
+  apply,
+  cur
+}) {
+  useSdTick();
+  var [open, setOpen] = React.useState(false);
+  return React.createElement("div", {
+    style: {
+      position: 'relative',
+      marginLeft: 'auto'
+    }
+  }, React.createElement("button", {
+    className: "btn btn-ghost",
+    "aria-expanded": open,
+    onClick: () => setOpen(o => !o)
+  }, React.createElement(Icon, {
+    name: "bookmark-outline",
+    size: 14
+  }), "Views", React.createElement(Icon, {
+    name: "chevron-down",
+    size: 14
+  })), open && React.createElement(React.Fragment, null, React.createElement("div", {
+    onClick: () => setOpen(false),
+    style: {
+      position: 'fixed',
+      inset: 0,
+      zIndex: 40
+    }
+  }), React.createElement("div", {
+    role: "menu",
+    className: "card",
+    style: {
+      position: 'absolute',
+      right: 0,
+      top: 'calc(100% + 4px)',
+      zIndex: 41,
+      width: 280,
+      padding: 'var(--space-2)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 2,
+      boxShadow: '0 8px 24px rgba(15,23,42,.14)'
+    }
+  }, React.createElement("div", {
+    className: "eyebrow",
+    style: {
+      padding: 'var(--space-1) var(--space-2)'
+    }
+  }, "Saved views"), SD_MW.views.telemetry.map(v => React.createElement("button", {
+    key: v.name,
+    role: "menuitem",
+    onClick: () => {
+      apply(v.go);
+      setOpen(false);
+    },
+    style: {
+      ...btnLink,
+      textAlign: 'left',
+      padding: 'var(--space-1-5) var(--space-2)',
+      borderRadius: 6,
+      color: 'var(--foreground)',
+      fontSize: 'var(--text-sm)'
+    }
+  }, v.name)), React.createElement("button", {
+    role: "menuitem",
+    onClick: () => {
+      var n = SD_MW.views.telemetry.length - 3;
+      SD_MW.views.telemetry.push({
+        name: 'My view ' + n,
+        go: {
+          ...cur
+        }
+      });
+      sdEmit();
+      setOpen(false);
+      window.__flash && window.__flash('Saved as “My view ' + n + '”');
+    },
+    style: {
+      ...btnLink,
+      textAlign: 'left',
+      padding: 'var(--space-1-5) var(--space-2)',
+      fontSize: 'var(--text-sm)',
+      display: 'flex',
+      gap: 6,
+      alignItems: 'center'
+    }
+  }, React.createElement(Icon, {
+    name: "plus",
+    size: 14
+  }), "Save current view"), React.createElement("div", {
+    className: "eyebrow",
+    style: {
+      padding: 'var(--space-2) var(--space-2) var(--space-1)',
+      borderTop: '1px solid var(--border)',
+      marginTop: 'var(--space-1)'
+    }
+  }, "Show tabs"), SD_MW.tabs.telemetry.map(([id, l]) => React.createElement("label", {
+    key: id,
+    style: {
+      display: 'flex',
+      gap: 'var(--space-2)',
+      fontSize: 'var(--text-sm)',
+      padding: '2px var(--space-2)'
+    }
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: !SD_MW.hidden.telemetry.includes(id),
+    onChange: () => {
+      var h = SD_MW.hidden.telemetry;
+      var i = h.indexOf(id);
+      i >= 0 ? h.splice(i, 1) : h.push(id);
+      sdEmit();
+    }
+  }), l)))));
+}
 function SdTelWorkspace8({
   setPage
 }) {
   useSdTick();
-  var [tab, setTab] = React.useState('map');
+  var [tab, setTab] = React.useState('queue');
+  var [sel, setSel] = React.useState(() => {
+    var id = window.__sdAlertFocus;
+    window.__sdAlertFocus = null;
+    return id || null;
+  });
+  var [work, setWork] = React.useState(null);
   var [rule, setRule] = React.useState(undefined);
   var [assess, setAssess] = React.useState(null);
   var apply = g => {
@@ -103971,9 +104851,44 @@ function SdTelWorkspace8({
     if (g.sel) SD_T8.sel = g.sel;
     g.tab && setTab(g.tab);
     sdEmit();
+    window.scrollTo({
+      top: 0
+    });
+  };
+  var W = SD_MW.alerts.telemetry.find(a => a.id === work);
+  var nextAfter = a => {
+    var l = sdT8Order(sdT8Open().filter(x => x.id !== (a && a.id) && (x.who === 'tyler' || !x.who)));
+    return l[0] || null;
+  };
+  var onWork = a => {
+    if (!a) return;
+    a.state = 'progress';
+    if (!a.who) a.who = 'tyler';
+    a.isNew = false;
+    setWork(a.id);
+    setSel(a.id);
+    apply(a.go || {
+      tab: 'map'
+    });
+  };
+  var close = (state, why) => {
+    var a = W;
+    if (!a) return;
+    a.state = state;
+    a.outcome = (state === 'dismissed' ? 'Dismissed · ' : '') + why;
+    var nx = nextAfter(a);
+    setWork(null);
+    setSel(nx && nx.id);
+    setTab('queue');
+    sdEmit();
+    window.scrollTo({
+      top: 0
+    });
+    window.__flash && window.__flash((state === 'done' ? 'Closed' : 'Dismissed') + (nx ? ' · next up: ' + nx.title : ' · your queue is clear'));
   };
   var n = l => l ? String(l) : null;
-  var opts = [['map', 'Map & playback'], ['timeline', 'Timeline'], ['areas', 'Areas', null, n(SD_T8.areas.length)], ['meet', 'Meetings', null, n(SD_T8.meetings.filter(m => !SD_T8.labels[m.id]).length)], ['anom', 'Anomalies', null, n(SD_TEL_ANOM.filter(a => a.tone !== 'muted' && !SD_T8.labels[a.id]).length)], ['pol', 'Pattern of life'], ['fusion', 'Fusion', null, n(SD_TEL_FUSION.filter(u => !SD_TEL.fusion[u.id]).length)], ['src', 'Sources & quality']];
+  var opts = [['queue', 'Queue', 'inbox-outline', n(sdT8Open().length)], ['map', 'Map & playback'], ['timeline', 'Timeline'], ['areas', 'Areas', null, n(SD_T8.areas.length)], ['meet', 'Meetings', null, n(SD_T8.meetings.filter(m => !SD_T8.labels[m.id]).length)], ['anom', 'Anomalies', null, n(SD_TEL_ANOM.filter(a => a.tone !== 'muted' && !SD_T8.labels[a.id]).length)], ['pol', 'Pattern of life'], ['fusion', 'Fusion', null, n(SD_TEL_FUSION.filter(u => !SD_TEL.fusion[u.id]).length)], ['src', 'Sources & quality']];
+  var shown = [opts[0], ...sdTabsFor('telemetry', 'workspace', opts.slice(1))];
   return React.createElement("div", null, React.createElement(PageHeader, {
     title: "Telemetry",
     setPage: setPage,
@@ -104009,44 +104924,60 @@ function SdTelWorkspace8({
       padding: '0 var(--space-5)',
       borderBottom: '1px solid var(--border)',
       background: '#fff',
-      height: 45
+      height: 45,
+      display: 'flex',
+      alignItems: 'center'
     }
   }, React.createElement(SegControl, {
     variant: "underline",
     tabs: true,
     label: "Telemetry",
     value: tab,
-    onChange: setTab,
-    options: sdTabsFor('telemetry', 'workspace', opts)
-  })), React.createElement(SdMonitorFrame, {
-    ws: "telemetry",
-    mode: "workspace",
+    onChange: t => {
+      setTab(t);
+      window.scrollTo({
+        top: 0
+      });
+    },
+    options: shown
+  }), tab !== 'queue' && React.createElement(SdTelViewsMenu, {
+    apply: apply,
     cur: {
       tab,
       ep: SD_TEL.ep
+    }
+  })), W && tab !== 'queue' && React.createElement(SdTelWorkBar, {
+    a: W,
+    nextUp: nextAfter(W),
+    onQueue: () => {
+      setSel(W.id);
+      setTab('queue');
     },
-    apply: apply,
-    onNewRule: a => setRule(a),
-    extra: fa => React.createElement(React.Fragment, null, React.createElement("button", {
-      className: "btn btn-secondary",
-      onClick: () => setAssess(sdT8Subject(fa))
-    }, "Write assessment"), React.createElement("button", {
-      className: "btn btn-secondary",
-      onClick: () => sdStartDraft({
-        name: 'Draft · ' + fa.title,
-        item: {
-          kind: 'track',
-          title: fa.title + ' · ' + fa.when,
-          source: 'Alert · ' + fa.rule,
-          t: null,
-          preview: 'From the Telemetry workspace.'
-        }
-      })
-    }, React.createElement(Icon, {
-      name: "plus",
-      size: 14
-    }), "Start a draft"))
-  }, React.createElement("div", {
+    onNext: () => onWork(nextAfter(W)),
+    onClose: close,
+    onAssess: () => setAssess(sdT8Subject(W))
+  }), W && tab === 'queue' && React.createElement("div", {
+    role: "status",
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-2)',
+      padding: 'var(--space-2) var(--space-5)',
+      background: 'var(--accent-subtle)',
+      borderBottom: '1px solid var(--border)',
+      fontSize: 'var(--text-sm)'
+    }
+  }, React.createElement("span", {
+    style: {
+      flex: 1
+    }
+  }, "You\u2019re working on ", React.createElement("b", null, W.title)), React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => apply(W.go)
+  }, "Resume", React.createElement(Icon, {
+    name: "arrow_right",
+    size: 14
+  }))), React.createElement("div", {
     className: "page",
     style: {
       paddingTop: 'var(--space-5)',
@@ -104054,7 +104985,13 @@ function SdTelWorkspace8({
       flexDirection: 'column',
       gap: 'var(--space-4)'
     }
-  }, tab === 'map' && React.createElement(SdTelPlayback, {
+  }, tab === 'queue' && React.createElement(SdTelQueue, {
+    sel: sel,
+    setSel: setSel,
+    onWork: onWork,
+    onRule: a => setRule(a),
+    work: work
+  }), tab === 'map' && React.createElement(SdTelPlayback, {
     key: SD_TEL.ep || 'flight'
   }), tab === 'timeline' && React.createElement(SdTelTimeline, {
     key: SD_T8.sel || 'x'
@@ -104062,17 +104999,22 @@ function SdTelWorkspace8({
     onAssess: setAssess
   }), tab === 'anom' && React.createElement(SdTelAnoms8, {
     onAssess: setAssess
-  }), tab === 'pol' && React.createElement(SdTelPattern, null), tab === 'fusion' && React.createElement(SdTelFusion, null), tab === 'src' && React.createElement(SdTelSources, null))), rule !== undefined && React.createElement(SdRuleDialog, {
+  }), tab === 'pol' && React.createElement(SdTelPattern, null), tab === 'fusion' && React.createElement(SdTelFusion, null), tab === 'src' && React.createElement(SdTelSources, null)), rule !== undefined && React.createElement(SdRuleDialog, {
     from: rule,
     onClose: () => setRule(undefined)
   }), assess && React.createElement(SdTelAssessDialog, {
     subj: assess,
-    onClose: () => setAssess(null)
+    onClose: () => setAssess(null),
+    onSent: to => {
+      if (W) close('done', 'Assessment sent to ' + to);
+    }
   }));
 }
 Object.assign(window, {
   SD_T8,
   SdTelWorkspace8,
+  SdTelQueue,
+  SdTelWorkBar,
   SdTelTimeline,
   SdTelAreas,
   SdTelMeetings,

@@ -53,7 +53,7 @@ function SdTelDecide({id, kind, onAssess}){
 }
 
 // ======================= PASS ON =======================
-function SdTelAssessDialog({subj, onClose}){
+function SdTelAssessDialog({subj, onClose, onSent}){
   const [to,setTo]=React.useState('REQ-2057');
   const [conf,setConf]=React.useState('Likely');
   const [text,setText]=React.useState(subj.text);
@@ -72,7 +72,7 @@ function SdTelAssessDialog({subj, onClose}){
       </div>
       <div className="muted" style={{fontSize:'var(--text-xs)'}}>It appears on the requirement under Kyrenia Marine Ltd, with its evidence, and stays linked to the tracks it rests on.</div>
       <div style={{display:'flex',justifyContent:'flex-end',gap:'var(--space-2)'}}><button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" disabled={!ev.length||!text.trim()} onClick={()=>{ const r=sdReq(to); let a=r.assess.find(x=>x.ent==='kyrenia'); if(!a){ a={ent:'kyrenia', conf, access:'Assessed from telemetry.', ev:[], packet:null}; r.assess.push(a); } a.ev.push('Telemetry assessment · '+subj.title); a.conf=conf; sdEmit(); window.__flash&&window.__flash('Assessment sent to '+to+' · under Kyrenia Marine Ltd'); onClose(); }}>Send assessment</button></div>
+        <button className="btn btn-primary" disabled={!ev.length||!text.trim()} onClick={()=>{ const r=sdReq(to); let a=r.assess.find(x=>x.ent==='kyrenia'); if(!a){ a={ent:'kyrenia', conf, access:'Assessed from telemetry.', ev:[], packet:null}; r.assess.push(a); } a.ev.push('Telemetry assessment · '+subj.title); a.conf=conf; sdEmit(); window.__flash&&window.__flash('Assessment sent to '+to+' · under Kyrenia Marine Ltd'); onClose(); onSent&&onSent(to); }}>Send assessment</button></div>
     </div></Dialog>;
 }
 
@@ -89,7 +89,7 @@ function sdT8RuleFrom(a){
   const r=a.rule||'';
   if(/dark/.test(r)) return {who:a.asset, cond:'dark', val:'2 h'};
   if(/Meeting/.test(r)) return {who:a.asset, cond:'meet', val:'0.5 nm'};
-  if(/Area/.test(r)) return {who:a.asset, cond:'area', val:r.replace('Area · ','')};
+  if(/Area/.test(r)) return {who:a.asset||'KYRENIA STAR', cond:'area', val:r.replace('Area · ','')};
   if(/payments/.test(r)) return {who:a.asset, cond:'pay', val:'48 h'};
   return {who:a.asset||'9H-VJX', cond:'area', val:'Larnaca approach'};
 }
@@ -271,39 +271,200 @@ function SdTelAnoms8({onAssess}){
   </React.Fragment>;
 }
 
+// ======================= THE QUEUE =======================
+// Entering the workspace lands on the alert queue: pick one, work it with the tools (the other tabs), close it, take the next.
+const SD_T8_Q = {
+  AL1:{why:'Watch on 9H-VJX: any departure.', ctx:['Left 39 minutes after Delacroix passed the Geneva eGate (Travel)','4 of its 5 Larnaca arrivals this year came within 48 h of a payment to ••4471'], next:'Follow the flight on the map, then check the timeline for payments around the arrival.'},
+  AL4:{why:'Landed at Larnaca within 48 h of a payment to Limassol acct ••4471.', ctx:['4 of 5 arrivals this year were within 48 h of a payment','No accommodation found in Cyprus for Delacroix (Travel)'], next:'See what else happened around the arrival on the timeline.'},
+  AL6:{why:'Entered an area you watch: Limassol approaches.', ctx:['Its home port: 6 entries in 30 days','Diego mentioned it in his handover note'], next:'Usually routine. Check the area, and close it if nothing is unusual.'},
+  AL5:{why:'Stopped within 0.5 nm of another vessel for more than 15 minutes.', ctx:['Happened during its 6 h AIS gap; only satellite radar saw it','The other vessel never broadcast AIS'], next:'Look at the meeting and label it planned or chance.'},
+  AL2:{why:'AIS off for more than 2 h where coverage is good: only 2% of vessels lose AIS here.', ctx:['Went dark 19 minutes after the wire instructions were emailed','€240,000 went to ••4471 the next morning'], next:'Label the gap, then write an assessment for REQ-2057.'},
+  AL3:{why:'A radar track may be the same aircraft as 9H-VJX.', ctx:['96% match; it would fill a 38-minute ADS-B gap'], next:'Merge the tracks or keep them separate.'},
+};
+SD_MW.alerts.telemetry.push(
+  {id:'AL0b', isNew:false, sev:'Low', asset:'KYRENIA STAR', who:'diego', when:'3 Jun', title:'KYRENIA STAR left Limassol', rule:'Area · Limassol approaches', go:{tab:'areas'}, state:'done', outcome:'No further action · scheduled charter'},
+  {id:'AL0a', isNew:false, sev:'Medium', asset:'9H-VJX', who:'diego', when:'2 Jun', title:'9H-VJX returned to Geneva', rule:'Watch · 9H-VJX', go:{tab:'map', ep:'flight'}, state:'done', outcome:'Added to an investigation · INV-9'});
+const SD_T8_HEALTH = {'Watch · 9H-VJX':[3,0],'Arrivals at Larnaca near payments':[2,0],'AIS dark in good coverage':[4,1],'Meeting at sea':[2,1],'Area · Limassol approaches':[6,4],'Area · Larnaca approach':[1,0],'Fusion · new candidates':[5,2]};
+const SD_SEV_RANK={High:0,Medium:1,Low:2};
+const SD_SEV_COL={High:['#FEE2E2','#B91C1C'],Medium:['var(--warning-subtle)','var(--warning-foreground)'],Low:['var(--secondary)','var(--secondary-foreground)']};
+const SD_T8_DONE=['Labelled','Added to an investigation','Assessment sent','No further action'];
+const SD_T8_DISMISS=['Coverage gap','Known, explained activity','Not relevant to any requirement','Duplicate'];
+function sdT8Open(){ return SD_MW.alerts.telemetry.filter(a=>!a.state||a.state==='progress'); }
+function sdT8Order(l){ return [...l].sort((a,b)=>(SD_SEV_RANK[a.sev]-SD_SEV_RANK[b.sev])||((b.isNew?1:0)-(a.isNew?1:0))); }
+function SdSev({s}){ return <span className="pill pill--sm" style={{background:SD_SEV_COL[s][0],color:SD_SEV_COL[s][1]}}>{s}</span>; }
+function SdT8Status({a}){
+  const st=a.state==='done'?['Done','var(--success-subtle)','var(--success-foreground)']:a.state==='dismissed'?['Dismissed','var(--secondary)','var(--secondary-foreground)']:a.state==='snoozed'?['Snoozed','var(--secondary)','var(--secondary-foreground)']:a.state==='progress'?['In progress','var(--accent-subtle)','var(--accent)']:a.isNew?['New','var(--accent)','#fff']:['Open','var(--secondary)','var(--secondary-foreground)'];
+  return <span className="pill pill--sm" style={{background:st[1],color:st[2]}}>{st[0]}</span>;
+}
+const sdSel={width:'auto',height:30,borderRadius:8,border:'1px solid var(--border-strong)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'};
+function SdTelQueue({sel, setSel, onWork, onRule, work}){
+  useSdTick();
+  const [f,setF]=React.useState('open');
+  const [grp,setGrp]=React.useState(false);
+  const [chk,setChk]=React.useState([]);
+  const [note,setNote]=React.useState('');
+  const all=SD_MW.alerts.telemetry, open=sdT8Open();
+  const cnt={open:open.length, mine:open.filter(a=>a.who==='tyler').length, none:open.filter(a=>!a.who).length, snoozed:all.filter(a=>a.state==='snoozed').length, closed:all.filter(a=>a.state==='done'||a.state==='dismissed').length};
+  const list=f==='open'?sdT8Order(open):f==='mine'?sdT8Order(open.filter(a=>a.who==='tyler')):f==='none'?sdT8Order(open.filter(a=>!a.who)):f==='snoozed'?all.filter(a=>a.state==='snoozed'):all.filter(a=>a.state==='done'||a.state==='dismissed');
+  const groups=grp?[...new Set(list.map(a=>a.asset))].map(g=>[g,list.filter(a=>a.asset===g)]):[[null,list]];
+  const S=all.find(a=>a.id===sel), Q=S&&(SD_T8_Q[S.id]||{});
+  const team=SD_MW.team.telemetry;
+  const highNone=open.filter(a=>!a.who&&a.sev==='High').length;
+  const cols='28px 76px minmax(0,1fr) 130px 110px 96px';
+  const bulk=fn=>{ chk.forEach(id=>fn(all.find(a=>a.id===id))); setChk([]); sdEmit(); };
+  const chip=(k,l)=><button key={k} className="chip" aria-pressed={f===k} onClick={()=>{ setF(k); setChk([]); }} style={f===k?{background:'var(--accent-subtle)',color:'var(--accent)',borderColor:'var(--accent)'}:null}>{l} <span className="muted" style={{marginLeft:4}}>{cnt[k]}</span></button>;
+  return <div style={{display:'flex',gap:'var(--space-4)',alignItems:'flex-start'}}>
+    <div style={{flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
+      <section className="card" aria-label="From the last shift" style={{padding:'var(--space-3) var(--space-4)',display:'flex',flexDirection:'column',gap:'var(--space-2)'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)'}}><Icon name="swap-horizontal" size={16}/><b style={{flex:1}}>From the last shift</b>
+          {team.shift.map(([p,s])=><span key={p} title={PEOPLE[p].name+' · '+s} style={{display:'flex',alignItems:'center',gap:4,fontSize:'var(--text-xs)'}} className="muted"><Avatar id={p} size={18}/>{PEOPLE[p].name.split(' ')[0]}: {s}</span>)}</div>
+        {team.notes.slice(0,2).map((n,i)=><div key={i} style={{fontSize:'var(--text-sm)'}}><span className="muted">{PEOPLE[n.who].name} · {n.when}: </span>{n.text}</div>)}
+        <div style={{display:'flex',gap:'var(--space-2)'}}><input aria-label="Handover note" value={note} onChange={e=>setNote(e.target.value)} placeholder="Leave a note for the next shift…" style={{...sdSel,flex:1,height:32,padding:'0 var(--space-2)'}}/>
+          <button className="btn btn-ghost" disabled={!note.trim()} onClick={()=>{ team.notes.unshift({who:'tyler', when:'Just now', text:note.trim()}); setNote(''); sdEmit(); }}>Add note</button></div>
+      </section>
+      <section className="card" style={{padding:0,overflow:'hidden'}}>
+        <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-3) var(--space-4)',flexWrap:'wrap',borderBottom:'1px solid var(--border)'}}>
+          {chip('open','Open')}{chip('mine','Mine')}{chip('none','Unassigned')}{chip('snoozed','Snoozed')}{chip('closed','Closed')}
+          <span style={{flex:1}}></span>
+          {highNone>0 && f==='open' && <span style={{fontSize:'var(--text-sm)',color:'#B91C1C',fontWeight:600}}>{highNone} high, nobody on {highNone>1?'them':'it'}</span>}
+          <label className="muted" style={{display:'flex',gap:4,alignItems:'center',fontSize:'var(--text-sm)'}}><input type="checkbox" checked={grp} onChange={()=>setGrp(g=>!g)}/>Group by asset</label>
+        </div>
+        {chk.length>0 && <div role="toolbar" aria-label="Selected alerts" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-4)',background:'var(--accent-subtle)',fontSize:'var(--text-sm)'}}>
+          <b>{chk.length} selected</b><span style={{flex:1}}></span>
+          <button className="btn btn-ghost" onClick={()=>bulk(a=>{ a.who='tyler'; })}>Assign to me</button>
+          <button className="btn btn-ghost" onClick={()=>bulk(a=>{ a.state='snoozed'; })}>Snooze</button>
+          <select aria-label="Dismiss selected" defaultValue="" style={sdSel} onChange={e=>{ const r=e.target.value; if(r) bulk(a=>{ a.state='dismissed'; a.isNew=false; a.outcome='Dismissed · '+r.toLowerCase(); }); }}><option value="">Dismiss…</option>{SD_T8_DISMISS.map(x=><option key={x}>{x}</option>)}</select></div>}
+        <div role="row" style={{display:'grid',gridTemplateColumns:cols,gap:'var(--space-3)',padding:'var(--space-2) var(--space-4)',fontSize:'var(--text-xs)',color:'var(--secondary-foreground)',borderBottom:'1px solid var(--border)'}}>
+          <span></span><span>Severity</span><span>Alert</span><span>Asset</span><span>Assigned</span><span>Status</span></div>
+        {groups.map(([g,l])=><React.Fragment key={g||'all'}>
+          {g && <div className="eyebrow" style={{padding:'var(--space-2) var(--space-4)',background:'var(--background)'}}>{g} · {l.length}</div>}
+          {l.map(a=><div key={a.id} role="row" aria-selected={sel===a.id} onClick={()=>setSel(a.id)} onDoubleClick={()=>onWork(a)}
+            style={{display:'grid',gridTemplateColumns:cols,gap:'var(--space-3)',alignItems:'center',padding:'var(--space-2-5) var(--space-4)',borderBottom:'1px solid var(--border)',cursor:'pointer',background:sel===a.id?'var(--accent-subtle)':work===a.id?'#F8FAFF':'#fff'}}>
+            <input type="checkbox" aria-label={'Select '+a.title} checked={chk.includes(a.id)} onClick={e=>e.stopPropagation()} onChange={()=>setChk(c=>c.includes(a.id)?c.filter(x=>x!==a.id):[...c,a.id])}/>
+            <span><SdSev s={a.sev}/></span>
+            <button style={{...btnLink,textAlign:'left',minWidth:0}} onClick={e=>{ e.stopPropagation(); setSel(a.id); }}><span style={{display:'block',color:'var(--foreground)',fontWeight:a.isNew?600:400,fontSize:'var(--text-sm)'}}>{a.title}</span>
+              <span className="muted" style={{fontSize:'var(--text-xs)'}}>{a.when} · {a.rule}{a.outcome?' · '+a.outcome:''}</span></button>
+            <span style={{fontSize:'var(--text-sm)'}}>{a.asset}</span>
+            <span style={{display:'flex',alignItems:'center',gap:6,fontSize:'var(--text-sm)'}}>{a.who?<React.Fragment><Avatar id={a.who} size={20}/>{PEOPLE[a.who].name.split(' ')[0]}</React.Fragment>:<span className="muted">Nobody</span>}</span>
+            <span><SdT8Status a={a}/></span>
+          </div>)}
+        </React.Fragment>)}
+        {!list.length && <div className="muted" style={{padding:'var(--space-5) var(--space-4)',fontSize:'var(--text-sm)'}}>{f==='mine'?'Nothing assigned to you. Pick one from Open.':'Nothing here.'}</div>}
+      </section>
+      <section className="card" style={{padding:0,overflow:'hidden'}} aria-label="Alert rules">
+        <div style={{display:'flex',alignItems:'center',padding:'var(--space-3) var(--space-4)',borderBottom:'1px solid var(--border)'}}><b style={{flex:1}}>Alert rules</b><span className="muted" style={{fontSize:'var(--text-xs)',marginRight:'var(--space-3)'}}>Last 30 days. Dismissals with a reason count against a rule.</span>
+          <button className="btn btn-ghost" onClick={()=>onRule(null)}><Icon name="plus" size={14}/>New rule</button></div>
+        {SD_MW.rules.telemetry.map(r=>{ const h=SD_T8_HEALTH[r[0]]||[0,0], noisy=h[0]>=4&&h[1]/h[0]>=.5;
+          return <div key={r[0]} style={{display:'grid',gridTemplateColumns:'28px minmax(0,1fr) 80px 160px 64px',gap:'var(--space-3)',alignItems:'center',padding:'var(--space-2) var(--space-4)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)'}}>
+            <input type="checkbox" aria-label={'Rule on: '+r[0]} checked={r[1]} onChange={()=>{ r[1]=!r[1]; sdEmit(); }}/>
+            <span style={{opacity:r[1]?1:.5}}>{r[0]}</span>
+            <span className="muted">{h[0]?h[0]+' fired':'New'}</span>
+            <span>{h[1]?<span style={{color:noisy?'var(--warning-foreground)':'var(--secondary-foreground)',fontWeight:noisy?600:400}}>{h[1]} dismissed{noisy?' · noisy':''}</span>:<span className="muted">None dismissed</span>}</span>
+            <button className="btn btn-ghost" onClick={()=>onRule(all.find(a=>a.rule===r[0])||{rule:r[0], asset:null})}>Tune</button></div>; })}
+      </section>
+    </div>
+    <aside className="card" aria-label={S?'Alert preview':'How to use this workspace'} style={{width:360,flex:'none',padding:'var(--space-4)',display:'flex',flexDirection:'column',gap:'var(--space-3)',position:'sticky',top:'var(--space-4)'}}>
+      {!S ? <React.Fragment>
+        <b style={{fontSize:'var(--text-md)'}}>How this workspace works</b>
+        {[['1','Pick an alert','Highest severity first. Assign it to yourself or a teammate.'],['2','Work it','Start working opens the right tool: the map, the timeline, areas, meetings. A bar at the top keeps the alert in view.'],['3','Close it','Label it, write an assessment, add it to an investigation or dismiss it with a reason. Then take the next one.']].map(([n,t,d])=>
+          <div key={n} style={{display:'flex',gap:'var(--space-3)'}}><span style={{width:24,height:24,borderRadius:12,background:'var(--accent-subtle)',color:'var(--accent)',display:'flex',alignItems:'center',justifyContent:'center',fontWeight:700,flex:'none',fontSize:'var(--text-sm)'}}>{n}</span><span style={{fontSize:'var(--text-sm)'}}><b>{t}</b><br/><span className="muted">{d}</span></span></div>)}
+        <div className="muted" style={{fontSize:'var(--text-xs)'}}>The other tabs are the tools. You can open them any time to look around without an alert.</div>
+        {open.length>0 && <button className="btn btn-primary" onClick={()=>onWork(sdT8Order(open.filter(a=>a.who==='tyler'||!a.who))[0]||sdT8Order(open)[0])}>Start with the top alert</button>}
+      </React.Fragment> : <React.Fragment>
+        <div style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}><SdSev s={S.sev}/><SdT8Status a={S}/><span style={{flex:1}}></span><button className="btn btn-ghost btn-icon" aria-label="Close preview" onClick={()=>setSel(null)}><Icon name="x" size={14}/></button></div>
+        <b style={{fontSize:'var(--text-md)'}}>{S.title}</b>
+        <span className="muted" style={{fontSize:'var(--text-sm)'}}>{S.asset} · {S.when}</span>
+        {S.outcome && <div style={{fontSize:'var(--text-sm)',padding:'var(--space-2)',borderRadius:8,background:'var(--background)'}}><b>{S.state==='done'?'Closed':'Dismissed'}</b> by {PEOPLE[S.who||'tyler'].name}: {S.outcome}</div>}
+        {Q.why && <div><div className="eyebrow">Why it fired</div><div style={{fontSize:'var(--text-sm)'}}>{Q.why} <span className="muted">Rule: {S.rule}</span></div></div>}
+        {Q.ctx && <div><div className="eyebrow">Already known</div>{Q.ctx.map(c=><div key={c} style={{fontSize:'var(--text-sm)',display:'flex',gap:6}}><Icon name="chevron-right" size={14} style={{marginTop:3,color:'var(--muted-foreground)'}}/>{c}</div>)}</div>}
+        {Q.next && <div style={{fontSize:'var(--text-sm)',padding:'var(--space-2) var(--space-2-5)',borderRadius:8,background:'var(--accent-subtle)',color:'var(--accent)'}}><b>Suggested first step: </b>{Q.next}</div>}
+        {S.state!=='done'&&S.state!=='dismissed' ? <React.Fragment>
+          <button className="btn btn-primary" onClick={()=>onWork(S)}>{work===S.id?'Back to working on it':'Start working'}<Icon name="arrow_right" size={14}/></button>
+          <div style={{display:'flex',gap:'var(--space-2)',flexWrap:'wrap',alignItems:'center'}}>
+            <select aria-label="Assign alert" value={S.who||''} onChange={e=>{ S.who=e.target.value||null; sdEmit(); }} style={sdSel}><option value="">Nobody</option>{['tyler','maya','diego'].map(p=><option key={p} value={p}>{PEOPLE[p].name}</option>)}</select>
+            <button className="btn btn-ghost" onClick={()=>{ S.state=S.state==='snoozed'?null:'snoozed'; sdEmit(); window.__flash&&window.__flash(S.state?'Snoozed until tomorrow':'Back in the queue'); }}>{S.state==='snoozed'?'Unsnooze':'Snooze'}</button>
+            <select aria-label="Dismiss alert" defaultValue="" style={sdSel} onChange={e=>{ const r=e.target.value; if(!r) return; S.state='dismissed'; S.isNew=false; S.outcome='Dismissed · '+r.toLowerCase(); setSel(null); sdEmit(); window.__flash&&window.__flash('Dismissed · counted against “'+S.rule+'”'); }}><option value="">Dismiss…</option>{SD_T8_DISMISS.map(x=><option key={x}>{x}</option>)}</select>
+          </div></React.Fragment>
+          : <button className="btn btn-ghost" style={{alignSelf:'flex-start'}} onClick={()=>{ S.state=null; S.outcome=null; sdEmit(); }}>Reopen</button>}
+      </React.Fragment>}
+    </aside>
+  </div>;
+}
+
+// ======================= WORKING ON AN ALERT =======================
+function SdTelWorkBar({a, onQueue, onNext, onClose, onAssess, nextUp}){
+  const Q=SD_T8_Q[a.id]||{};
+  return <div role="status" aria-label="Working on" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2-5) var(--space-5)',background:'var(--accent-subtle)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)',flexWrap:'wrap'}}>
+    <button className="btn btn-ghost" onClick={onQueue}><Icon name="chevron-left" size={14}/>Queue</button>
+    <SdSev s={a.sev}/>
+    <span style={{flex:1,minWidth:260}}><b>{a.title}</b>{Q.next && <span className="muted"> · Next step: {Q.next}</span>}</span>
+    <span className="eyebrow" style={{marginRight:2}}>Close it</span>
+    <button className="btn btn-secondary" onClick={onAssess}>Write assessment</button>
+    <select aria-label="Mark done" defaultValue="" style={sdSel} onChange={e=>{ const r=e.target.value; if(r) onClose('done', r); }}><option value="">Done because…</option>{SD_T8_DONE.map(x=><option key={x}>{x}</option>)}</select>
+    <select aria-label="Dismiss alert" defaultValue="" style={sdSel} onChange={e=>{ const r=e.target.value; if(r) onClose('dismissed', r); }}><option value="">Dismiss…</option>{SD_T8_DISMISS.map(x=><option key={x}>{x}</option>)}</select>
+    {nextUp && <button className="btn btn-ghost" onClick={onNext} title={'Next: '+nextUp.title}>Skip to next<Icon name="chevron-right" size={14}/></button>}
+  </div>;
+}
+
+// ======================= VIEWS MENU =======================
+function SdTelViewsMenu({apply, cur}){
+  useSdTick();
+  const [open,setOpen]=React.useState(false);
+  return <div style={{position:'relative',marginLeft:'auto'}}>
+    <button className="btn btn-ghost" aria-expanded={open} onClick={()=>setOpen(o=>!o)}><Icon name="bookmark-outline" size={14}/>Views<Icon name="chevron-down" size={14}/></button>
+    {open && <React.Fragment><div onClick={()=>setOpen(false)} style={{position:'fixed',inset:0,zIndex:40}}></div>
+      <div role="menu" className="card" style={{position:'absolute',right:0,top:'calc(100% + 4px)',zIndex:41,width:280,padding:'var(--space-2)',display:'flex',flexDirection:'column',gap:2,boxShadow:'0 8px 24px rgba(15,23,42,.14)'}}>
+        <div className="eyebrow" style={{padding:'var(--space-1) var(--space-2)'}}>Saved views</div>
+        {SD_MW.views.telemetry.map(v=><button key={v.name} role="menuitem" onClick={()=>{ apply(v.go); setOpen(false); }} style={{...btnLink,textAlign:'left',padding:'var(--space-1-5) var(--space-2)',borderRadius:6,color:'var(--foreground)',fontSize:'var(--text-sm)'}}>{v.name}</button>)}
+        <button role="menuitem" onClick={()=>{ const n=SD_MW.views.telemetry.length-3; SD_MW.views.telemetry.push({name:'My view '+n, go:{...cur}}); sdEmit(); setOpen(false); window.__flash&&window.__flash('Saved as “My view '+n+'”'); }} style={{...btnLink,textAlign:'left',padding:'var(--space-1-5) var(--space-2)',fontSize:'var(--text-sm)',display:'flex',gap:6,alignItems:'center'}}><Icon name="plus" size={14}/>Save current view</button>
+        <div className="eyebrow" style={{padding:'var(--space-2) var(--space-2) var(--space-1)',borderTop:'1px solid var(--border)',marginTop:'var(--space-1)'}}>Show tabs</div>
+        {SD_MW.tabs.telemetry.map(([id,l])=><label key={id} style={{display:'flex',gap:'var(--space-2)',fontSize:'var(--text-sm)',padding:'2px var(--space-2)'}}><input type="checkbox" checked={!SD_MW.hidden.telemetry.includes(id)} onChange={()=>{ const h=SD_MW.hidden.telemetry; const i=h.indexOf(id); i>=0?h.splice(i,1):h.push(id); sdEmit(); }}/>{l}</label>)}
+      </div></React.Fragment>}
+  </div>;
+}
+
 // ======================= THE WORKSPACE =======================
 function SdTelWorkspace8({setPage}){
   useSdTick();
-  const [tab,setTab]=React.useState('map');
+  const [tab,setTab]=React.useState('queue');
+  const [sel,setSel]=React.useState(()=>{ const id=window.__sdAlertFocus; window.__sdAlertFocus=null; return id||null; });
+  const [work,setWork]=React.useState(null);
   const [rule,setRule]=React.useState(undefined);
   const [assess,setAssess]=React.useState(null);
-  const apply=g=>{ if(g.ep) SD_TEL.ep=g.ep; if(g.sel) SD_T8.sel=g.sel; g.tab&&setTab(g.tab); sdEmit(); };
-  const n=(l)=>l?String(l):null;
-  const opts=[['map','Map & playback'],['timeline','Timeline'],['areas','Areas',null,n(SD_T8.areas.length)],['meet','Meetings',null,n(SD_T8.meetings.filter(m=>!SD_T8.labels[m.id]).length)],['anom','Anomalies',null,n(SD_TEL_ANOM.filter(a=>a.tone!=='muted'&&!SD_T8.labels[a.id]).length)],['pol','Pattern of life'],['fusion','Fusion',null,n(SD_TEL_FUSION.filter(u=>!SD_TEL.fusion[u.id]).length)],['src','Sources & quality']];
+  const apply=g=>{ if(g.ep) SD_TEL.ep=g.ep; if(g.sel) SD_T8.sel=g.sel; g.tab&&setTab(g.tab); sdEmit(); window.scrollTo({top:0}); };
+  const W=SD_MW.alerts.telemetry.find(a=>a.id===work);
+  const nextAfter=a=>{ const l=sdT8Order(sdT8Open().filter(x=>x.id!==(a&&a.id)&&(x.who==='tyler'||!x.who))); return l[0]||null; };
+  const onWork=a=>{ if(!a) return; a.state='progress'; if(!a.who) a.who='tyler'; a.isNew=false; setWork(a.id); setSel(a.id); apply(a.go||{tab:'map'}); };
+  const close=(state,why)=>{ const a=W; if(!a) return; a.state=state; a.outcome=(state==='dismissed'?'Dismissed · ':'')+why; const nx=nextAfter(a); setWork(null); setSel(nx&&nx.id); setTab('queue'); sdEmit(); window.scrollTo({top:0});
+    window.__flash&&window.__flash((state==='done'?'Closed':'Dismissed')+(nx?' · next up: '+nx.title:' · your queue is clear')); };
+  const n=l=>l?String(l):null;
+  const opts=[['queue','Queue','inbox-outline',n(sdT8Open().length)],['map','Map & playback'],['timeline','Timeline'],['areas','Areas',null,n(SD_T8.areas.length)],['meet','Meetings',null,n(SD_T8.meetings.filter(m=>!SD_T8.labels[m.id]).length)],['anom','Anomalies',null,n(SD_TEL_ANOM.filter(a=>a.tone!=='muted'&&!SD_T8.labels[a.id]).length)],['pol','Pattern of life'],['fusion','Fusion',null,n(SD_TEL_FUSION.filter(u=>!SD_TEL.fusion[u.id]).length)],['src','Sources & quality']];
+  const shown=[opts[0],...sdTabsFor('telemetry','workspace',opts.slice(1))];
   return <div>
     <PageHeader title="Telemetry" setPage={setPage} wide crumbs={[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
       action={<React.Fragment><span className="muted" style={{fontSize:'var(--text-sm)',display:'flex',alignItems:'center',gap:6}}><Avatar id="maya" size={20}/>Maya O. on shift</span>
         <button className="btn btn-secondary" onClick={()=>setRule(null)}><Icon name="bell-plus-outline" size={14}/>New rule</button></React.Fragment>}/>
-    <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
-      <SegControl variant="underline" tabs label="Telemetry" value={tab} onChange={setTab} options={sdTabsFor('telemetry','workspace',opts)}/>
+    <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45,display:'flex',alignItems:'center'}}>
+      <SegControl variant="underline" tabs label="Telemetry" value={tab} onChange={t=>{ setTab(t); window.scrollTo({top:0}); }} options={shown}/>
+      {tab!=='queue' && <SdTelViewsMenu apply={apply} cur={{tab, ep:SD_TEL.ep}}/>}
     </div>
-    <SdMonitorFrame ws="telemetry" mode="workspace" cur={{tab, ep:SD_TEL.ep}} apply={apply} onNewRule={a=>setRule(a)}
-      extra={fa=><React.Fragment><button className="btn btn-secondary" onClick={()=>setAssess(sdT8Subject(fa))}>Write assessment</button>
-        <button className="btn btn-secondary" onClick={()=>sdStartDraft({name:'Draft · '+fa.title, item:{kind:'track', title:fa.title+' · '+fa.when, source:'Alert · '+fa.rule, t:null, preview:'From the Telemetry workspace.'}})}><Icon name="plus" size={14}/>Start a draft</button></React.Fragment>}>
-      <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
-        {tab==='map' && <SdTelPlayback key={SD_TEL.ep||'flight'}/>}
-        {tab==='timeline' && <SdTelTimeline key={SD_T8.sel||'x'}/>}
-        {tab==='areas' && <SdTelAreas/>}
-        {tab==='meet' && <SdTelMeetings onAssess={setAssess}/>}
-        {tab==='anom' && <SdTelAnoms8 onAssess={setAssess}/>}
-        {tab==='pol' && <SdTelPattern/>}
-        {tab==='fusion' && <SdTelFusion/>}
-        {tab==='src' && <SdTelSources/>}
-      </div>
-    </SdMonitorFrame>
+    {W && tab!=='queue' && <SdTelWorkBar a={W} nextUp={nextAfter(W)} onQueue={()=>{ setSel(W.id); setTab('queue'); }} onNext={()=>onWork(nextAfter(W))} onClose={close} onAssess={()=>setAssess(sdT8Subject(W))}/>}
+    {W && tab==='queue' && <div role="status" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-5)',background:'var(--accent-subtle)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)'}}>
+      <span style={{flex:1}}>You’re working on <b>{W.title}</b></span><button className="btn btn-ghost" onClick={()=>apply(W.go)}>Resume<Icon name="arrow_right" size={14}/></button></div>}
+    <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
+      {tab==='queue' && <SdTelQueue sel={sel} setSel={setSel} onWork={onWork} onRule={a=>setRule(a)} work={work}/>}
+      {tab==='map' && <SdTelPlayback key={SD_TEL.ep||'flight'}/>}
+      {tab==='timeline' && <SdTelTimeline key={SD_T8.sel||'x'}/>}
+      {tab==='areas' && <SdTelAreas/>}
+      {tab==='meet' && <SdTelMeetings onAssess={setAssess}/>}
+      {tab==='anom' && <SdTelAnoms8 onAssess={setAssess}/>}
+      {tab==='pol' && <SdTelPattern/>}
+      {tab==='fusion' && <SdTelFusion/>}
+      {tab==='src' && <SdTelSources/>}
+    </div>
     {rule!==undefined && <SdRuleDialog from={rule} onClose={()=>setRule(undefined)}/>}
-    {assess && <SdTelAssessDialog subj={assess} onClose={()=>setAssess(null)}/>}
+    {assess && <SdTelAssessDialog subj={assess} onClose={()=>setAssess(null)} onSent={to=>{ if(W) close('done','Assessment sent to '+to); }}/>}
   </div>;
 }
 
-Object.assign(window, { SD_T8, SdTelWorkspace8, SdTelTimeline, SdTelAreas, SdTelMeetings, SdTelAnoms8, SdTelDecide, SdRuleDialog, SdTelAssessDialog });
+Object.assign(window, { SD_T8, SdTelWorkspace8, SdTelQueue, SdTelWorkBar, SdTelTimeline, SdTelAreas, SdTelMeetings, SdTelAnoms8, SdTelDecide, SdRuleDialog, SdTelAssessDialog });
