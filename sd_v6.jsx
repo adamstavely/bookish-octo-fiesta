@@ -319,6 +319,7 @@ function TelemetryWorkspace({setPage}){
   useSdTick();
   const [tab,setTab]=React.useState('map');
   const [mode]=React.useState(sdTakeWsMode);
+  if(SD_V8() && mode==='workspace') return <SdTelWorkspace8 setPage={setPage}/>;
   return (
     <div>
       <PageHeader title={sdIsViewer(mode)?'Track viewer':'Telemetry'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:'Tracks'}]:[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
