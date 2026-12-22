@@ -96897,11 +96897,61 @@ function TravelWorkspace({
   setPage
 }) {
   useSdTick();
-  var [tab, setTab] = React.useState('itinerary');
   var [mode] = React.useState(sdTakeWsMode);
+  var [tab, setTab] = React.useState(() => SD_V8() && mode === 'workspace' ? 'queue' : 'itinerary');
   var [who, setWho] = React.useState('sbj');
   var pending = SD_TR_MATCH.filter(m => !SD_TR.matches[m.frag]).length;
   var newAlerts = SD_TR.watches.reduce((s, w) => s + w.alerts.filter(a => a.isNew).length, 0);
+  if (SD_V8() && mode === 'workspace') return React.createElement(SdQueueShell, {
+    ws: "travel",
+    setPage: setPage,
+    tab: tab,
+    setTab: setTab,
+    apply: g => {
+      g.tab && setTab(g.tab);
+      g.who && setWho(g.who);
+    },
+    cur: {
+      tab,
+      who
+    },
+    tools: [['itinerary', 'Itinerary'], ['match', 'Name matching', null, pending ? String(pending) : null], ['co', 'Co-travellers'], ['watch', 'Watches']],
+    above: React.createElement(SdScopeBar, {
+      scope: SD_TR.scope,
+      onClear: () => {
+        SD_TR.scope = null;
+        sdEmit();
+      }
+    }),
+    action: React.createElement("label", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'var(--space-1-5)',
+        fontSize: 'var(--text-sm)',
+        color: 'var(--secondary-foreground)'
+      }
+    }, "Person", React.createElement("select", {
+      value: who,
+      onChange: e => setWho(e.target.value),
+      style: {
+        height: 32,
+        borderRadius: 8,
+        border: '1px solid var(--border-strong)',
+        padding: '0 var(--space-2)',
+        fontFamily: 'inherit',
+        fontSize: 'var(--text-sm)',
+        background: '#fff'
+      }
+    }, Object.entries(SD_TR_PEOPLE).map(([k, p]) => React.createElement("option", {
+      key: k,
+      value: k
+    }, p.name))))
+  }, () => React.createElement(React.Fragment, null, tab === 'itinerary' && React.createElement(SdItinerary, {
+    who: who
+  }), tab === 'match' && React.createElement(SdNameMatch, null), tab === 'co' && React.createElement(SdCoTravel, {
+    who: who
+  }), tab === 'watch' && React.createElement(SdWatches, null)));
   return React.createElement("div", null, React.createElement(PageHeader, {
     title: sdIsViewer(mode) ? 'Itinerary viewer' : 'Travel',
     setPage: setPage,
@@ -102188,7 +102238,7 @@ function FinanceMonitor({
 }) {
   useSdTick();
   var [mode] = React.useState(sdTakeWsMode);
-  var [tab, setTab] = React.useState('records');
+  var [tab, setTab] = React.useState(() => SD_V8() && mode === 'workspace' ? 'queue' : 'records');
   var [filter, setFilter] = React.useState('all');
   var [focus, setFocus] = React.useState(null);
   var recs = SD_TX.filter(SD_FIN_FILTER[filter].test);
@@ -102198,81 +102248,7 @@ function FinanceMonitor({
     borderBottom: '1px solid var(--border)',
     whiteSpace: 'nowrap'
   };
-  return React.createElement("div", null, React.createElement(PageHeader, {
-    title: sdIsViewer(mode) ? 'Account viewer' : 'Finance',
-    setPage: setPage,
-    wide: true,
-    crumbs: sdIsViewer(mode) ? [{
-      label: 'Explore',
-      page: 'explore'
-    }, {
-      label: 'Transactions'
-    }] : [{
-      label: 'Workspaces',
-      page: 'workspaces'
-    }, {
-      label: 'Finance'
-    }],
-    action: React.createElement("label", {
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: 'var(--space-1-5)',
-        fontSize: 'var(--text-sm)',
-        color: 'var(--secondary-foreground)'
-      }
-    }, "Showing", React.createElement("select", {
-      value: filter,
-      onChange: e => setFilter(e.target.value),
-      style: {
-        height: 32,
-        borderRadius: 8,
-        border: '1px solid var(--border-strong)',
-        padding: '0 var(--space-2)',
-        fontFamily: 'inherit',
-        fontSize: 'var(--text-sm)',
-        background: '#fff'
-      }
-    }, Object.entries(SD_FIN_FILTER).map(([k, f]) => React.createElement("option", {
-      key: k,
-      value: k
-    }, f.label))))
-  }), React.createElement("div", {
-    className: "seg-host",
-    style: {
-      flex: 'none',
-      padding: '0 var(--space-5)',
-      borderBottom: '1px solid var(--border)',
-      background: '#fff',
-      height: 45
-    }
-  }, React.createElement(SegControl, {
-    variant: "underline",
-    tabs: true,
-    label: "Finance",
-    value: tab,
-    onChange: setTab,
-    options: sdTabsFor('finmon', mode, SD_MW.tabs.finmon)
-  })), React.createElement(SdMonitorFrame, {
-    ws: "finmon",
-    mode: mode,
-    cur: {
-      tab,
-      filter
-    },
-    apply: g => {
-      g.tab && setTab(g.tab);
-      setFilter(g.filter || 'all');
-    }
-  }, React.createElement("div", {
-    className: "page",
-    style: {
-      paddingTop: 'var(--space-5)',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 'var(--space-4)'
-    }
-  }, tab === 'records' && React.createElement("div", {
+  var body = React.createElement(React.Fragment, null, tab === 'records' && React.createElement("div", {
     className: "card",
     style: {
       padding: 0,
@@ -102347,7 +102323,122 @@ function FinanceMonitor({
     recs: recs,
     focus: focus,
     setFocus: setFocus
-  }))));
+  }));
+  var showing = React.createElement("label", {
+    style: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 'var(--space-1-5)',
+      fontSize: 'var(--text-sm)',
+      color: 'var(--secondary-foreground)'
+    }
+  }, "Showing", React.createElement("select", {
+    value: filter,
+    onChange: e => setFilter(e.target.value),
+    style: {
+      height: 32,
+      borderRadius: 8,
+      border: '1px solid var(--border-strong)',
+      padding: '0 var(--space-2)',
+      fontFamily: 'inherit',
+      fontSize: 'var(--text-sm)',
+      background: '#fff'
+    }
+  }, Object.entries(SD_FIN_FILTER).map(([k, f]) => React.createElement("option", {
+    key: k,
+    value: k
+  }, f.label))));
+  if (SD_V8() && mode === 'workspace') return React.createElement(SdQueueShell, {
+    ws: "finmon",
+    setPage: setPage,
+    tab: tab,
+    setTab: setTab,
+    tools: SD_MW.tabs.finmon,
+    apply: g => {
+      g.tab && setTab(g.tab);
+      setFilter(g.filter || 'all');
+    },
+    cur: {
+      tab,
+      filter
+    },
+    action: showing
+  }, () => body);
+  return React.createElement("div", null, React.createElement(PageHeader, {
+    title: sdIsViewer(mode) ? 'Account viewer' : 'Finance',
+    setPage: setPage,
+    wide: true,
+    crumbs: sdIsViewer(mode) ? [{
+      label: 'Explore',
+      page: 'explore'
+    }, {
+      label: 'Transactions'
+    }] : [{
+      label: 'Workspaces',
+      page: 'workspaces'
+    }, {
+      label: 'Finance'
+    }],
+    action: React.createElement("label", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'var(--space-1-5)',
+        fontSize: 'var(--text-sm)',
+        color: 'var(--secondary-foreground)'
+      }
+    }, "Showing", React.createElement("select", {
+      value: filter,
+      onChange: e => setFilter(e.target.value),
+      style: {
+        height: 32,
+        borderRadius: 8,
+        border: '1px solid var(--border-strong)',
+        padding: '0 var(--space-2)',
+        fontFamily: 'inherit',
+        fontSize: 'var(--text-sm)',
+        background: '#fff'
+      }
+    }, Object.entries(SD_FIN_FILTER).map(([k, f]) => React.createElement("option", {
+      key: k,
+      value: k
+    }, f.label))))
+  }), React.createElement("div", {
+    className: "seg-host",
+    style: {
+      flex: 'none',
+      padding: '0 var(--space-5)',
+      borderBottom: '1px solid var(--border)',
+      background: '#fff',
+      height: 45
+    }
+  }, React.createElement(SegControl, {
+    variant: "underline",
+    tabs: true,
+    label: "Finance",
+    value: tab,
+    onChange: setTab,
+    options: sdTabsFor('finmon', mode, SD_MW.tabs.finmon)
+  })), React.createElement(SdMonitorFrame, {
+    ws: "finmon",
+    mode: mode,
+    cur: {
+      tab,
+      filter
+    },
+    apply: g => {
+      g.tab && setTab(g.tab);
+      setFilter(g.filter || 'all');
+    }
+  }, React.createElement("div", {
+    className: "page",
+    style: {
+      paddingTop: 'var(--space-5)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 'var(--space-4)'
+    }
+  }, body)));
 }
 function SdAlertHome({
   setPage
@@ -102705,7 +102796,9 @@ var SD_T8_KYR = {
   title: 'KYRENIA STAR switched off AIS to meet a vessel at sea',
   when: '14–15 May',
   text: 'KYRENIA STAR switched off AIS at 22:10 on 14 May, 19 minutes after the wire instructions were emailed, in an area where 2% of vessels lose AIS. Satellite radar shows it stopped 0.3 nm from a vessel that never broadcast AIS, for 38 minutes from 00:40. It reappeared off Cape Gata at 04:20. The €240,000 transfer to Limassol acct ••4471 was made at 09:12 the same morning.',
-  ev: ['AIS track, KYRENIA STAR', 'Satellite radar contact S-0515-02', 'Wire instructions email, 14 May 21:51', '€240,000 transfer, 15 May 09:12']
+  ev: ['AIS track, KYRENIA STAR', 'Satellite radar contact S-0515-02', 'Wire instructions email, 14 May 21:51', '€240,000 transfer, 15 May 09:12'],
+  ent: 'kyrenia',
+  reqs: ['REQ-2057', 'REQ-2041']
 };
 function sdT8Subject(x) {
   if (x && (x.asset === 'KYRENIA STAR' || x.a === 'KYRENIA STAR' || x.track === 'TK4') && !/MARIA K|entered/.test((x.b || '') + (x.title || ''))) return SD_T8_KYR;
@@ -102713,13 +102806,17 @@ function sdT8Subject(x) {
     title: x.a + ' and ' + x.b + ' at ' + x.where,
     when: sdWhen(x.t),
     text: x.a + ' and ' + x.b + ' were ' + x.dist.toLowerCase() + ' apart at ' + x.where + ' for ' + x.dur + ', from ' + sdWhen(x.t) + '. ' + x.why.join('. ') + '.',
-    ev: ['Track, ' + x.a, x.bsrc]
+    ev: ['Track, ' + x.a, x.bsrc],
+    ent: 'kyrenia',
+    reqs: ['REQ-2057', 'REQ-2041']
   };
   return {
     title: x.title,
     when: x.when || '',
     text: x.title + (x.when ? ' (' + x.when + ')' : '') + '. ' + (x.detail || ''),
-    ev: [x.rule || x.src || 'Telemetry']
+    ev: [x.rule || x.src || 'Telemetry'],
+    ent: 'kyrenia',
+    reqs: ['REQ-2057', 'REQ-2041']
   };
 }
 var SD_T8_OUT = {
@@ -102835,12 +102932,42 @@ function SdTelDecide({
     }
   }, "Save"));
 }
+var SD_Q_ENT = {
+  'Marcus A. Delacroix': 'sbj',
+  'Richard Hale': 'hale',
+  'Julien Martel': 'mer',
+  'Limassol acct ••4471': 'kyr',
+  'Helios Holdings Ltd': 'hale',
+  'Kyrenia Marine Ltd': 'kyrenia',
+  'Banque Léman': 'leman',
+  'Vasquez Trading FZE': 'vasquez',
+  '9H-VJX': 'kyrenia',
+  'KYRENIA STAR': 'kyrenia'
+};
+function sdQReqsFor(ent) {
+  var l = SD_REQS.filter(r => r.assess.some(a => a.ent === ent)).map(r => r.id);
+  return l.length ? l : ['REQ-2041'];
+}
+function sdQSubject(ws, a) {
+  var Q = SD_Q_INFO[a.id] || {},
+    ent = SD_Q_ENT[a.asset] || 'sbj';
+  return {
+    title: a.title,
+    when: a.when,
+    ent,
+    reqs: sdQReqsFor(ent),
+    text: a.title + ' (' + a.when + '). ' + (Q.why || '') + ((Q.ctx || []).length ? ' ' + Q.ctx.join('. ') + '.' : ''),
+    ev: ['Alert · ' + a.rule, ...(Q.ctx || [])]
+  };
+}
 function SdTelAssessDialog({
   subj,
   onClose,
   onSent
 }) {
-  var [to, setTo] = React.useState('REQ-2057');
+  var ent = subj.ent || 'kyrenia',
+    reqs = subj.reqs || sdQReqsFor(ent);
+  var [to, setTo] = React.useState(reqs[0]);
   var [conf, setConf] = React.useState('Likely');
   var [text, setText] = React.useState(subj.text);
   var [ev, setEv] = React.useState(subj.ev);
@@ -102927,7 +103054,7 @@ function SdTelAssessDialog({
       ...field,
       height: 32
     }
-  }, ['REQ-2057', 'REQ-2041'].map(r => React.createElement("option", {
+  }, reqs.map(r => React.createElement("option", {
     key: r,
     value: r
   }, r, " \xB7 ", PEOPLE[sdReq(r).owner].name))))), React.createElement("div", {
@@ -102935,7 +103062,7 @@ function SdTelAssessDialog({
     style: {
       fontSize: 'var(--text-xs)'
     }
-  }, "It appears on the requirement under Kyrenia Marine Ltd, with its evidence, and stays linked to the tracks it rests on."), React.createElement("div", {
+  }, "It appears on the requirement under ", SD_ENT[ent].name, ", with its evidence, and stays linked to the records it rests on."), React.createElement("div", {
     style: {
       display: 'flex',
       justifyContent: 'flex-end',
@@ -102949,21 +103076,21 @@ function SdTelAssessDialog({
     disabled: !ev.length || !text.trim(),
     onClick: () => {
       var r = sdReq(to);
-      var a = r.assess.find(x => x.ent === 'kyrenia');
+      var a = r.assess.find(x => x.ent === ent);
       if (!a) {
         a = {
-          ent: 'kyrenia',
+          ent,
           conf,
-          access: 'Assessed from telemetry.',
+          access: 'Assessed from a workspace alert.',
           ev: [],
           packet: null
         };
         r.assess.push(a);
       }
-      a.ev.push('Telemetry assessment · ' + subj.title);
+      a.ev.push('Assessment · ' + subj.title);
       a.conf = conf;
       sdEmit();
-      window.__flash && window.__flash('Assessment sent to ' + to + ' · under Kyrenia Marine Ltd');
+      window.__flash && window.__flash('Assessment sent to ' + to + ' · under ' + SD_ENT[ent].name);
       onClose();
       onSent && onSent(to);
     }
@@ -102972,6 +103099,8 @@ function SdTelAssessDialog({
 var SD_T8_COND = {
   area: {
     label: 'enters an area',
+    fmt: (w, v) => w + ' enters ' + v,
+    re: /Area/,
     opts: () => SD_T8.areas.map(a => a.name),
     n: v => (SD_T8.areas.find(a => a.name === v) || {
       entries: 0
@@ -102979,6 +103108,7 @@ var SD_T8_COND = {
   },
   dark: {
     label: 'goes dark for more than',
+    re: /dark/,
     opts: () => ['1 h', '2 h', '4 h', '6 h'],
     n: v => ({
       '1 h': 23,
@@ -102989,6 +103119,7 @@ var SD_T8_COND = {
   },
   meet: {
     label: 'stops near another vessel within',
+    re: /Meeting/,
     opts: () => ['0.3 nm', '0.5 nm', '1 nm', '2 nm'],
     n: v => ({
       '0.3 nm': 1,
@@ -102998,7 +103129,8 @@ var SD_T8_COND = {
     })[v]
   },
   pay: {
-    label: 'lands within this long of a payment to ••4471',
+    label: 'lands near a payment to ••4471, within',
+    re: /payments/,
     opts: () => ['24 h', '48 h', '72 h'],
     n: v => ({
       '24 h': 2,
@@ -103013,52 +103145,164 @@ var SD_T8_WHO = {
   'Any Kyrenia-registered asset': 2,
   'Any vessel in the area': 12
 };
-function sdT8RuleFrom(a) {
-  if (!a) return {
-    who: 'KYRENIA STAR',
-    cond: 'dark',
-    val: '2 h'
+var SD_RULE_SPEC = {
+  telemetry: {
+    who: SD_T8_WHO,
+    cond: SD_T8_COND,
+    def: {
+      who: 'KYRENIA STAR',
+      cond: 'dark',
+      val: '2 h'
+    },
+    note: (c, v) => c === 'meet' && v !== '2 nm' ? 'Includes the 15 May meeting south of Limassol' + (SD_T8.labels.MT1 ? ', which you labelled “' + SD_T8.labels.MT1.label + '”' : '') + '.' : c === 'dark' && v !== '1 h' ? 'Includes KYRENIA STAR’s 6 h 10 min gap on 14–15 May.' : null
+  },
+  travel: {
+    who: {
+      'Marcus A. Delacroix': 1,
+      'Richard Hale': 1,
+      'Julien Martel': 1,
+      'Anyone on REQ-2041': 4
+    },
+    def: {
+      who: 'Marcus A. Delacroix',
+      cond: 'route',
+      val: 'Geneva → Larnaca'
+    },
+    cond: {
+      route: {
+        label: 'flies the route',
+        re: /route|Watch/,
+        opts: () => ['Lyon → Geneva', 'Geneva → Larnaca', 'Any route to Cyprus'],
+        n: v => ({
+          'Lyon → Geneva': 9,
+          'Geneva → Larnaca': 3,
+          'Any route to Cyprus': 5
+        })[v]
+      },
+      hotel: {
+        label: 'stays at a watched person’s hotel for at least',
+        re: /hotel|Co-travel/,
+        opts: () => ['1 night', '2 nights', '3 nights'],
+        n: v => ({
+          '1 night': 6,
+          '2 nights': 2,
+          '3 nights': 1
+        })[v]
+      },
+      border: {
+        label: 'crosses a border through',
+        re: /eGate|border/,
+        opts: () => ['An eGate', 'Any border post'],
+        n: v => ({
+          'An eGate': 4,
+          'Any border post': 11
+        })[v]
+      },
+      match: {
+        label: 'may match new records scoring above',
+        re: /matching/,
+        opts: () => ['0.7', '0.8', '0.9'],
+        n: v => ({
+          '0.7': 21,
+          '0.8': 7,
+          '0.9': 2
+        })[v]
+      }
+    },
+    note: (c, v) => c === 'route' && v !== 'Lyon → Geneva' ? 'Includes the 4 Jun eGate exit with no matching flight.' : c === 'match' && v === '0.7' ? 'At 0.7, about 2 in 3 matches were rejected last quarter.' : null
+  },
+  finmon: {
+    who: {
+      'Limassol acct ••4471': 1,
+      'Helios Holdings Ltd': 1,
+      'Kyrenia Marine Ltd': 1,
+      'Banque Léman': 1,
+      'Any watched account': 5
+    },
+    def: {
+      who: 'Limassol acct ••4471',
+      cond: 'over',
+      val: '€50,000'
+    },
+    cond: {
+      over: {
+        label: 'receives more than',
+        re: /Over/,
+        opts: () => ['€10,000', '€50,000', '€100,000'],
+        n: v => ({
+          '€10,000': 14,
+          '€50,000': 2,
+          '€100,000': 1
+        })[v]
+      },
+      under: {
+        label: 'sends transfers just under €10,000, in a week at least',
+        re: /under/,
+        opts: () => ['2', '3', '5'],
+        n: v => ({
+          '2': 9,
+          '3': 5,
+          '5': 2
+        })[v]
+      },
+      near: {
+        label: 'is paid near a Larnaca arrival, within',
+        re: /Larnaca/,
+        opts: () => ['24 h', '48 h', '72 h'],
+        n: v => ({
+          '24 h': 2,
+          '48 h': 4,
+          '72 h': 5
+        })[v]
+      },
+      vol: {
+        label: 'gets more than usual in a month, by',
+        re: /volume|Recurring/,
+        opts: () => ['50%', '100%', '200%'],
+        n: v => ({
+          '50%': 8,
+          '100%': 3,
+          '200%': 1
+        })[v]
+      }
+    },
+    note: (c, v) => c === 'over' && v !== '€100,000' ? 'Includes the €240,000 transfer on 15 May.' : c === 'near' ? 'Includes the €46,000 payment on 5 Jun.' : null
+  }
+};
+function sdRuleFrom(ws, a) {
+  var S = SD_RULE_SPEC[ws];
+  if (!a) return S.def;
+  var r = a.rule || '',
+    k = Object.keys(S.cond).find(k => S.cond[k].re.test(r));
+  if (!k) return {
+    ...S.def,
+    who: S.who[a.asset] ? a.asset : S.def.who
   };
-  var r = a.rule || '';
-  if (/dark/.test(r)) return {
-    who: a.asset,
-    cond: 'dark',
-    val: '2 h'
-  };
-  if (/Meeting/.test(r)) return {
-    who: a.asset,
-    cond: 'meet',
-    val: '0.5 nm'
-  };
-  if (/Area/.test(r)) return {
-    who: a.asset || 'KYRENIA STAR',
-    cond: 'area',
-    val: r.replace('Area · ', '')
-  };
-  if (/payments/.test(r)) return {
-    who: a.asset,
-    cond: 'pay',
-    val: '48 h'
-  };
+  var C = S.cond[k],
+    opts = C.opts(),
+    fromName = opts.find(o => r.includes(o));
   return {
-    who: a.asset || '9H-VJX',
-    cond: 'area',
-    val: 'Larnaca approach'
+    who: S.who[a.asset] ? a.asset : S.def.who,
+    cond: k,
+    val: fromName || opts[Math.min(1, opts.length - 1)]
   };
 }
 function SdRuleDialog({
+  ws = 'telemetry',
   from,
   onClose
 }) {
-  var init = sdT8RuleFrom(from);
-  var [who, setWho] = React.useState(SD_T8_WHO[init.who] ? init.who : '9H-VJX');
+  var S = SD_RULE_SPEC[ws],
+    init = sdRuleFrom(ws, from);
+  var [who, setWho] = React.useState(init.who);
   var [cond, setCond] = React.useState(init.cond);
   var [val, setVal] = React.useState(init.val);
-  var [notify, setNotify] = React.useState('Me and the telemetry team');
-  var C = SD_T8_COND[cond],
+  var team = 'Me and the ' + SD_MW.name[ws].toLowerCase() + ' team';
+  var [notify, setNotify] = React.useState(team);
+  var C = S.cond[cond],
     opts = C.opts(),
     v = opts.includes(val) ? val : opts[0];
-  var n = (C.n(v) || 0) * SD_T8_WHO[who];
+  var n = (C.n(v) || 0) * S.who[who];
   var tone = n <= 3 ? ['Quiet', 'var(--success-foreground)'] : n <= 12 ? ['Manageable', 'var(--accent)'] : ['Noisy: about ' + Math.round(n / 13) + ' a week', 'var(--warning-foreground)'];
   var marks = Array.from({
     length: Math.min(n, 90)
@@ -103069,9 +103313,11 @@ function SdRuleDialog({
     border: '1px solid var(--border-strong)',
     fontFamily: 'inherit',
     fontSize: 'var(--text-sm)',
-    background: '#fff'
+    background: '#fff',
+    width: 'auto'
   };
-  var name = who + ' ' + C.label.replace('this long', v).replace('more than', 'more than ' + v).replace('within', 'within ' + v).replace('an area', v);
+  var name = C.fmt ? C.fmt(who, v) : who + ' ' + C.label + ' ' + v;
+  var note = S.note && S.note(cond, v);
   return React.createElement(Dialog, {
     onClose: onClose,
     size: 640,
@@ -103102,17 +103348,17 @@ function SdRuleDialog({
     value: who,
     onChange: e => setWho(e.target.value),
     style: field
-  }, Object.keys(SD_T8_WHO).map(x => React.createElement("option", {
+  }, Object.keys(S.who).map(x => React.createElement("option", {
     key: x
   }, x))), React.createElement("select", {
     "aria-label": "Condition",
     value: cond,
     onChange: e => {
       setCond(e.target.value);
-      setVal(SD_T8_COND[e.target.value].opts()[0]);
+      setVal(S.cond[e.target.value].opts()[0]);
     },
     style: field
-  }, Object.entries(SD_T8_COND).map(([k, c]) => React.createElement("option", {
+  }, Object.entries(S.cond).map(([k, c]) => React.createElement("option", {
     key: k,
     value: k
   }, c.label))), React.createElement("select", {
@@ -103133,7 +103379,7 @@ function SdRuleDialog({
     value: notify,
     onChange: e => setNotify(e.target.value),
     style: field
-  }, ['Me', 'Me and the telemetry team', 'Me and the requirement owner'].map(x => React.createElement("option", {
+  }, ['Me', team, 'Me and the requirement owner'].map(x => React.createElement("option", {
     key: x
   }, x)))), React.createElement("div", {
     className: "card",
@@ -103204,15 +103450,11 @@ function SdRuleDialog({
       display: 'flex',
       justifyContent: 'space-between'
     }
-  }, React.createElement("span", null, "8 Mar"), React.createElement("span", null, "7 Apr"), React.createElement("span", null, "7 May"), React.createElement("span", null, "Today")), cond === 'meet' && v !== '2 nm' && React.createElement("div", {
+  }, React.createElement("span", null, "8 Mar"), React.createElement("span", null, "7 Apr"), React.createElement("span", null, "7 May"), React.createElement("span", null, "Today")), note && React.createElement("div", {
     style: {
       fontSize: 'var(--text-xs)'
     }
-  }, "Includes the 15 May meeting south of Limassol", SD_T8.labels.MT1 ? ', which you labelled “' + SD_T8.labels.MT1.label + '”' : '', "."), cond === 'dark' && v !== '1 h' && React.createElement("div", {
-    style: {
-      fontSize: 'var(--text-xs)'
-    }
-  }, "Includes KYRENIA STAR\u2019s 6 h 10 min gap on 14\u201315 May.")), React.createElement("div", {
+  }, note)), React.createElement("div", {
     className: "muted",
     style: {
       fontSize: 'var(--text-xs)'
@@ -103229,7 +103471,7 @@ function SdRuleDialog({
   }, "Cancel"), React.createElement("button", {
     className: "btn btn-primary",
     onClick: () => {
-      if (!from) SD_MW.rules.telemetry.push([name, true]);
+      if (!from) SD_MW.rules[ws].push([name, true]);
       sdEmit();
       window.__flash && window.__flash((from ? 'Rule updated' : 'Rule saved') + ' · about ' + n + ' alert' + (n === 1 ? '' : 's') + ' a quarter');
       onClose();
@@ -103961,7 +104203,7 @@ function SdTelAnoms8({
     }));
   }));
 }
-var SD_T8_Q = {
+var SD_Q_INFO = {
   AL1: {
     why: 'Watch on 9H-VJX: any departure.',
     ctx: ['Left 39 minutes after Delacroix passed the Geneva eGate (Travel)', '4 of its 5 Larnaca arrivals this year came within 48 h of a payment to ••4471'],
@@ -103991,6 +104233,56 @@ var SD_T8_Q = {
     why: 'A radar track may be the same aircraft as 9H-VJX.',
     ctx: ['96% match; it would fill a 38-minute ADS-B gap'],
     next: 'Merge the tracks or keep them separate.'
+  },
+  AT5: {
+    why: 'Watch on Marcus A. Delacroix: a new booking.',
+    ctx: ['Booked 4 hours after €46,000 went to Limassol acct ••4471 (Finance)', 'Paid with a card in Meridian’s name'],
+    next: 'Check the trip on his itinerary. 9H-VJX may fly the same day (Telemetry).'
+  },
+  AT1: {
+    why: 'Watch on Marcus A. Delacroix: any border crossing.',
+    ctx: ['No flight record matches: that carrier’s passenger data isn’t in our holdings', '9H-VJX left Geneva for Larnaca 39 minutes later (Telemetry)'],
+    next: 'Look at the gap in his itinerary, then at 9H-VJX in Telemetry.'
+  },
+  AT2: {
+    why: 'New travel records score above 0.8 against his name, date of birth or passport.',
+    ctx: ['One uses a passport number one digit off his', 'Two are on the Geneva → Larnaca route'],
+    next: 'Accept or reject each match in Name matching.'
+  },
+  AT3: {
+    why: 'Co-travel score with Delacroix went above 0.8.',
+    ctx: ['Third time at the same hotel this year', 'Hale is on REQ-2110 (Helios Holdings)'],
+    next: 'Compare their trips in Co-travellers.'
+  },
+  AT4: {
+    why: 'Watched route: Lyon → Geneva.',
+    ctx: ['Martel works for Meridian and flies this route most months'],
+    next: 'Usually routine. Check his itinerary and close it.'
+  },
+  AF4: {
+    why: 'Paid within 48 h of 9H-VJX landing at Larnaca (Telemetry).',
+    ctx: ['The 5th payment like this this year', 'Delacroix booked a flight home 4 hours later (Travel)'],
+    next: 'Filter to the Limassol account and look at its pattern, then write an assessment for REQ-2041.'
+  },
+  AF1: {
+    why: 'Over €50,000 to a watched account.',
+    ctx: ['Wire instructions emailed by Delacroix the night before', 'KYRENIA STAR was dark at sea that night (Telemetry)'],
+    next: 'Look at money in and out of ••4471, then write an assessment for REQ-2041.'
+  },
+  AF2: {
+    why: 'Several transfers between €9,000 and €10,000 in one week.',
+    ctx: ['The same pattern appeared in March', 'Lena flagged it in her handover note'],
+    next: 'Filter to just under €10,000 and check the dates.'
+  },
+  AF5: {
+    why: 'Payments to Banque Léman this month are double the usual.',
+    ctx: ['Its relationship manager met Delacroix in Geneva, 2–3 May', 'Banque Léman holds Meridian’s Swiss accounts'],
+    next: 'Compare it with other counterparties by value.'
+  },
+  AF3: {
+    why: 'Paid a watched company on its usual day of the month.',
+    ctx: ['Kyrenia Marine Ltd is paid at the start of each month'],
+    next: 'Usually routine. Check Recurring and close it.'
   }
 };
 SD_MW.alerts.telemetry.push({
@@ -104023,15 +104315,124 @@ SD_MW.alerts.telemetry.push({
   state: 'done',
   outcome: 'Added to an investigation · INV-9'
 });
-var SD_T8_HEALTH = {
-  'Watch · 9H-VJX': [3, 0],
-  'Arrivals at Larnaca near payments': [2, 0],
-  'AIS dark in good coverage': [4, 1],
-  'Meeting at sea': [2, 1],
-  'Area · Limassol approaches': [6, 4],
-  'Area · Larnaca approach': [1, 0],
-  'Fusion · new candidates': [5, 2]
+SD_MW.alerts.travel.unshift({
+  id: 'AT5',
+  isNew: true,
+  sev: 'High',
+  asset: 'Marcus A. Delacroix',
+  when: 'Today 07:55',
+  title: 'Delacroix booked Larnaca → Geneva for Sunday',
+  rule: 'Watch · Marcus A. Delacroix',
+  go: {
+    tab: 'itinerary',
+    who: 'sbj'
+  }
+});
+SD_MW.alerts.travel.push({
+  id: 'ATa',
+  isNew: false,
+  sev: 'Low',
+  asset: 'Richard Hale',
+  who: 'lena',
+  when: '1 Jun',
+  title: 'Hale flew London → Geneva',
+  rule: 'Watch · Richard Hale',
+  go: {
+    tab: 'itinerary',
+    who: 'hale'
+  },
+  state: 'done',
+  outcome: 'No further action · Helios board meeting'
+});
+SD_MW.alerts.finmon.unshift({
+  id: 'AF4',
+  isNew: true,
+  sev: 'High',
+  asset: 'Limassol acct ••4471',
+  when: 'Today 10:00',
+  title: '€46,000 to Limassol acct ••4471, a day after 9H-VJX landed',
+  rule: 'Payments to ••4471 near a Larnaca arrival',
+  go: {
+    tab: 'records',
+    filter: 'limassol'
+  }
+});
+SD_MW.alerts.finmon.splice(3, 0, {
+  id: 'AF5',
+  isNew: true,
+  sev: 'Medium',
+  asset: 'Banque Léman',
+  when: 'Yesterday',
+  title: 'Payments to Banque Léman doubled this month',
+  rule: 'Unusual volume to a watched counterparty',
+  go: {
+    tab: 'counterparties'
+  }
+});
+SD_MW.alerts.finmon.push({
+  id: 'AFa',
+  isNew: false,
+  sev: 'Medium',
+  asset: 'Vasquez Trading FZE',
+  who: 'priya',
+  when: '30 May',
+  title: 'Vasquez Trading invoice paid twice',
+  rule: 'Duplicate payments',
+  go: {
+    tab: 'records'
+  },
+  state: 'done',
+  outcome: 'Added to an investigation · INV-9'
+});
+SD_MW.rules.finmon.push(['Payments to ••4471 near a Larnaca arrival', true], ['Unusual volume to a watched counterparty', true], ['Duplicate payments', true]);
+SD_MW.team.travel = {
+  shift: [['lena', 'On shift until 17:00'], ['priya', 'Back 07:00'], ['tyler', 'Analyst · REQ-2041']],
+  notes: [{
+    who: 'priya',
+    when: 'Today 07:00',
+    text: 'Two of the new name matches look like Delacroix using his middle name. Hale is in Geneva again this week.'
+  }]
 };
+SD_MW.team.finmon = {
+  shift: [['priya', 'On shift until 18:00'], ['lena', 'Back Monday'], ['tyler', 'Analyst · REQ-2041']],
+  notes: [{
+    who: 'lena',
+    when: 'Yesterday 18:10',
+    text: 'Helios is splitting transfers under €10,000 again. I haven’t looked at who receives them yet.'
+  }]
+};
+var SD_Q_HEALTH = {
+  telemetry: {
+    'Watch · 9H-VJX': [3, 0],
+    'Arrivals at Larnaca near payments': [2, 0],
+    'AIS dark in good coverage': [4, 1],
+    'Meeting at sea': [2, 1],
+    'Area · Limassol approaches': [6, 4],
+    'Area · Larnaca approach': [1, 0],
+    'Fusion · new candidates': [5, 2]
+  },
+  travel: {
+    'Watch · Marcus A. Delacroix': [4, 0],
+    'Watch · route LYS–GVA': [9, 6],
+    'Name matching · new records': [7, 2],
+    'Co-travel score above 0.8': [2, 0],
+    'Watch · Richard Hale': [3, 2]
+  },
+  finmon: {
+    'Over €50,000 to a watched account': [2, 0],
+    'Just under the reporting line': [5, 1],
+    'Recurring payments to watched companies': [8, 6],
+    'Payments to ••4471 near a Larnaca arrival': [2, 0],
+    'Unusual volume to a watched counterparty': [1, 0],
+    'Duplicate payments': [1, 0]
+  }
+};
+var SD_Q_DISMISS = {
+  telemetry: ['Coverage gap', 'Known, explained activity', 'Not relevant to any requirement', 'Duplicate'],
+  travel: ['Not the same person', 'Known, explained travel', 'Not relevant to any requirement', 'Duplicate'],
+  finmon: ['Normal business payment', 'Known, explained activity', 'Not relevant to any requirement', 'Duplicate']
+};
+var SD_Q_DONE = ['Labelled', 'Added to an investigation', 'Assessment sent', 'No further action'];
 var SD_SEV_RANK = {
   High: 0,
   Medium: 1,
@@ -104042,12 +104443,15 @@ var SD_SEV_COL = {
   Medium: ['var(--warning-subtle)', 'var(--warning-foreground)'],
   Low: ['var(--secondary)', 'var(--secondary-foreground)']
 };
-var SD_T8_DONE = ['Labelled', 'Added to an investigation', 'Assessment sent', 'No further action'];
-var SD_T8_DISMISS = ['Coverage gap', 'Known, explained activity', 'Not relevant to any requirement', 'Duplicate'];
-function sdT8Open() {
-  return SD_MW.alerts.telemetry.filter(a => !a.state || a.state === 'progress');
+var SD_Q_STEPS = {
+  telemetry: 'the map, the timeline, areas, meetings',
+  travel: 'the itinerary, name matching, co-travellers',
+  finmon: 'transactions, money in and out, counterparties'
+};
+function sdQOpen(ws) {
+  return SD_MW.alerts[ws].filter(a => !a.state || a.state === 'progress');
 }
-function sdT8Order(l) {
+function sdQOrder(l) {
   return [...l].sort((a, b) => SD_SEV_RANK[a.sev] - SD_SEV_RANK[b.sev] || (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
 }
 function SdSev({
@@ -104061,7 +104465,7 @@ function SdSev({
     }
   }, s);
 }
-function SdT8Status({
+function SdQStatus({
   a
 }) {
   var st = a.state === 'done' ? ['Done', 'var(--success-subtle)', 'var(--success-foreground)'] : a.state === 'dismissed' ? ['Dismissed', 'var(--secondary)', 'var(--secondary-foreground)'] : a.state === 'snoozed' ? ['Snoozed', 'var(--secondary)', 'var(--secondary-foreground)'] : a.state === 'progress' ? ['In progress', 'var(--accent-subtle)', 'var(--accent)'] : a.isNew ? ['New', 'var(--accent)', '#fff'] : ['Open', 'var(--secondary)', 'var(--secondary-foreground)'];
@@ -104082,7 +104486,8 @@ var sdSel = {
   fontSize: 'var(--text-sm)',
   background: '#fff'
 };
-function SdTelQueue({
+function SdWsQueue({
+  ws,
   sel,
   setSel,
   onWork,
@@ -104094,8 +104499,12 @@ function SdTelQueue({
   var [grp, setGrp] = React.useState(false);
   var [chk, setChk] = React.useState([]);
   var [note, setNote] = React.useState('');
-  var all = SD_MW.alerts.telemetry,
-    open = sdT8Open();
+  var all = SD_MW.alerts[ws],
+    open = sdQOpen(ws),
+    DIS = SD_Q_DISMISS[ws],
+    H = SD_Q_HEALTH[ws] || {};
+  var team = SD_MW.team[ws],
+    mates = team.shift.map(s => s[0]);
   var cnt = {
     open: open.length,
     mine: open.filter(a => a.who === 'tyler').length,
@@ -104103,13 +104512,12 @@ function SdTelQueue({
     snoozed: all.filter(a => a.state === 'snoozed').length,
     closed: all.filter(a => a.state === 'done' || a.state === 'dismissed').length
   };
-  var list = f === 'open' ? sdT8Order(open) : f === 'mine' ? sdT8Order(open.filter(a => a.who === 'tyler')) : f === 'none' ? sdT8Order(open.filter(a => !a.who)) : f === 'snoozed' ? all.filter(a => a.state === 'snoozed') : all.filter(a => a.state === 'done' || a.state === 'dismissed');
+  var list = f === 'open' ? sdQOrder(open) : f === 'mine' ? sdQOrder(open.filter(a => a.who === 'tyler')) : f === 'none' ? sdQOrder(open.filter(a => !a.who)) : f === 'snoozed' ? all.filter(a => a.state === 'snoozed') : all.filter(a => a.state === 'done' || a.state === 'dismissed');
   var groups = grp ? [...new Set(list.map(a => a.asset))].map(g => [g, list.filter(a => a.asset === g)]) : [[null, list]];
   var S = all.find(a => a.id === sel),
-    Q = S && (SD_T8_Q[S.id] || {});
-  var team = SD_MW.team.telemetry;
+    Q = S && (SD_Q_INFO[S.id] || {});
   var highNone = open.filter(a => !a.who && a.sev === 'High').length;
-  var cols = '28px 76px minmax(0,1fr) 130px 110px 96px';
+  var cols = '28px 76px minmax(0,1fr) 150px 110px 96px';
   var bulk = fn => {
     chk.forEach(id => fn(all.find(a => a.id === id)));
     setChk([]);
@@ -104161,7 +104569,8 @@ function SdTelQueue({
     style: {
       display: 'flex',
       alignItems: 'center',
-      gap: 'var(--space-2)'
+      gap: 'var(--space-2)',
+      flexWrap: 'wrap'
     }
   }, React.createElement(Icon, {
     name: "swap-horizontal",
@@ -104255,7 +104664,7 @@ function SdTelQueue({
     type: "checkbox",
     checked: grp,
     onChange: () => setGrp(g => !g)
-  }), "Group by asset")), chk.length > 0 && React.createElement("div", {
+  }), "Group by ", ws === 'travel' ? 'person' : ws === 'finmon' ? 'account' : 'asset')), chk.length > 0 && React.createElement("div", {
     role: "toolbar",
     "aria-label": "Selected alerts",
     style: {
@@ -104283,7 +104692,10 @@ function SdTelQueue({
   }, "Snooze"), React.createElement("select", {
     "aria-label": "Dismiss selected",
     defaultValue: "",
-    style: sdSel,
+    style: {
+      ...sdSel,
+      width: 148
+    },
     onChange: e => {
       var r = e.target.value;
       if (r) bulk(a => {
@@ -104294,7 +104706,7 @@ function SdTelQueue({
     }
   }, React.createElement("option", {
     value: ""
-  }, "Dismiss\u2026"), SD_T8_DISMISS.map(x => React.createElement("option", {
+  }, "Dismiss\u2026"), DIS.map(x => React.createElement("option", {
     key: x
   }, x)))), React.createElement("div", {
     role: "row",
@@ -104307,7 +104719,7 @@ function SdTelQueue({
       color: 'var(--secondary-foreground)',
       borderBottom: '1px solid var(--border)'
     }
-  }, React.createElement("span", null), React.createElement("span", null, "Severity"), React.createElement("span", null, "Alert"), React.createElement("span", null, "Asset"), React.createElement("span", null, "Assigned"), React.createElement("span", null, "Status")), groups.map(([g, l]) => React.createElement(React.Fragment, {
+  }, React.createElement("span", null), React.createElement("span", null, "Severity"), React.createElement("span", null, "Alert"), React.createElement("span", null, ws === 'travel' ? 'Person' : ws === 'finmon' ? 'Account' : 'Asset'), React.createElement("span", null, "Assigned"), React.createElement("span", null, "Status")), groups.map(([g, l]) => React.createElement(React.Fragment, {
     key: g || 'all'
   }, g && React.createElement("div", {
     className: "eyebrow",
@@ -104377,7 +104789,7 @@ function SdTelQueue({
     size: 20
   }), PEOPLE[a.who].name.split(' ')[0]) : React.createElement("span", {
     className: "muted"
-  }, "Nobody")), React.createElement("span", null, React.createElement(SdT8Status, {
+  }, "Nobody")), React.createElement("span", null, React.createElement(SdQStatus, {
     a: a
   })))))), !list.length && React.createElement("div", {
     className: "muted",
@@ -104415,8 +104827,8 @@ function SdTelQueue({
   }, React.createElement(Icon, {
     name: "plus",
     size: 14
-  }), "New rule")), SD_MW.rules.telemetry.map(r => {
-    var h = SD_T8_HEALTH[r[0]] || [0, 0],
+  }), "New rule")), SD_MW.rules[ws].map(r => {
+    var h = H[r[0]] || [0, 0],
       noisy = h[0] >= 4 && h[1] / h[0] >= .5;
     return React.createElement("div", {
       key: r[0],
@@ -104443,7 +104855,7 @@ function SdTelQueue({
       }
     }, r[0]), React.createElement("span", {
       className: "muted"
-    }, h[0] ? h[0] + ' fired' : 'New'), React.createElement("span", null, h[1] ? React.createElement("span", {
+    }, h[0] ? h[0] + ' fired' : r[1] ? 'New' : 'Off'), React.createElement("span", null, h[1] ? React.createElement("span", {
       style: {
         color: noisy ? 'var(--warning-foreground)' : 'var(--secondary-foreground)',
         fontWeight: noisy ? 600 : 400
@@ -104474,7 +104886,7 @@ function SdTelQueue({
     style: {
       fontSize: 'var(--text-md)'
     }
-  }, "How this workspace works"), [['1', 'Pick an alert', 'Highest severity first. Assign it to yourself or a teammate.'], ['2', 'Work it', 'Start working opens the right tool: the map, the timeline, areas, meetings. A bar at the top keeps the alert in view.'], ['3', 'Close it', 'Label it, write an assessment, add it to an investigation or dismiss it with a reason. Then take the next one.']].map(([n, t, d]) => React.createElement("div", {
+  }, "How this workspace works"), [['1', 'Pick an alert', 'Highest severity first. Assign it to yourself or a teammate.'], ['2', 'Work it', 'Start working opens the right tool: ' + SD_Q_STEPS[ws] + '. A bar at the top keeps the alert in view.'], ['3', 'Close it', 'Write an assessment, add it to an investigation or dismiss it with a reason. Then take the next one.']].map(([n, t, d]) => React.createElement("div", {
     key: n,
     style: {
       display: 'flex',
@@ -104507,7 +104919,7 @@ function SdTelQueue({
     }
   }, "The other tabs are the tools. You can open them any time to look around without an alert."), open.length > 0 && React.createElement("button", {
     className: "btn btn-primary",
-    onClick: () => onWork(sdT8Order(open.filter(a => a.who === 'tyler' || !a.who))[0] || sdT8Order(open)[0])
+    onClick: () => onWork(sdQOrder(open.filter(a => a.who === 'tyler' || !a.who))[0] || sdQOrder(open)[0])
   }, "Start with the top alert")) : React.createElement(React.Fragment, null, React.createElement("div", {
     style: {
       display: 'flex',
@@ -104516,7 +104928,7 @@ function SdTelQueue({
     }
   }, React.createElement(SdSev, {
     s: S.sev
-  }), React.createElement(SdT8Status, {
+  }), React.createElement(SdQStatus, {
     a: S
   }), React.createElement("span", {
     style: {
@@ -104600,7 +105012,7 @@ function SdTelQueue({
     style: sdSel
   }, React.createElement("option", {
     value: ""
-  }, "Nobody"), ['tyler', 'maya', 'diego'].map(p => React.createElement("option", {
+  }, "Nobody"), mates.map(p => React.createElement("option", {
     key: p,
     value: p
   }, PEOPLE[p].name))), React.createElement("button", {
@@ -104613,7 +105025,10 @@ function SdTelQueue({
   }, S.state === 'snoozed' ? 'Unsnooze' : 'Snooze'), React.createElement("select", {
     "aria-label": "Dismiss alert",
     defaultValue: "",
-    style: sdSel,
+    style: {
+      ...sdSel,
+      width: 148
+    },
     onChange: e => {
       var r = e.target.value;
       if (!r) return;
@@ -104626,7 +105041,7 @@ function SdTelQueue({
     }
   }, React.createElement("option", {
     value: ""
-  }, "Dismiss\u2026"), SD_T8_DISMISS.map(x => React.createElement("option", {
+  }, "Dismiss\u2026"), DIS.map(x => React.createElement("option", {
     key: x
   }, x))))) : React.createElement("button", {
     className: "btn btn-ghost",
@@ -104640,7 +105055,8 @@ function SdTelQueue({
     }
   }, "Reopen"))));
 }
-function SdTelWorkBar({
+function SdQWorkBar({
+  ws,
   a,
   onQueue,
   onNext,
@@ -104648,7 +105064,7 @@ function SdTelWorkBar({
   onAssess,
   nextUp
 }) {
-  var Q = SD_T8_Q[a.id] || {};
+  var Q = SD_Q_INFO[a.id] || {};
   return React.createElement("div", {
     role: "status",
     "aria-label": "Working on",
@@ -104688,26 +105104,32 @@ function SdTelWorkBar({
   }, "Write assessment"), React.createElement("select", {
     "aria-label": "Mark done",
     defaultValue: "",
-    style: sdSel,
+    style: {
+      ...sdSel,
+      width: 148
+    },
     onChange: e => {
       var r = e.target.value;
       if (r) onClose('done', r);
     }
   }, React.createElement("option", {
     value: ""
-  }, "Done because\u2026"), SD_T8_DONE.map(x => React.createElement("option", {
+  }, "Done because\u2026"), SD_Q_DONE.map(x => React.createElement("option", {
     key: x
   }, x))), React.createElement("select", {
     "aria-label": "Dismiss alert",
     defaultValue: "",
-    style: sdSel,
+    style: {
+      ...sdSel,
+      width: 148
+    },
     onChange: e => {
       var r = e.target.value;
       if (r) onClose('dismissed', r);
     }
   }, React.createElement("option", {
     value: ""
-  }, "Dismiss\u2026"), SD_T8_DISMISS.map(x => React.createElement("option", {
+  }, "Dismiss\u2026"), SD_Q_DISMISS[ws].map(x => React.createElement("option", {
     key: x
   }, x))), nextUp && React.createElement("button", {
     className: "btn btn-ghost",
@@ -104718,7 +105140,8 @@ function SdTelWorkBar({
     size: 14
   })));
 }
-function SdTelViewsMenu({
+function SdQViewsMenu({
+  ws,
   apply,
   cur
 }) {
@@ -104766,7 +105189,7 @@ function SdTelViewsMenu({
     style: {
       padding: 'var(--space-1) var(--space-2)'
     }
-  }, "Saved views"), SD_MW.views.telemetry.map(v => React.createElement("button", {
+  }, "Saved views"), SD_MW.views[ws].map(v => React.createElement("button", {
     key: v.name,
     role: "menuitem",
     onClick: () => {
@@ -104784,8 +105207,8 @@ function SdTelViewsMenu({
   }, v.name)), React.createElement("button", {
     role: "menuitem",
     onClick: () => {
-      var n = SD_MW.views.telemetry.length - 3;
-      SD_MW.views.telemetry.push({
+      var n = SD_MW.views[ws].filter(v => /^My view/.test(v.name)).length + 1;
+      SD_MW.views[ws].push({
         name: 'My view ' + n,
         go: {
           ...cur
@@ -104814,7 +105237,7 @@ function SdTelViewsMenu({
       borderTop: '1px solid var(--border)',
       marginTop: 'var(--space-1)'
     }
-  }, "Show tabs"), SD_MW.tabs.telemetry.map(([id, l]) => React.createElement("label", {
+  }, "Show tabs"), SD_MW.tabs[ws].map(([id, l]) => React.createElement("label", {
     key: id,
     style: {
       display: 'flex',
@@ -104824,20 +105247,29 @@ function SdTelViewsMenu({
     }
   }, React.createElement("input", {
     type: "checkbox",
-    checked: !SD_MW.hidden.telemetry.includes(id),
+    checked: !SD_MW.hidden[ws].includes(id),
     onChange: () => {
-      var h = SD_MW.hidden.telemetry;
+      var h = SD_MW.hidden[ws];
       var i = h.indexOf(id);
       i >= 0 ? h.splice(i, 1) : h.push(id);
       sdEmit();
     }
   }), l)))));
 }
-function SdTelWorkspace8({
-  setPage
+function SdQueueShell({
+  ws,
+  setPage,
+  tab,
+  setTab,
+  tools,
+  apply,
+  cur,
+  action,
+  above,
+  subject,
+  children
 }) {
   useSdTick();
-  var [tab, setTab] = React.useState('queue');
   var [sel, setSel] = React.useState(() => {
     var id = window.__sdAlertFocus;
     window.__sdAlertFocus = null;
@@ -104846,20 +105278,15 @@ function SdTelWorkspace8({
   var [work, setWork] = React.useState(null);
   var [rule, setRule] = React.useState(undefined);
   var [assess, setAssess] = React.useState(null);
-  var apply = g => {
-    if (g.ep) SD_TEL.ep = g.ep;
-    if (g.sel) SD_T8.sel = g.sel;
-    g.tab && setTab(g.tab);
-    sdEmit();
+  var subj = subject || (a => sdQSubject(ws, a));
+  var go = g => {
+    apply(g);
     window.scrollTo({
       top: 0
     });
   };
-  var W = SD_MW.alerts.telemetry.find(a => a.id === work);
-  var nextAfter = a => {
-    var l = sdT8Order(sdT8Open().filter(x => x.id !== (a && a.id) && (x.who === 'tyler' || !x.who)));
-    return l[0] || null;
-  };
+  var W = SD_MW.alerts[ws].find(a => a.id === work);
+  var nextAfter = a => sdQOrder(sdQOpen(ws).filter(x => x.id !== (a && a.id) && (x.who === 'tyler' || !x.who)))[0] || null;
   var onWork = a => {
     if (!a) return;
     a.state = 'progress';
@@ -104867,8 +105294,9 @@ function SdTelWorkspace8({
     a.isNew = false;
     setWork(a.id);
     setSel(a.id);
-    apply(a.go || {
-      tab: 'map'
+    sdEmit();
+    go(a.go || {
+      tab: tools[0][0]
     });
   };
   var close = (state, why) => {
@@ -104886,18 +105314,18 @@ function SdTelWorkspace8({
     });
     window.__flash && window.__flash((state === 'done' ? 'Closed' : 'Dismissed') + (nx ? ' · next up: ' + nx.title : ' · your queue is clear'));
   };
-  var n = l => l ? String(l) : null;
-  var opts = [['queue', 'Queue', 'inbox-outline', n(sdT8Open().length)], ['map', 'Map & playback'], ['timeline', 'Timeline'], ['areas', 'Areas', null, n(SD_T8.areas.length)], ['meet', 'Meetings', null, n(SD_T8.meetings.filter(m => !SD_T8.labels[m.id]).length)], ['anom', 'Anomalies', null, n(SD_TEL_ANOM.filter(a => a.tone !== 'muted' && !SD_T8.labels[a.id]).length)], ['pol', 'Pattern of life'], ['fusion', 'Fusion', null, n(SD_TEL_FUSION.filter(u => !SD_TEL.fusion[u.id]).length)], ['src', 'Sources & quality']];
-  var shown = [opts[0], ...sdTabsFor('telemetry', 'workspace', opts.slice(1))];
+  var n = sdQOpen(ws).length,
+    onShift = SD_MW.team[ws].shift[0][0];
+  var shown = [['queue', 'Queue', 'inbox-outline', n ? String(n) : null], ...sdTabsFor(ws, 'workspace', tools)];
   return React.createElement("div", null, React.createElement(PageHeader, {
-    title: "Telemetry",
+    title: SD_MW.name[ws],
     setPage: setPage,
     wide: true,
     crumbs: [{
       label: 'Workspaces',
       page: 'workspaces'
     }, {
-      label: 'Telemetry'
+      label: SD_MW.name[ws]
     }],
     action: React.createElement(React.Fragment, null, React.createElement("span", {
       className: "muted",
@@ -104908,16 +105336,16 @@ function SdTelWorkspace8({
         gap: 6
       }
     }, React.createElement(Avatar, {
-      id: "maya",
+      id: onShift,
       size: 20
-    }), "Maya O. on shift"), React.createElement("button", {
+    }), PEOPLE[onShift].name, " on shift"), tab !== 'queue' && action, React.createElement("button", {
       className: "btn btn-secondary",
       onClick: () => setRule(null)
     }, React.createElement(Icon, {
       name: "bell-plus-outline",
       size: 14
     }), "New rule"))
-  }), React.createElement("div", {
+  }), tab !== 'queue' && above, React.createElement("div", {
     className: "seg-host",
     style: {
       flex: 'none',
@@ -104931,7 +105359,7 @@ function SdTelWorkspace8({
   }, React.createElement(SegControl, {
     variant: "underline",
     tabs: true,
-    label: "Telemetry",
+    label: SD_MW.name[ws],
     value: tab,
     onChange: t => {
       setTab(t);
@@ -104940,13 +105368,12 @@ function SdTelWorkspace8({
       });
     },
     options: shown
-  }), tab !== 'queue' && React.createElement(SdTelViewsMenu, {
-    apply: apply,
-    cur: {
-      tab,
-      ep: SD_TEL.ep
-    }
-  })), W && tab !== 'queue' && React.createElement(SdTelWorkBar, {
+  }), tab !== 'queue' && React.createElement(SdQViewsMenu, {
+    ws: ws,
+    apply: go,
+    cur: cur
+  })), W && tab !== 'queue' && React.createElement(SdQWorkBar, {
+    ws: ws,
     a: W,
     nextUp: nextAfter(W),
     onQueue: () => {
@@ -104955,7 +105382,7 @@ function SdTelWorkspace8({
     },
     onNext: () => onWork(nextAfter(W)),
     onClose: close,
-    onAssess: () => setAssess(sdT8Subject(W))
+    onAssess: () => setAssess(subj(W))
   }), W && tab === 'queue' && React.createElement("div", {
     role: "status",
     style: {
@@ -104973,7 +105400,7 @@ function SdTelWorkspace8({
     }
   }, "You\u2019re working on ", React.createElement("b", null, W.title)), React.createElement("button", {
     className: "btn btn-ghost",
-    onClick: () => apply(W.go)
+    onClick: () => go(W.go)
   }, "Resume", React.createElement(Icon, {
     name: "arrow_right",
     size: 14
@@ -104985,21 +105412,17 @@ function SdTelWorkspace8({
       flexDirection: 'column',
       gap: 'var(--space-4)'
     }
-  }, tab === 'queue' && React.createElement(SdTelQueue, {
+  }, tab === 'queue' ? React.createElement(SdWsQueue, {
+    ws: ws,
     sel: sel,
     setSel: setSel,
     onWork: onWork,
     onRule: a => setRule(a),
     work: work
-  }), tab === 'map' && React.createElement(SdTelPlayback, {
-    key: SD_TEL.ep || 'flight'
-  }), tab === 'timeline' && React.createElement(SdTelTimeline, {
-    key: SD_T8.sel || 'x'
-  }), tab === 'areas' && React.createElement(SdTelAreas, null), tab === 'meet' && React.createElement(SdTelMeetings, {
-    onAssess: setAssess
-  }), tab === 'anom' && React.createElement(SdTelAnoms8, {
-    onAssess: setAssess
-  }), tab === 'pol' && React.createElement(SdTelPattern, null), tab === 'fusion' && React.createElement(SdTelFusion, null), tab === 'src' && React.createElement(SdTelSources, null)), rule !== undefined && React.createElement(SdRuleDialog, {
+  }) : children({
+    assess: setAssess
+  })), rule !== undefined && React.createElement(SdRuleDialog, {
+    ws: ws,
     from: rule,
     onClose: () => setRule(undefined)
   }), assess && React.createElement(SdTelAssessDialog, {
@@ -105010,11 +105433,51 @@ function SdTelWorkspace8({
     }
   }));
 }
+function SdTelWorkspace8({
+  setPage
+}) {
+  useSdTick();
+  var [tab, setTab] = React.useState('queue');
+  var apply = g => {
+    if (g.ep) SD_TEL.ep = g.ep;
+    if (g.sel) SD_T8.sel = g.sel;
+    g.tab && setTab(g.tab);
+    sdEmit();
+  };
+  var n = l => l ? String(l) : null;
+  var tools = [['map', 'Map & playback'], ['timeline', 'Timeline'], ['areas', 'Areas', null, n(SD_T8.areas.length)], ['meet', 'Meetings', null, n(SD_T8.meetings.filter(m => !SD_T8.labels[m.id]).length)], ['anom', 'Anomalies', null, n(SD_TEL_ANOM.filter(a => a.tone !== 'muted' && !SD_T8.labels[a.id]).length)], ['pol', 'Pattern of life'], ['fusion', 'Fusion', null, n(SD_TEL_FUSION.filter(u => !SD_TEL.fusion[u.id]).length)], ['src', 'Sources & quality']];
+  return React.createElement(SdQueueShell, {
+    ws: "telemetry",
+    setPage: setPage,
+    tab: tab,
+    setTab: setTab,
+    tools: tools,
+    apply: apply,
+    cur: {
+      tab,
+      ep: SD_TEL.ep
+    },
+    subject: sdT8Subject
+  }, ({
+    assess
+  }) => React.createElement(React.Fragment, null, tab === 'map' && React.createElement(SdTelPlayback, {
+    key: SD_TEL.ep || 'flight'
+  }), tab === 'timeline' && React.createElement(SdTelTimeline, {
+    key: SD_T8.sel || 'x'
+  }), tab === 'areas' && React.createElement(SdTelAreas, null), tab === 'meet' && React.createElement(SdTelMeetings, {
+    onAssess: assess
+  }), tab === 'anom' && React.createElement(SdTelAnoms8, {
+    onAssess: assess
+  }), tab === 'pol' && React.createElement(SdTelPattern, null), tab === 'fusion' && React.createElement(SdTelFusion, null), tab === 'src' && React.createElement(SdTelSources, null)));
+}
 Object.assign(window, {
   SD_T8,
+  SD_Q_INFO,
+  SdQueueShell,
+  SdWsQueue,
+  SdQWorkBar,
+  SdQViewsMenu,
   SdTelWorkspace8,
-  SdTelQueue,
-  SdTelWorkBar,
   SdTelTimeline,
   SdTelAreas,
   SdTelMeetings,

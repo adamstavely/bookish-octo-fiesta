@@ -161,11 +161,23 @@ Object.assign(SD_KIND_ICON, SD_KIND_ICON_V6);
 // ======================= TRAVEL WORKSPACE =======================
 function TravelWorkspace({setPage}){
   useSdTick();
-  const [tab,setTab]=React.useState('itinerary');
   const [mode]=React.useState(sdTakeWsMode);
+  const [tab,setTab]=React.useState(()=>SD_V8()&&mode==='workspace'?'queue':'itinerary');
   const [who,setWho]=React.useState('sbj');
   const pending=SD_TR_MATCH.filter(m=>!SD_TR.matches[m.frag]).length;
   const newAlerts=SD_TR.watches.reduce((s,w)=>s+w.alerts.filter(a=>a.isNew).length,0);
+  if(SD_V8() && mode==='workspace') return <SdQueueShell ws="travel" setPage={setPage} tab={tab} setTab={setTab} apply={g=>{ g.tab&&setTab(g.tab); g.who&&setWho(g.who); }} cur={{tab, who}}
+    tools={[['itinerary','Itinerary'],['match','Name matching',null,pending?String(pending):null],['co','Co-travellers'],['watch','Watches']]}
+    above={<SdScopeBar scope={SD_TR.scope} onClear={()=>{ SD_TR.scope=null; sdEmit(); }}/>}
+    action={<label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Person
+      <select value={who} onChange={e=>setWho(e.target.value)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{Object.entries(SD_TR_PEOPLE).map(([k,p])=><option key={k} value={k}>{p.name}</option>)}</select></label>}>
+    {()=><React.Fragment>
+      {tab==='itinerary' && <SdItinerary who={who}/>}
+      {tab==='match' && <SdNameMatch/>}
+      {tab==='co' && <SdCoTravel who={who}/>}
+      {tab==='watch' && <SdWatches/>}
+    </React.Fragment>}
+  </SdQueueShell>;
   return (
     <div>
       <PageHeader title={sdIsViewer(mode)?'Itinerary viewer':'Travel'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:SD_TR_PEOPLE[who].name}]:[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}

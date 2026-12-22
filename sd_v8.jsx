@@ -138,21 +138,13 @@ const SD_FIN_FILTER = {
 function FinanceMonitor({setPage}){
   useSdTick();
   const [mode]=React.useState(sdTakeWsMode);
-  const [tab,setTab]=React.useState('records');
+  const [tab,setTab]=React.useState(()=>SD_V8()&&mode==='workspace'?'queue':'records');
   const [filter,setFilter]=React.useState('all');
   const [focus,setFocus]=React.useState(null);
   const recs=SD_TX.filter(SD_FIN_FILTER[filter].test);
   const shown=[...recs].sort((a,b)=>b.t-a.t).slice(0,30);
   const td={padding:'var(--space-2) var(--space-3)',borderBottom:'1px solid var(--border)',whiteSpace:'nowrap'};
-  return <div>
-    <PageHeader title={sdIsViewer(mode)?'Account viewer':'Finance'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:'Transactions'}]:[{label:'Workspaces',page:'workspaces'},{label:'Finance'}]}
-      action={<label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Showing
-        <select value={filter} onChange={e=>setFilter(e.target.value)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{Object.entries(SD_FIN_FILTER).map(([k,f])=><option key={k} value={k}>{f.label}</option>)}</select></label>}/>
-    <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
-      <SegControl variant="underline" tabs label="Finance" value={tab} onChange={setTab} options={sdTabsFor('finmon', mode, SD_MW.tabs.finmon)}/>
-    </div>
-    <SdMonitorFrame ws="finmon" mode={mode} cur={{tab, filter}} apply={g=>{ g.tab&&setTab(g.tab); setFilter(g.filter||'all'); }}>
-      <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
+  const body=<React.Fragment>
         {tab==='records' && <div className="card" style={{padding:0,overflow:'auto'}}>
           <div style={{padding:'var(--space-3) var(--space-4)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)'}} className="muted">{recs.length.toLocaleString()} transactions · {SD_FIN_FILTER[filter].label} · newest {shown.length} shown</div>
           <table style={{width:'100%',borderCollapse:'separate',borderSpacing:0,fontSize:'var(--text-sm)',fontVariantNumeric:'tabular-nums'}}>
@@ -165,6 +157,20 @@ function FinanceMonitor({setPage}){
         {tab==='flows' && <SdFlows recs={recs}/>}
         {tab==='activity' && <SdTxActivity recs={recs}/>}
         {tab==='counterparties' && <SdCounterparties recs={recs} focus={focus} setFocus={setFocus}/>}
+</React.Fragment>;
+  const showing=<label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Showing
+    <select value={filter} onChange={e=>setFilter(e.target.value)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{Object.entries(SD_FIN_FILTER).map(([k,f])=><option key={k} value={k}>{f.label}</option>)}</select></label>;
+  if(SD_V8() && mode==='workspace') return <SdQueueShell ws="finmon" setPage={setPage} tab={tab} setTab={setTab} tools={SD_MW.tabs.finmon} apply={g=>{ g.tab&&setTab(g.tab); setFilter(g.filter||'all'); }} cur={{tab, filter}} action={showing}>{()=>body}</SdQueueShell>;
+  return <div>
+    <PageHeader title={sdIsViewer(mode)?'Account viewer':'Finance'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:'Transactions'}]:[{label:'Workspaces',page:'workspaces'},{label:'Finance'}]}
+      action={<label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Showing
+        <select value={filter} onChange={e=>setFilter(e.target.value)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{Object.entries(SD_FIN_FILTER).map(([k,f])=><option key={k} value={k}>{f.label}</option>)}</select></label>}/>
+    <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
+      <SegControl variant="underline" tabs label="Finance" value={tab} onChange={setTab} options={sdTabsFor('finmon', mode, SD_MW.tabs.finmon)}/>
+    </div>
+    <SdMonitorFrame ws="finmon" mode={mode} cur={{tab, filter}} apply={g=>{ g.tab&&setTab(g.tab); setFilter(g.filter||'all'); }}>
+      <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
+        {body}
       </div>
     </SdMonitorFrame>
   </div>;
