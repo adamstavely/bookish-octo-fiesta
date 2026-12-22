@@ -12629,9 +12629,6 @@ function Header({
   }, ...(sdVariant() === 'analyze' ? [{
     id: 'analyze',
     label: 'Analyze'
-  }] : []), ...(['requirements', 'monitoring'].includes(sdVariant()) ? [{
-    id: 'requirements',
-    label: 'Requirements'
   }] : []), {
     id: 'tasks',
     label: 'Tasks'
@@ -12835,14 +12832,17 @@ function Header({
     size: 14
   }), "Preview more workspaces in Labs"))) : React.createElement("button", {
     key: n.id,
-    className: 'navlink' + (page === n.id || n.id === 'analyze' && ['analyzesearch', 'dataset', 'comms', 'finance'].includes(page) || n.id === 'requirements' && ['requirement', 'sdentity'].includes(page) ? ' active' : ''),
+    className: 'navlink' + (page === n.id || n.id === 'analyze' && ['analyzesearch', 'dataset', 'comms', 'finance'].includes(page) ? ' active' : ''),
     "data-tour": 'nav-' + n.id,
     onClick: () => setPage(n.id)
   }, n.label))), React.createElement("div", {
     style: {
       flex: 1
     }
-  }), React.createElement(CommandPaletteEntry, null), React.createElement(SdInvIcon, {
+  }), React.createElement(CommandPaletteEntry, null), React.createElement(SdReqIcon, {
+    page: page,
+    setPage: setPage
+  }), React.createElement(SdInvIcon, {
     page: page,
     setPage: setPage
   }), React.createElement("button", {
@@ -101424,6 +101424,60 @@ Object.assign(window, {
   SdColdStart,
   sdAskV7,
   SdAskModes
+});
+function SdReqIcon({
+  page,
+  setPage
+}) {
+  useSdTick();
+  if (!SD_V7()) return null;
+  var open = ['requirements', 'requirement', 'sdentity'].includes(page);
+  var mine = SD_REQS.filter(r => r.owner === 'tyler');
+  var n = mine.filter(r => /^New/.test(r.due) || r.gaps.some(g => g.state === 'open')).length;
+  return React.createElement("button", {
+    className: "btn btn-ghost btn-icon hdr-more",
+    title: "Requirements",
+    "aria-label": 'Requirements, ' + n + ' need attention',
+    "aria-current": open ? 'page' : undefined,
+    onClick: () => {
+      setPage('requirements');
+      window.scrollTo({
+        top: 0
+      });
+    },
+    style: {
+      position: 'relative',
+      ...(open ? {
+        background: 'var(--accent-subtle)',
+        color: 'var(--accent)'
+      } : {})
+    }
+  }, React.createElement(Icon, {
+    name: "clipboard-text-outline",
+    size: 21
+  }), n > 0 && React.createElement("span", {
+    "aria-hidden": "true",
+    style: {
+      position: 'absolute',
+      top: 2,
+      right: 0,
+      minWidth: 17,
+      height: 17,
+      padding: '0 4px',
+      borderRadius: 9,
+      background: 'var(--accent)',
+      color: '#fff',
+      fontSize: 10,
+      fontWeight: 700,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxSizing: 'border-box'
+    }
+  }, n));
+}
+Object.assign(window, {
+  SdReqIcon
 });
 </script>
 <script data-src="sd_v8.jsx">

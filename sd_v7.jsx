@@ -528,3 +528,20 @@ function SdAskModes({onAsk}){
     <Icon name={ic} size={18} style={{color:'var(--purple)',marginTop:2}}/><span><b style={{color:'var(--foreground)',fontSize:'var(--text-sm)'}}>{l}</b><br/><span className="muted" style={{fontSize:'var(--text-xs)'}}>“{q}”</span></span></button>)}</div>;
 }
 Object.assign(window, { SdSimilarDialog, SdFindMoreBtn, SdColdStart, sdAskV7, SdAskModes });
+
+// Header button, next to Investigations: requirements are where work comes from, not a place you browse to.
+function SdReqIcon({page, setPage}){
+  useSdTick();
+  if(!SD_V7()) return null;
+  const open=['requirements','requirement','sdentity'].includes(page);
+  const mine=SD_REQS.filter(r=>r.owner==='tyler');
+  const n=mine.filter(r=>/^New/.test(r.due)||r.gaps.some(g=>g.state==='open')).length;
+  return (
+    <button className="btn btn-ghost btn-icon hdr-more" title="Requirements" aria-label={'Requirements, '+n+' need attention'} aria-current={open?'page':undefined}
+      onClick={()=>{ setPage('requirements'); window.scrollTo({top:0}); }} style={{position:'relative',...(open?{background:'var(--accent-subtle)',color:'var(--accent)'}:{})}}>
+      <Icon name="clipboard-text-outline" size={21}/>
+      {n>0 && <span aria-hidden="true" style={{position:'absolute',top:2,right:0,minWidth:17,height:17,padding:'0 4px',borderRadius:9,background:'var(--accent)',color:'#fff',fontSize:10,fontWeight:700,display:'flex',alignItems:'center',justifyContent:'center',boxSizing:'border-box'}}>{n}</span>}
+    </button>
+  );
+}
+Object.assign(window, { SdReqIcon });
