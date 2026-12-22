@@ -181,6 +181,7 @@ function sdAnalyzeLabel(kind){
   if(v==='explore') return 'Analyze in workspace';
   if(v==='analyze') return 'Open as analysis';
   if(v==='unified') return 'View in lens';
+  if(v==='specialist') return null;   // records are plain results here
   return kind==='calls'?'Analyze calls':'Analyze transactions';
 }
 function sdAnalyze(o){ if(sdVariant()==='unified') return sdOpenLens(o); window.__sdAnalyze && window.__sdAnalyze(o); }
@@ -210,14 +211,14 @@ function SdRecords({kind, base, q, totalOverride, showDataset=true, scopeLabel})
             <span style={{flex:1}}></span>
             <button className="btn btn-secondary" onClick={()=>window.__flash&&window.__flash(sel.length+' records marked valuable')}><Icon name="check" size={14}/>Mark valuable</button>
             {sdInvGlobal() && <button className="btn btn-secondary" onClick={()=>{ sdInvAddRecords(kind, sel, q, 'selected'); setSel([]); }}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
-            <button className="btn btn-primary" onClick={()=>sdAnalyze(ctx(sel,'selected'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)} ({sel.length})</button>
+            {sdAnalyzeLabel(kind) && <button className="btn btn-primary" onClick={()=>sdAnalyze(ctx(sel,'selected'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)} ({sel.length})</button>}
           </React.Fragment>) : (<React.Fragment>
             <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em'}}>{count.toLocaleString()} {filtered||!scopeLabel?'matching ':''}{one}{count===1?'':'s'}</span>
             <span className="muted" style={{fontSize:'var(--text-sm)'}}>{scopeLabel || ('from '+nDs+' dataset'+(nDs===1?'':'s')+' · '+sdRange(list))}</span>
             <span style={{flex:1}}></span>
             {chips.map(c=><span key={c.k} className="chip" style={{display:'inline-flex',alignItems:'center',gap:'var(--space-1)'}}><span className="muted">{c.label}</span> {c.value}<button aria-label={'Remove '+c.label+' '+c.value} onClick={c.remove} style={{border:0,background:'transparent',cursor:'pointer',padding:0,display:'flex',color:'var(--muted-foreground)'}}><Icon name="x" size={12}/></button></span>)}
             {sdInvGlobal() && <button className="btn btn-secondary" disabled={!list.length} onClick={()=>sdInvAddRecords(kind, list.map(x=>x.id), q, filtered?'filtered':'all')}><Icon name="briefcase-search" size={14}/>Add to investigation</button>}
-            <button className="btn btn-primary" disabled={!list.length} onClick={()=>sdAnalyze(ctx(list.map(x=>x.id), filtered?'filtered':'all'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)}</button>
+            {sdAnalyzeLabel(kind) && <button className="btn btn-primary" disabled={!list.length} onClick={()=>sdAnalyze(ctx(list.map(x=>x.id), filtered?'filtered':'all'))}><Icon name="chart-timeline-variant" size={15}/>{sdAnalyzeLabel(kind)}</button>}
           </React.Fragment>)}
         </div>
         <div style={{flex:1,minHeight:0,overflowY:'auto',padding:'var(--space-4)',display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>
@@ -253,8 +254,8 @@ function SdDatasetCard({ds, matches, q, wide}){
       {matches>0 && <span className="pill" style={{background:'var(--accent-subtle)',color:'var(--accent)',flex:'none'}}>{matches.toLocaleString()} matching {matches===1?k.one:k.label.toLowerCase()}</span>}
       <div style={{display:'flex',gap:'var(--space-2)',flex:'none'}}>
         <button className="btn btn-secondary" onClick={()=>sdOpenDataset(ds.id, matches?q:null)}>Browse records</button>
-        <button className="btn btn-primary" onClick={()=>{ const recs=(ds.kind==='calls'?SD_CALLS:SD_TX).filter(x=>x.ds===ds.id);
-          sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':sdVariant()==='analyze'?'Open as analysis':sdVariant()==='unified'?'View in lens':'Analyze in workspace'}</button>
+        {sdVariant()!=='specialist' && <button className="btn btn-primary" onClick={()=>{ const recs=(ds.kind==='calls'?SD_CALLS:SD_TX).filter(x=>x.ds===ds.id);
+          sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':sdVariant()==='analyze'?'Open as analysis':sdVariant()==='unified'?'View in lens':'Analyze in workspace'}</button>}
       </div>
     </div>
   );
@@ -276,6 +277,8 @@ function SdAllGrouped({q, res, filesTotal, setTab, fileTop}){
       {filesTotal>0 && sec('Files', filesTotal, 'all', <div>{(sdFiles(q)||fileTop).slice(0,3).map((r,i)=><div key={r.id} style={{...row,borderTop:i?row.borderTop:0}}><Icon name="file" size={15}/><span style={{flex:1,color:'var(--foreground)',fontWeight:'var(--weight-medium)'}}>{r.title}</span><span className="muted">{r.folder||r.source||''}</span></div>)}</div>)}
       {res.calls.length>0 && sec('Calls', res.calls.length, 'sd_calls', <div>{res.calls.slice(0,4).map((c,i)=><div key={c.id} style={{...row,borderTop:i?row.borderTop:0}}><span style={{width:110,flex:'none'}}>{sdWhen(c.t)}</span><span style={{width:150,flex:'none',color:'var(--foreground)'}}>{c.from}</span><Icon name="arrow_right" size={13}/><span style={{flex:1}}>{c.to} <span className="muted">· {c.who}</span></span><span style={{fontVariantNumeric:'tabular-nums'}}>{c.type==='SMS'?'SMS':sdDur(c.dur)}</span></div>)}</div>)}
       {res.tx.length>0 && sec('Transactions', res.tx.length, 'sd_tx', <div>{res.tx.slice(0,4).map((t,i)=><div key={t.id} style={{...row,borderTop:i?row.borderTop:0}}><span style={{width:110,flex:'none'}}>{sdDate(t.t)}</span><span style={{flex:1,color:'var(--foreground)'}}>{t.from} → {t.to}</span><span className="muted">{t.ref}</span><b style={{fontWeight:'var(--weight-semibold)',fontVariantNumeric:'tabular-nums',color:'var(--foreground)'}}>{sdMoney(t.amt,t.ccy)}</b></div>)}</div>)}
+      {(res.travel||[]).length>0 && sec('Travel', res.travel.length, 'sd_travel', <div>{res.travel.slice(0,4).map((f,i)=><div key={f.id} style={{...row,borderTop:i?row.borderTop:0}}><span style={{width:110,flex:'none'}}>{sdWhen(f.t)}</span><span style={{width:200,flex:'none',color:'var(--foreground)'}}>{f.name}</span><span style={{flex:1}}>{f.type==='flight'?f.from+' → '+f.to+' · '+f.ref:f.at}</span><span className="muted">{SD_TR_DS[f.ds].name}</span></div>)}</div>)}
+      {(res.tracks||[]).length>0 && sec('Tracks', res.tracks.length, 'sd_tracks', <div>{res.tracks.map((t,i)=><div key={t.id} style={{...row,borderTop:i?row.borderTop:0}}><span style={{width:10,height:10,borderRadius:5,background:t.color,flex:'none'}}></span><span style={{width:150,flex:'none',color:'var(--foreground)',fontWeight:'var(--weight-medium)'}}>{t.ident}</span><span style={{flex:1}}>{t.what}</span><span className="muted">{t.src}</span></div>)}</div>)}
       {res.datasets.length>0 && sec('Datasets', res.datasets.length, 'sd_ds', <div>{res.datasets.map(({ds,matches},i)=><div key={ds.id} style={{...row,borderTop:i?row.borderTop:0}}><Icon name="database" size={15}/><span style={{flex:1,color:'var(--foreground)',fontWeight:'var(--weight-medium)'}}>{ds.name}</span><span className="muted">{ds.total.toLocaleString()} records</span>{matches>0 && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>{matches.toLocaleString()} match</span>}</div>)}</div>)}
     </div>
   );
@@ -290,12 +293,17 @@ function sdResultTabs(q){
     if(res.calls.length) tabs.push({id:'sd_calls', label:'Calls', n:res.calls.length});
     if(res.tx.length) tabs.push({id:'sd_tx', label:'Transactions', n:res.tx.length});
   }
+  if(v==='specialist'){ res.travel=sdTravelSearch(q); res.tracks=sdTrackSearch(q);
+    if(res.travel.length) tabs.push({id:'sd_travel', label:'Travel', n:res.travel.length});
+    if(res.tracks.length) tabs.push({id:'sd_tracks', label:'Tracks', n:res.tracks.length}); }
   if(res.datasets.length) tabs.push({id:'sd_ds', label:'Datasets', n:res.datasets.length});
   return {res, tabs};
 }
 function SdResultBody({tab, q, res}){
   if(tab==='sd_calls') return <SdRecords key="c" kind="calls" base={res.calls} q={q}/>;
   if(tab==='sd_tx') return <SdRecords key="t" kind="transactions" base={res.tx} q={q}/>;
+  if(tab==='sd_travel') return <SdTravelResults q={q} items={res.travel||[]}/>;
+  if(tab==='sd_tracks') return <SdTrackResults q={q} items={res.tracks||[]}/>;
   return <SdDatasetRows items={res.datasets} q={q}/>;
 }
 

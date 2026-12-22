@@ -364,7 +364,7 @@ function ResultsPage({query, setPage, onSearch}){
     ? [{id:'sd_all',label:'All'}, {id:'overview',label:'Overview'}, ...RESULT_TYPES.map(t=>t.id==='all'?{...t,label:'Files'}:t), ...sd.tabs]
     : [{id:'overview',label:'Overview'}, ...RESULT_TYPES, ...sd.tabs];
   const curTab = TYPES.some(t=>t.id===tab) ? tab : 'all';
-  const tabCount = t => t.id==='overview' ? null : t.id==='sd_all' ? (total + sd.res.calls.length + sd.res.tx.length + sd.res.datasets.length).toLocaleString() : t.n!=null && String(t.id).startsWith('sd_') ? t.n.toLocaleString() : typeCount(t).toLocaleString();
+  const tabCount = t => t.id==='overview' ? null : t.id==='sd_all' ? (total + sd.res.calls.length + sd.res.tx.length + sd.res.datasets.length + (sd.res.travel||[]).length + (sd.res.tracks||[]).length).toLocaleString() : t.n!=null && String(t.id).startsWith('sd_') ? t.n.toLocaleString() : typeCount(t).toLocaleString();
 
   return (
     <div>

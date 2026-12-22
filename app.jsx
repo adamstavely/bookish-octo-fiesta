@@ -160,6 +160,8 @@ function App(){
   else if(page==='le2') body=<LE2Workspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='knowledge') body=<KnowledgeWorkspace setPage={setPage} flash={flash}/>;
   else if(page==='upload') body=<DataUploadWorkspace setPage={setPage} flash={flash}/>;
+  else if(page==='travel') body=<TravelWorkspace setPage={setPage}/>;
+  else if(page==='telemetry') body=<TelemetryWorkspace setPage={setPage}/>;
   else if(page==='investigations-list') body=<InvestigationsListPage setPage={setPage}/>;
   else if(page==='lens') body=<SdLensPage key={(window.__sdLens||{}).id} setPage={setPage}/>;
   else if(page==='ai-search' && sdInvGlobal()) body = sdAskWhere()==='hero' ? <Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/> : <SdAskPage setPage={setPage}/>;

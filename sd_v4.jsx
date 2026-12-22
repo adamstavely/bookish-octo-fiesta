@@ -146,7 +146,7 @@ function SdInvIcon({page, setPage}){
 
 // ---------- Analyze: home ----------
 // opens records for a query: Analyze's results, or Explore's unified results in Unified Explore
-function sdRunAnalyze(q){ if(sdVariant()==='unified'){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
+function sdRunAnalyze(q){ if(['unified','specialist'].includes(sdVariant())){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
   window.__sdAnalyzeQ=q; window.__setPage&&window.__setPage('analyzesearch'); window.scrollTo({top:0}); }
 const SD_IDENTIFIERS = [
   {id:'+44 7700 900123', label:'Phone · M. Delacroix', cov:{'ds-car-may':[4],'ds-car-jun':[5],'ds-ev2041':[0,1,2,3,4,5]}, note:'No location data before May.'},
@@ -400,7 +400,7 @@ function SdReview({queue}){
         <div style={{display:'flex',gap:'var(--space-1-5)',flexWrap:'wrap'}}><SdStatePill s={it.state}/>{SD_INV.incoming.includes(it) && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>New since your last look</span>}{it.pattern && <span className="pill pill--sm" style={{background:'var(--secondary)',color:'var(--secondary-foreground)'}}>Pattern-based</span>}</div>
         <SdItemView it={it}/>
         {it.note && <div style={{fontSize:'var(--text-xs)',color:'var(--secondary-foreground)'}}>Your note: {it.note}</div>}
-        {it.kind!=='file' && lvl==='full' && <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>it.kind==='records'&&sdVariant()==='unified'?sdOpenItemInLens(it):it.kind==='records'||it.kind==='search'?sdRunAnalyze(it.title.match(/“(.+)”/)?it.title.match(/“(.+)”/)[1]:it.title.split(' with ')[1]||SD_SUBJECT.number):sdRunAnalyze(it.title)}>Open the evidence</button>}
+        {it.kind!=='file' && lvl==='full' && <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>it.kind==='travel'?sdOpenWs('travel',true):it.kind==='track'?sdOpenWs('telemetry',true):it.kind==='records'&&sdVariant()==='unified'?sdOpenItemInLens(it):it.kind==='records'||it.kind==='search'?sdRunAnalyze(it.title.match(/“(.+)”/)?it.title.match(/“(.+)”/)[1]:it.title.split(' with ')[1]||SD_SUBJECT.number):sdRunAnalyze(it.title)}>Open the evidence</button>}
         {it.kind==='file' && lvl==='full' && <button className="linkish" style={{...btnLink,alignSelf:'flex-start',fontSize:'var(--text-xs)'}} onClick={()=>window.__runSearch&&window.__runSearch(it.title.split('.')[0])}>Open the file in Explore</button>}
       </div>
       {!mode && <div style={{display:'flex',gap:'var(--space-2)',flexWrap:'wrap'}}>
@@ -438,7 +438,7 @@ function SdReview({queue}){
 
 // ---------- the investigation page ----------
 const SD_LANES = [['calls','Calls','phone','var(--accent)'],['money','Money','bank','var(--brand-gold)'],['docs','Documents','file','var(--purple)'],['other','Entities & other','users','var(--secondary-foreground)']];
-function sdLane(it){ return it.kind==='records' ? (it.rkind==='calls'?'calls':'money') : it.kind==='file' ? 'docs' : 'other'; }
+function sdLane(it){ if(it.kind==='travel') return 'travel'; if(it.kind==='track') return 'telemetry'; return it.kind==='records' ? (it.rkind==='calls'?'calls':'money') : it.kind==='file' ? 'docs' : 'other'; }
 function InvestigationPage({setPage}){
   useSdTick();
   const inv=sdInvActive();
@@ -485,6 +485,7 @@ function InvestigationPage({setPage}){
       <div style={{display:'flex',minHeight:'calc(100vh - var(--app-top) - 107px)'}}>
         <section style={{flex:1,minWidth:0,padding:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-4)',background:'rgba(248,250,252,.6)'}}>
           <SdInvRecordSets/>
+          <SdInvWorkspaces/>
           {/* lanes */}
           <div className="card card-pad">
             <SectionHead title="Timeline" sub={'25 Apr – 20 May 2026 · one lane per kind of evidence · viewing as '+SD_VIEWERS.find(v=>v.id===viewer).label} icon="history"/>
@@ -492,13 +493,14 @@ function InvestigationPage({setPage}){
               <div style={{display:'grid',gridTemplateColumns:'140px 1fr',rowGap:'var(--space-2)'}}>
                 <span></span>
                 <div style={{position:'relative',height:16}}>{days.filter((d,k)=>k%5===0).map(d=><span key={d} className="muted" style={{position:'absolute',left:(x(d)*100)+'%',fontSize:10,whiteSpace:'nowrap'}}>{sdShortDate(d)}</span>)}</div>
-                {SD_LANES.map(([id,label,ic,col])=>(
+                {(SD_V6()?[...SD_LANES,...SD_LANES_V6]:SD_LANES).map(([id,label,ic,col])=>(
                   <React.Fragment key={id}>
                     <span style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}><Icon name={ic} size={14}/>{label}</span>
                     <div style={{position:'relative',height:34,borderRadius:7,background:'var(--background)',border:'1px solid var(--border)'}}>
                       {id==='calls' && calls.map(c=><span key={c.id} title={sdWhen(c.t)} style={{position:'absolute',left:(x(c.t)*100)+'%',top:8,width:2,height:16,background:col,opacity:.5}}></span>)}
                       {items.filter(i=>i.t && sdLane(i)===id && i.t>=t0 && i.t<t1).map(i=>{ const lvl=sdLevel(i,viewer), lock=i.policy&&lvl!=='full';
                         return <span key={i.id} title={lock?(lvl==='existence'?'Restricted item':i.category+' · restricted'):i.title} style={{position:'absolute',left:'calc('+(x(i.t)*100)+'% - 7px)',top:9,width:14,height:14,borderRadius:lock?3:'50%',background:lock?'repeating-linear-gradient(45deg,#94A3B8 0 3px,#CBD5E1 3px 6px)':col,border:'2px solid #fff',boxShadow:'0 0 0 1px '+(lock?'#94A3B8':col)}}></span>; })}
+                      {SD_V6() && <SdV6LaneMarks lane={id} x={x} t0={t0} t1={t1}/>}
                       {id==='money' && SD_TX.filter(t=>t.dir==='Out'&&t.eur>=50000&&t.t>=t0&&t.t<t1).map(t=><span key={t.id} title={sdDate(t.t)+' · '+sdMoney(t.amt,t.ccy)+' → '+t.cp} style={{position:'absolute',left:'calc('+(x(t.t)*100)+'% - 5px)',top:11,width:10,height:10,transform:'rotate(45deg)',background:col}}></span>)}
                     </div>
                   </React.Fragment>))}
@@ -714,7 +716,7 @@ if(!WORKSPACES.some(w=>w.id==='stewardship')) WORKSPACES.push({id:'stewardship',
 Object.assign(window, { SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, InvestigationPage, StewardshipPage, SdBridge });
 
 // in Unified Explore there is no Analyze: records come from Explore
-function sdSrc(s){ return sdVariant()==='unified' ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
+function sdSrc(s){ return ['unified','specialist'].includes(sdVariant()) ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
 // ---------- Variant 5 (Unified Explore): lenses are views, not saved objects ----------
 // record ids an investigation item stands for (seeded items carry no ids, so derive them)
 function sdInvItemIds(it){

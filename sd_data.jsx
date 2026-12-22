@@ -8,6 +8,7 @@ const SD_VARIANTS = [
   {id:'domain',        label:'Domain-led',        sub:'Unified Explore results, then dedicated Communications and Financial Analysis workspaces'},
   {id:'investigation', label:'Investigation-led', sub:'Unified Explore results added to a shared investigation of calls, transactions and documents'},
   {id:'unified', label:'Unified Explore', sub:'One Explore for files and records, an AI question box on the home page, lenses as views, and investigations as the only place work is kept'},
+  {id:'specialist', label:'Explore + specialist workspaces', sub:'Calls and money as plain Explore results; Travel and Telemetry get workspaces of their own, scoped from an investigation'},
   {id:'analyze', label:'Explore + Analyze', sub:'Explore for content, Analyze for structured data, an AI conversation to search everything, and Investigations from the header'},
 ];
 function sdVariant(){ try{ const v=localStorage.getItem('imin_sd_variant'); return SD_VARIANTS.some(x=>x.id===v)?v:'domain'; }catch(e){ return 'domain'; } }
@@ -17,11 +18,11 @@ function useSdTick(){
   React.useEffect(()=>{ const h=()=>setN(n=>n+1); window.addEventListener('sd:change',h); return ()=>window.removeEventListener('sd:change',h); },[]);
 }
 // which workspaces exist in each variant
-const SD_WS_BY_VARIANT = {explore:['dataanalysis'], domain:['comms','finance'], investigation:['investigations'], analyze:['stewardship'], unified:['stewardship']};
+const SD_WS_BY_VARIANT = {explore:['dataanalysis'], domain:['comms','finance'], investigation:['investigations'], analyze:['stewardship'], unified:['stewardship'], specialist:['stewardship','travel','telemetry']};
 // Variants where investigations are a global layer (header icon, panel, page)
-function sdInvGlobal(){ return ['analyze','unified'].includes(sdVariant()); }
+function sdInvGlobal(){ return ['analyze','unified','specialist'].includes(sdVariant()); }
 function sdWsVisible(id){
-  const all = ['dataanalysis','comms','finance','investigations','stewardship'];
+  const all = ['dataanalysis','comms','finance','investigations','stewardship','travel','telemetry'];
   return !all.includes(id) || SD_WS_BY_VARIANT[sdVariant()].includes(id);
 }
 
