@@ -160,6 +160,10 @@ function App(){
   else if(page==='le2') body=<LE2Workspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='knowledge') body=<KnowledgeWorkspace setPage={setPage} flash={flash}/>;
   else if(page==='upload') body=<DataUploadWorkspace setPage={setPage} flash={flash}/>;
+  else if(page==='requirements') body=<RequirementsPage setPage={setPage}/>;
+  else if(page==='requirement') body=<RequirementPage key={window.__sdReq} setPage={setPage}/>;
+  else if(page==='sdentity') body=<ProfilePage key={window.__sdProfile} setPage={setPage}/>;
+  else if(page==='methods') body=<MethodsWorkbench setPage={setPage}/>;
   else if(page==='travel') body=<TravelWorkspace setPage={setPage}/>;
   else if(page==='telemetry') body=<TelemetryWorkspace setPage={setPage}/>;
   else if(page==='investigations-list') body=<InvestigationsListPage setPage={setPage}/>;
@@ -189,6 +193,7 @@ function App(){
           <div className={mainCls} style={{flex:1,minWidth:0}}>
             {meta && page!=='tasks' && page!=='termbase' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}/>}
             {(page==='dashboard'||page==='ai-search') && sdInvGlobal() && sdAskWhere()==='hero' && <SdAskHero/>}
+            {page==='dashboard' && sdVariant()==='requirements' && <SdReqHomeStrip setPage={setPage}/>}
             {body}
           </div>
           <PageOverview page={page}/>

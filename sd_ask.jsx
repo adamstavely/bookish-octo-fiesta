@@ -4,7 +4,7 @@
 // Two placements to compare: an AI Search page (option 1) and a dashboard hero (option 3).
 
 // where "search everything" lives: Unified Explore always uses the home page hero
-function sdAskWhere(){ return ['unified','specialist'].includes(sdVariant()) ? 'hero' : sdAskMode(); }
+function sdAskWhere(){ return ['unified','specialist','requirements'].includes(sdVariant()) ? 'hero' : sdAskMode(); }
 function sdAskMode(){ try{ return localStorage.getItem('imin_sd_ask')==='hero'?'hero':'page'; }catch(e){ return 'page'; } }
 function setSdAskMode(m){ try{ localStorage.setItem('imin_sd_ask', m); }catch(e){} sdEmit(); }
 // go to wherever "search everything" lives in the current placement
@@ -17,7 +17,7 @@ function sdAskGo(q){
 
 const SD_ASK = { turns:[] };
 // where records open: Analyze, or Explore in Unified Explore
-function sdRecHome(){ return ['unified','specialist'].includes(sdVariant()) ? 'Explore' : 'Analyze'; }
+function sdRecHome(){ return ['unified','specialist','requirements'].includes(sdVariant()) ? 'Explore' : 'Analyze'; }
 const SD_ASK_PROMPTS = [
   'Who was Delacroix calling in the days before the Limassol transfer?',
   'Where did the Q2 retainer go?',
@@ -38,6 +38,7 @@ function sdAskAnswer(q, prev){
   const intent=sdAskIntent(q, prev);
   const P = prev && prev.intent===intent ? prev.p : {};
   const a = {id:'A'+(SD_ASK.turns.length+1), q, intent, changed:[], sources:[], branches:[], p:{}};
+  const v7 = typeof sdAskV7==='function' && sdAskV7(q, a); if(v7) return v7;
   if(intent==='calls'){
     const p={...P};
     if(/before|leading up|days before/.test(l) || p.from==null){ p.from=Date.UTC(2026,4,8); p.to=Date.UTC(2026,4,15); }
@@ -79,7 +80,7 @@ function sdAskAnswer(q, prev){
       a.query='transactions · from account = CY17 0020 0128 … 4471 · after 15 May 2026';
       a.sources=[{kind:'dataset', label:SD_DS['ds-meridian-bank'].name, ds:'ds-meridian-bank'},{kind:'restricted', label:'Restricted item · PA-7'}];
       a.branches=[{icon:'lock', home:'Access', label:'Request access', sub:'From the Liaison office · logged', go:()=>window.__flash&&window.__flash('Access requested from Liaison office · logged')},
-        ['unified','specialist'].includes(sdVariant()) ? {icon:'database', home:'Explore', label:'What the bank export covers', sub:'Dataset coverage and quality', go:()=>sdOpenDataset('ds-meridian-bank')}
+        ['unified','specialist','requirements'].includes(sdVariant()) ? {icon:'database', home:'Explore', label:'What the bank export covers', sub:'Dataset coverage and quality', go:()=>sdOpenDataset('ds-meridian-bank')}
           : {icon:'users', home:sdRecHome(), label:'What we hold for this account', sub:'Coverage by month: Identifiers', go:()=>{ window.__setPage('analyze'); window.__flash&&window.__flash('Open the Identifiers tab to see coverage gaps'); }}];
       a.follow=['Who was he calling that week?'];
     } else {
@@ -247,7 +248,7 @@ function SdAskHero(){
           {thinking && <SdAskThinking/>}
         </div>}
         <SdAskInput onAsk={ask} big={!on} placeholder={on?'Ask a follow-up…':'Ask anything across files and data: a person, a number, a payment, a question…'}/>
-        {!on && <SdAskPrompts onAsk={ask}/>}
+        {!on && (typeof SD_V7==='function'&&SD_V7() ? <SdAskModes onAsk={ask}/> : <SdAskPrompts onAsk={ask}/>)}
       </div>
     </div>
   );

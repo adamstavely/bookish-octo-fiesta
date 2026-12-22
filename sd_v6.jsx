@@ -3,7 +3,9 @@
 // tools and outputs gets a workspace: Travel (itineraries, name matching, co-travellers, watches) and
 // Telemetry (tracks: playback, fusion, anomalies, pattern of life). Case work still lives in investigations.
 
-const SD_V6 = () => sdVariant()==='specialist';
+// travel and track data are present in Variants 6 and 7; in 7 they open in viewers, not workspaces
+const SD_V6 = () => ['specialist','requirements'].includes(sdVariant());
+const SD_V7 = () => sdVariant()==='requirements';
 const SD_U = (y,m,d,h,mi) => Date.UTC(y,m-1,d,h||0,mi||0);
 
 // ======================= TRAVEL DATA =======================
@@ -165,8 +167,9 @@ function TravelWorkspace({setPage}){
   const newAlerts=SD_TR.watches.reduce((s,w)=>s+w.alerts.filter(a=>a.isNew).length,0);
   return (
     <div>
-      <PageHeader title="Travel" setPage={setPage} wide crumbs={[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}
+      <PageHeader title={SD_V7()?'Itinerary viewer':'Travel'} setPage={setPage} wide crumbs={SD_V7()?[{label:'Explore',page:'explore'},{label:SD_TR_PEOPLE[who].name}]:[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}
         action={<React.Fragment>
+          {SD_V7() && <SdStartDraftBtn what={()=>({name:'Draft · travel of '+SD_TR_PEOPLE[who].name, item:{kind:'travel', title:'Travel history · '+SD_TR_PEOPLE[who].name, source:'Itinerary viewer', t:SD_U(2026,5,2), preview:sdTrTrips(who).map(t=>sdShortDate(t.start)+' '+t.places.join(', ')).join(' · ')}})}/>}
           <label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Person
             <select value={who} onChange={e=>setWho(e.target.value)} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{Object.entries(SD_TR_PEOPLE).map(([k,p])=><option key={k} value={k}>{p.name}</option>)}</select></label>
         </React.Fragment>}/>
@@ -314,7 +317,8 @@ function TelemetryWorkspace({setPage}){
   const [tab,setTab]=React.useState('map');
   return (
     <div>
-      <PageHeader title="Telemetry" setPage={setPage} wide crumbs={[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}/>
+      <PageHeader title={SD_V7()?'Track viewer':'Telemetry'} setPage={setPage} wide crumbs={SD_V7()?[{label:'Explore',page:'explore'},{label:'Tracks'}]:[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
+        action={SD_V7() && <SdStartDraftBtn what={()=>({name:'Draft · 9H-VJX and KYRENIA STAR', item:{kind:'track', title:'9H-VJX Geneva → Larnaca, 4 Jun', source:'Track viewer · ADS-B', t:SD_U(2026,6,4,7,20), preview:'Departed 07:20, 39 minutes after Delacroix passed the Geneva eGate.'}})}/>}/>
       <SdScopeBar scope={SD_TEL.scope} onClear={()=>{ SD_TEL.scope=null; sdEmit(); }}/>
       <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
         <SegControl variant="underline" tabs label="Telemetry" value={tab} onChange={setTab} options={[['map','Map & playback'],['fusion','Fusion',null,String(SD_TEL_FUSION.filter(u=>!SD_TEL.fusion[u.id]).length)],['anom','Anomalies',null,String(SD_TEL_ANOM.length)],['pol','Pattern of life'],['src','Sources & quality']]}/>
@@ -437,7 +441,7 @@ function SdTelSources(){
 function SdTravelResults({q, items}){
   return <div className="page" style={{paddingTop:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>
     <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)'}}><b style={{fontSize:'var(--text-md)'}}>{items.length} travel records</b><span className="muted" style={{flex:1,fontSize:'var(--text-sm)'}}>as each source recorded them, before name matching</span>
-      <button className="btn btn-primary" onClick={()=>sdOpenWs('travel')}><Icon name="airplane" size={14}/>Open in Travel</button></div>
+      <button className="btn btn-primary" onClick={()=>sdOpenWs('travel')}><Icon name="airplane" size={14}/>{SD_V7()?'Open itinerary viewer':'Open in Travel'}</button></div>
     <section className="card" style={{padding:0,overflow:'hidden'}}>
       <table style={{width:'100%',borderCollapse:'collapse',fontSize:'var(--text-sm)'}}>
         <thead><tr style={{textAlign:'left',color:'var(--secondary-foreground)'}}>{['When','Type','Name as recorded','Route or place','Reference','Source'].map(h=><th key={h} style={{padding:'var(--space-2-5) var(--space-3)',fontWeight:'var(--weight-medium)',borderBottom:'1px solid var(--border)'}}>{h}</th>)}</tr></thead>
@@ -451,7 +455,7 @@ function SdTrackResults({q, items}){
     {items.map(t=>{ const E=SD_TEL_EPISODES[t.ep]; return <section key={t.id} className="card" style={{padding:'var(--space-3) var(--space-4)',display:'flex',alignItems:'center',gap:'var(--space-3)'}}>
       <span style={{width:10,height:10,borderRadius:5,background:t.color}}></span>
       <span style={{flex:1,fontSize:'var(--text-sm)'}}><b>{t.ident}</b> <span className="muted">· {t.what}</span><br/><span className="muted">{E.label} · {t.src}</span></span>
-      <button className="btn btn-secondary" onClick={()=>{ SD_TEL.ep=t.ep; sdOpenWs('telemetry'); }}><Icon name="radar" size={14}/>Open in Telemetry</button></section>; })}
+      <button className="btn btn-secondary" onClick={()=>{ SD_TEL.ep=t.ep; sdOpenWs('telemetry'); }}><Icon name="radar" size={14}/>{SD_V7()?'Open in track viewer':'Open in Telemetry'}</button></section>; })}
   </div>;
 }
 
@@ -467,12 +471,12 @@ function SdInvWorkspaces(){
   useSdTick();
   if(!SD_V6()) return null;
   return <div className="card card-pad">
-    <SectionHead title="Specialist workspaces" sub="Open with this investigation’s people and dates already set. What you confirm there comes back to Review as a lead." icon="layers"/>
+    <SectionHead title={SD_V7()?'Viewers':'Specialist workspaces'} sub="Open with this investigation’s people and dates already set. What you confirm there comes back to Review as a lead." icon="layers"/>
     <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-2)',marginTop:'var(--space-3)'}}>
       {[['travel','Travel','airplane',sdTrTrips('sbj').length+' trips for Delacroix · '+SD_TR_MATCH.filter(m=>!SD_TR.matches[m.frag]).length+' records to match'],['telemetry','Telemetry','radar','9H-VJX and KYRENIA STAR · '+SD_TEL_ANOM.filter(a=>a.tone==='warn').length+' anomaly worth a look']].map(([id,l,ic,sub])=>(
         <button key={id} className="card card-hover" onClick={()=>sdOpenWs(id,true)} style={{padding:'var(--space-3)',display:'flex',gap:'var(--space-3)',alignItems:'center',textAlign:'left',cursor:'pointer',fontFamily:'inherit'}}>
           <span style={{width:34,height:34,borderRadius:9,background:'var(--accent-subtle)',color:'var(--accent)',display:'flex',alignItems:'center',justifyContent:'center'}}><Icon name={ic} size={18}/></span>
-          <span style={{flex:1}}><b style={{fontSize:'var(--text-sm)',color:'var(--foreground)'}}>Open in {l} →</b><br/><span className="muted" style={{fontSize:'var(--text-xs)'}}>{sub}</span></span></button>))}
+          <span style={{flex:1}}><b style={{fontSize:'var(--text-sm)',color:'var(--foreground)'}}>{SD_V7()?(id==='travel'?'Itinerary viewer →':'Track viewer →'):'Open in '+l+' →'}</b><br/><span className="muted" style={{fontSize:'var(--text-xs)'}}>{sub}</span></span></button>))}
     </div></div>;
 }
 
@@ -481,5 +485,5 @@ function SdInvWorkspaces(){
  ['telemetry',{name:'Telemetry', icon:'radar', color:'#0D9488', tint:'#CCFBF1', desc:'Tracks from ADS-B, radar and AIS: playback, fusion, anomalies, pattern of life'}]]
   .forEach(([id,w])=>{ if(!WORKSPACES.some(x=>x.id===id)) WORKSPACES.push({id, ...w, active:0, today:0}); });
 
-Object.assign(window, { SD_TR_DS, SD_V6, SD_TRAVEL, SD_TRACKS, SD_TR, SD_TEL, sdTravelSearch, sdTrackSearch, sdTrTrips, sdOpenWs, TravelWorkspace, TelemetryWorkspace,
+Object.assign(window, { SD_V7, SD_TR_DS, SD_V6, SD_TRAVEL, SD_TRACKS, SD_TR, SD_TEL, sdTravelSearch, sdTrackSearch, sdTrTrips, sdOpenWs, TravelWorkspace, TelemetryWorkspace,
   SdTravelResults, SdTrackResults, SD_LANES_V6, SdV6LaneMarks, SdInvWorkspaces });

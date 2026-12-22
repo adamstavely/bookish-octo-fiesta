@@ -70,6 +70,15 @@ const SD_STEWARD = { proposals:[
     clash:'A retracted shared link named J. Martel for this number (reassigned in March).', reach:3, state:'open'},
 ]};
 function sdInvItems(){ return SD_INV.items; }
+// each investigation keeps its own contents; switching swaps them in
+const SD_INV_KEYS=['items','incoming','links','offered','retracted','correlations'];
+const SD_INV_STORE={};
+function sdInvSetActive(id){
+  if(id===SD_INV.active) return;
+  SD_INV_STORE[SD_INV.active]=Object.fromEntries(SD_INV_KEYS.map(k=>[k,SD_INV[k]]));
+  const next=SD_INV_STORE[id]||{}; SD_INV_KEYS.forEach(k=>{ SD_INV[k]=next[k]||[]; });
+  SD_INV.active=id; sdEmit();
+}
 function sdInvActive(){ return SD_INV.list.find(i=>i.id===SD_INV.active); }
 // Investigations is its own space: opening one goes to its page, on a tab
 function sdInvOpen(o){ o=o||{}; window.__sdInvTab=o.tab||null; window.__sdInvHl=o.highlight||null; window.__setPage&&window.__setPage('investigation'); window.scrollTo({top:0}); }
@@ -146,7 +155,7 @@ function SdInvIcon({page, setPage}){
 
 // ---------- Analyze: home ----------
 // opens records for a query: Analyze's results, or Explore's unified results in Unified Explore
-function sdRunAnalyze(q){ if(['unified','specialist'].includes(sdVariant())){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
+function sdRunAnalyze(q){ if(['unified','specialist','requirements'].includes(sdVariant())){ window.__sdInitTab=window.__sdInitTab||'sd_all'; return window.__runSearch&&window.__runSearch(q); }
   window.__sdAnalyzeQ=q; window.__setPage&&window.__setPage('analyzesearch'); window.scrollTo({top:0}); }
 const SD_IDENTIFIERS = [
   {id:'+44 7700 900123', label:'Phone · M. Delacroix', cov:{'ds-car-may':[4],'ds-car-jun':[5],'ds-ev2041':[0,1,2,3,4,5]}, note:'No location data before May.'},
@@ -287,7 +296,7 @@ function SdInvPanel({onClose, page}){
       <div style={{padding:'var(--space-3) var(--space-4)',borderBottom:'1px solid var(--border)',display:'flex',flexDirection:'column',gap:'var(--space-2)'}}>
         <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)'}}>
           <Icon name="briefcase-search" size={17} style={{color:'var(--primary)'}}/>
-          <select aria-label="Active investigation" value={SD_INV.active} onChange={e=>{ SD_INV.active=e.target.value; sdEmit(); }} style={{flex:1,minWidth:0,height:30,border:0,fontFamily:'inherit',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--foreground)',background:'transparent'}}>
+          <select aria-label="Active investigation" value={SD_INV.active} onChange={e=>sdInvSetActive(e.target.value)} style={{flex:1,minWidth:0,height:30,border:0,fontFamily:'inherit',fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)',color:'var(--foreground)',background:'transparent'}}>
             {SD_INV.list.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>
           <button className="btn btn-ghost btn-icon" aria-label={wide?'Narrow panel':'Widen panel'} title={wide?'Narrow':'Widen for review'} onClick={()=>setWide(w=>!w)}><Icon name={wide?'arrow_right':'arrow_left'} size={15}/></button>
           <button className="btn btn-ghost btn-icon" aria-label="All investigations" title="All investigations" onClick={()=>window.__setPage&&window.__setPage('investigations-list')}><Icon name="list" size={16}/></button>
@@ -330,6 +339,7 @@ function SdInvWork({tab}){
   const viewer=SD_INV.viewer;
   const visible=SD_INV.items.filter(i=>sdLevel(i,viewer)!=='hidden');
   const queue=[...SD_INV.incoming, ...visible.filter(i=>['unsorted','lead','later'].includes(i.state))];
+  if(tab==='review' && typeof sdInvIsDraft==='function' && sdInvIsDraft()) return <SdDraftReviewNote/>;
   if(tab==='review') return <div className="card" style={{maxWidth:820,margin:'0 auto',width:'100%',display:'flex',flexDirection:'column'}}><SdReview queue={queue}/></div>;
   return (
     <div style={{maxWidth:820,margin:'0 auto',width:'100%',display:'flex',flexDirection:'column',gap:'var(--space-2)'}}>
@@ -473,9 +483,10 @@ function InvestigationPage({setPage}){
         action={<React.Fragment>
           <label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>View as
             <select value={viewer} onChange={e=>{ SD_INV.viewer=e.target.value; sdEmit(); }} style={{height:32,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{SD_VIEWERS.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
-          {sdInvGlobal() && <select aria-label="Investigation" value={SD_INV.active} onChange={e=>{ SD_INV.active=e.target.value; sdEmit(); }} style={{height:32,maxWidth:260,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{SD_INV.list.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>}
+          {sdInvGlobal() && <select aria-label="Investigation" value={SD_INV.active} onChange={e=>sdInvSetActive(e.target.value)} style={{height:32,maxWidth:260,borderRadius:8,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontFamily:'inherit',fontSize:'var(--text-sm)',background:'#fff'}}>{SD_INV.list.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select>}
           <button className="btn btn-primary" onClick={()=>setExp(true)}><Icon name="download" size={14}/>Export account</button>
         </React.Fragment>}/>
+      <SdInvReqBar setPage={setPage}/>
       {SD_INV.retracted.map(r=><div key={r.a} role="status" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-5)',background:'var(--warning-subtle)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)',color:'var(--warning-foreground)'}}><Icon name="alert" size={15}/>A shared link you accepted was retracted {r.when}: {r.a} → {r.b}. {r.why} {r.leads} lead went back to Review.</div>)}
       <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>
         <SegControl variant="underline" tabs label="Investigation sections" value={view} onChange={setView} options={[['overview','Overview'],['collected','Collected',null,String(nCollected)],['review','Review',null,String(nReview)]]}/>
@@ -713,10 +724,10 @@ function StewardshipPage({setPage}){
 
 if(!WORKSPACES.some(w=>w.id==='stewardship')) WORKSPACES.push({id:'stewardship', name:'Identity stewardship', icon:'account-check', color:'var(--success)', tint:'var(--success-subtle)', active:2, today:0, desc:'Decide which identity links are shared across investigations'});
 
-Object.assign(window, { SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, InvestigationPage, StewardshipPage, SdBridge });
+Object.assign(window, { sdInvSetActive, SD_INV_STORE, SD_V4, SD_INV, SD_STEWARD, sdInvAdd, sdInvAddRecords, sdInvOpen, sdRunAnalyze, SdInvIcon, SdInvPanel, AnalyzeHome, AnalyzeResults, InvestigationPage, StewardshipPage, SdBridge });
 
 // in Unified Explore there is no Analyze: records come from Explore
-function sdSrc(s){ return ['unified','specialist'].includes(sdVariant()) ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
+function sdSrc(s){ return ['unified','specialist','requirements'].includes(sdVariant()) ? String(s||'').replace(/^Analyze\b/,'Explore') : s; }
 // ---------- Variant 5 (Unified Explore): lenses are views, not saved objects ----------
 // record ids an investigation item stands for (seeded items carry no ids, so derive them)
 function sdInvItemIds(it){
@@ -770,18 +781,18 @@ Object.assign(window, { sdInvItemIds, sdOpenLens, sdOpenItemInLens, SdLensPage, 
 const SD_INV_META={'INV-7':{lead:'tyler', team:['tyler','lena','priya'], updated:'Just now', status:'Open'},'INV-9':{lead:'lena', team:['lena','diego'], updated:'4 days ago', status:'Open'}};
 function InvestigationsListPage({setPage}){
   useSdTick();
-  const open=id=>{ SD_INV.active=id; sdEmit(); setPage('investigation'); };
+  const open=id=>{ sdInvSetActive(id); setPage('investigation'); };
   return (
     <div>
-      <PageHeader title="Investigations" setPage={setPage} wide action={<React.Fragment><button className="btn btn-secondary" onClick={()=>setPage('stewardship')}><Icon name="check" size={14}/>Steward queue</button><button className="btn btn-primary" onClick={()=>window.__flash&&window.__flash('New investigation created')}><Icon name="plus" size={14}/>New investigation</button></React.Fragment>}/>
+      <PageHeader title="Investigations" setPage={setPage} wide action={<React.Fragment><button className="btn btn-secondary" onClick={()=>setPage('stewardship')}><Icon name="check" size={14}/>Steward queue</button><button className="btn btn-primary" onClick={()=>SD_V7()?sdStartDraft({}):window.__flash&&window.__flash('New investigation created')}><Icon name="plus" size={14}/>{SD_V7()?'New draft':'New investigation'}</button></React.Fragment>}/>
       <div className="page" style={{display:'flex',flexDirection:'column',gap:'var(--space-3)',paddingTop:'var(--space-5)'}}>
         {SD_INV.list.map(inv=>{ const m=SD_INV_META[inv.id]||{team:['tyler'],updated:'—',status:'Open',lead:'tyler'}; const act=inv.id===SD_INV.active;
           const n=act?SD_INV.items.length:12, rev=act?SD_INV.items.filter(i=>['unsorted','lead','later'].includes(i.state)).length+SD_INV.incoming.length:3, fnd=act?SD_INV.items.filter(i=>i.state==='finding').length:2;
           return <button key={inv.id} onClick={()=>open(inv.id)} className="card card-hover" style={{padding:'var(--space-4)',display:'flex',alignItems:'center',gap:'var(--space-4)',textAlign:'left',cursor:'pointer',fontFamily:'inherit'}}>
             <span style={{width:40,height:40,borderRadius:10,background:'var(--accent-subtle)',color:'var(--accent)',display:'flex',alignItems:'center',justifyContent:'center',flex:'none'}}><Icon name="briefcase-search" size={20}/></span>
             <span style={{flex:1,minWidth:0,display:'flex',flexDirection:'column',gap:2}}>
-              <span style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{inv.name}</b>{act && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>Where new items go</span>}</span>
-              <span className="muted" style={{fontSize:'var(--text-sm)'}}>{inv.id} · led by {PEOPLE[m.lead].name} · updated {m.updated}</span>
+              <span style={{display:'flex',gap:'var(--space-2)',alignItems:'center'}}><b style={{fontWeight:'var(--weight-semibold)',color:'var(--foreground)'}}>{inv.name}</b>{SD_V7() && <span className="pill pill--sm" style={{background:inv.status==='draft'?'var(--purple-subtle)':'var(--success-subtle)',color:inv.status==='draft'?'var(--purple)':'var(--success-foreground)'}}>{inv.status==='draft'?'Draft':'Case'}</span>}{act && <span className="pill pill--sm" style={{background:'var(--accent-subtle)',color:'var(--accent)'}}>Where new items go</span>}</span>
+              <span className="muted" style={{fontSize:'var(--text-sm)'}}>{inv.id}{SD_V7()&&inv.req?' · for '+inv.req:''} · led by {PEOPLE[m.lead].name} · updated {m.updated}</span>
             </span>
             <span style={{display:'flex',gap:'var(--space-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}><span><b style={{color:'var(--foreground)'}}>{n}</b> items</span><span><b style={{color:'var(--foreground)'}}>{rev}</b> to review</span><span><b style={{color:'var(--foreground)'}}>{fnd}</b> {fnd===1?'finding':'findings'}</span></span>
             <AvatarStack ids={m.team}/>

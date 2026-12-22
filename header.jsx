@@ -95,6 +95,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
   const nav = [
     {id:'explore', label:'Explore'},
     ...(sdVariant()==='analyze'?[{id:'analyze', label:'Analyze'}]:[]),
+    ...(sdVariant()==='requirements'?[{id:'requirements', label:'Requirements'}]:[]),
     {id:'tasks', label:'Tasks'},
     {id:'workspaces', label:'Workspaces', dropdown:true},
     {id:'metrics', label:'Metrics'},
@@ -155,7 +156,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
               )}
             </div>
           ) : (
-            <button key={n.id} className={'navlink'+(page===n.id||(n.id==='analyze'&&['analyzesearch','dataset','comms','finance'].includes(page))?' active':'')} data-tour={'nav-'+n.id} onClick={()=>setPage(n.id)}>{n.label}</button>
+            <button key={n.id} className={'navlink'+(page===n.id||(n.id==='analyze'&&['analyzesearch','dataset','comms','finance'].includes(page))||(n.id==='requirements'&&['requirement','sdentity'].includes(page))?' active':'')} data-tour={'nav-'+n.id} onClick={()=>setPage(n.id)}>{n.label}</button>
           ))}
         </nav>
 

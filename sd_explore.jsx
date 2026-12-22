@@ -181,7 +181,7 @@ function sdAnalyzeLabel(kind){
   if(v==='explore') return 'Analyze in workspace';
   if(v==='analyze') return 'Open as analysis';
   if(v==='unified') return 'View in lens';
-  if(v==='specialist') return null;   // records are plain results here
+  if(v==='specialist'||v==='requirements') return null;   // records are plain results here
   return kind==='calls'?'Analyze calls':'Analyze transactions';
 }
 function sdAnalyze(o){ if(sdVariant()==='unified') return sdOpenLens(o); window.__sdAnalyze && window.__sdAnalyze(o); }
@@ -254,7 +254,7 @@ function SdDatasetCard({ds, matches, q, wide}){
       {matches>0 && <span className="pill" style={{background:'var(--accent-subtle)',color:'var(--accent)',flex:'none'}}>{matches.toLocaleString()} matching {matches===1?k.one:k.label.toLowerCase()}</span>}
       <div style={{display:'flex',gap:'var(--space-2)',flex:'none'}}>
         <button className="btn btn-secondary" onClick={()=>sdOpenDataset(ds.id, matches?q:null)}>Browse records</button>
-        {sdVariant()!=='specialist' && <button className="btn btn-primary" onClick={()=>{ const recs=(ds.kind==='calls'?SD_CALLS:SD_TX).filter(x=>x.ds===ds.id);
+        {!SD_V6() && <button className="btn btn-primary" onClick={()=>{ const recs=(ds.kind==='calls'?SD_CALLS:SD_TX).filter(x=>x.ds===ds.id);
           sdAnalyze({kind:ds.kind, ids:recs.map(x=>x.id), q:null, scope:'dataset', datasets:[ds.id], range:sdDsRange(ds), total:ds.total, filters:[]}); }}>{sdVariant()==='investigation'?'Add to investigation':sdVariant()==='analyze'?'Open as analysis':sdVariant()==='unified'?'View in lens':'Analyze in workspace'}</button>}
       </div>
     </div>
@@ -293,7 +293,7 @@ function sdResultTabs(q){
     if(res.calls.length) tabs.push({id:'sd_calls', label:'Calls', n:res.calls.length});
     if(res.tx.length) tabs.push({id:'sd_tx', label:'Transactions', n:res.tx.length});
   }
-  if(v==='specialist'){ res.travel=sdTravelSearch(q); res.tracks=sdTrackSearch(q);
+  if(SD_V6()){ res.travel=sdTravelSearch(q); res.tracks=sdTrackSearch(q);
     if(res.travel.length) tabs.push({id:'sd_travel', label:'Travel', n:res.travel.length});
     if(res.tracks.length) tabs.push({id:'sd_tracks', label:'Tracks', n:res.tracks.length}); }
   if(res.datasets.length) tabs.push({id:'sd_ds', label:'Datasets', n:res.datasets.length});
