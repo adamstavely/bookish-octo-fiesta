@@ -176,9 +176,10 @@ Every decision with its status. **Current** decisions are in force. **Amended** 
 | D-166 | Design system regrouped and renumbered; prototype-only pages; planned spec in future/; style guide grouped and linked | Current |
 | D-167 | Shared Callout; working hours removed from My profile; duplicate component pages merged | Current |
 | D-168 | §11 rewritten as current-state guidance; every UI colour in styles.css is a token | Current |
-| D-169 | Content Explorer: Extract view | Proposed |
+| D-169 | Content Explorer: Extract view | Superseded by D-172 |
 | D-170 | Content Explorer: Graph view | Proposed |
 | D-171 | AI answers: one rich conversation page | Proposed |
+| D-172 | Content Explorer: Extract folded into Table | Proposed |
 
 ---
 
@@ -1581,7 +1582,7 @@ Status: Approved (2026-12-24). The two smaller jobs left after D-167.
 - **Working alongside someone else.** Tyler mentioned another person may be changing the same files. GitHub shows nothing from them yet: main ends at PR #5 (D-155), and every commit is Tyler's. Pushing small, separate commits keeps any merge easy, and the colour change can be redone mechanically with the script rather than merged by hand.
 
 ### D-169 — Content Explorer: Extract view
-Status: Proposed (2026-12-27). Asked for: a view beside the card, gallery and table views with more detail about each file, like the extraction tables in research tools (a file column, a key takeaway, folders, an abstract).
+Status: Superseded by D-172 (2026-12-27). First proposed the same day. Asked for: a view beside the card, gallery and table views with more detail about each file, like the extraction tables in research tools (a file column, a key takeaway, folders, an abstract).
 - **Name:** "Extract" is a working name. It says what the view does and doesn't clash with Table.
 - **Rows** hold the file's name, author, date, size, path, ID and status, with Add to folder and flags. The name opens the file.
 - **Columns** are what Ask Donovan read in the file, plus Folders and tags. Readers can add ready-made columns or ask every file a question, and remove any column.
@@ -1591,7 +1592,7 @@ Status: Proposed (2026-12-27). Asked for: a view beside the card, gallery and ta
 
 ### D-170 — Content Explorer: Graph view
 Status: Proposed (2026-12-27). Asked for: a graph explorer view in Explore, like a node-link graph with a panel that explains the picked connection.
-- **Where:** the fifth Content Explorer view, and "See how these connect" on the All tab. File filters, sorting and bulk actions step aside, because the graph shows names, not files.
+- **Where:** the last Content Explorer view, and "See how these connect" on the All tab. File filters, sorting and bulk actions step aside, because the graph shows names, not files.
 - **Reading it:** a bigger circle has more connections, a thicker line has more evidence, a dashed line is possible but not confirmed. One hue: strong when picked, pale when not. Kind is an icon and a label, never a colour.
 - **The panel** explains a name, a connection or the shortest route between two names. Every connection lists what it rests on, and says what isn't known.
 - **Without a mouse:** circles are buttons, arrow keys move them, and the panel lists every connection the lines show.
@@ -1610,3 +1611,15 @@ Status: Proposed (2026-12-27). Asked for: AI search results and the conversation
 - Answers are written in advance and matched to the question by keyword. The map is a sketch.
 - `Popover` with `closeOnScroll` now closes only when its own trigger scrolls.
 - Changed: aisearch.jsx (rewritten), answers_data.jsx (new), sd_ask.jsx, app.jsx, agents_tweaks.jsx (a switch to make the next answer fail), shared.jsx, styles.css (`.an-*`).
+
+### D-172 — Content Explorer: Extract folded into Table
+Status: Proposed (2026-12-27). Asked for: a way to converge the Extract and Table views. Extends D-145 and replaces D-169.
+- **Why:** both were one row per file with columns you choose. Apart, readers couldn't filter by date or status and read the takeaways in the same place.
+- **One table, two kinds of column:** file facts, and details read from the content. Extract is now the built-in table view "Key details". Views are Card, Gallery, Table and Graph.
+- **Row size** (Compact or Full) is a switch, remembered for each table view and saved with your own.
+- **Changing columns in place** is new for every table view. Nothing is saved until the reader chooses Save changes, Save as new view or Undo.
+- **Filtering content columns** only covers files that have been read. The table says so and offers to read the rest. Content columns don't sort.
+- **Folders and tags** are now two columns, so each can be filtered. The column group "Current" is merged into "File details".
+- **Fixed on the way:** typing in a header filter no longer redraws the table and loses the cursor. File names are buttons, so the table works from the keyboard. Both header rows stay visible when scrolling.
+- Reading the rest is simulated: the count moves, but no more sample files appear.
+- Changed: results_extract.jsx became results_content.jsx, results_table.jsx, results.jsx, icons.jsx (`rows_full`), styles.css, answers_data.jsx, page_overview.jsx, components/data-table.md.

@@ -142,7 +142,7 @@ function anLink(a, b){
 }
 function anFiles(){
   return {title:'Costs are down, but two files need a closer look', term:'finance', files:true, query:null, follow:['How are Helios Holdings and A. Kyriakou connected?','Tell me more about Helios Holdings'], also:['f3','f4','f6','f7','f9'], topics:[{t:'Helios', q:'Tell me more about Helios Holdings'},{t:'Meridian and Lyon', q:'Tell me more about Meridian Logistics'}], extra:{},
-    go:[{icon:'layout', home:'Explore', label:'Compare every file', sub:'Extract view, with a column per detail', go:()=>{ window.__rxInitView='extract'; window.__runSearch('finance'); }}],
+    go:[{icon:'layout', home:'Explore', label:'Compare every file', sub:'In a table, with a column per detail', go:()=>{ window.__rxInitView='list'; window.__rxInitTv='key'; window.__runSearch('finance'); }}],
     blocks:[{k:'p', parts:['The Q3 report expects running costs to fall by about ',{b:'4.2%'},', as long as the new vendor terms hold. ',{c:'f1',i:0},' A one-page summary of the same quarter reports revenue up 23% and a 71% gross margin, without saying where the figures come from. ',{c:'f8',i:0}]},
       {k:'h', text:'What needs a closer look'},
       {k:'p', parts:[{b:'A payment is being kept from Finance. '},'An email from the Lyon office says €142,500 goes out on Friday and asks the reader not to tell the finance department until the quarter closes. ',{c:'f10',i:0}]},

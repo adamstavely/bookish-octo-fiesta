@@ -56,18 +56,21 @@ Always apply when the table height exceeds its container:
 - Table loading state uses `aria-busy="true"` on the tbody
 - Empty state within a table uses `colspan="100%"` on the single cell
 
-> **Results table (D-145).** The Content Explorer Table view uses `RxDataTable` (results_table.jsx). Table views (`RxTableViews` split button + `RxTableEditor` dialog) save columns, order and default sort only, never filters; Standard is built in and read-only; Name is always first and sticky. Header filters sit in a second header row, fitted to the column (text contains, pick list, date/size presets), each with an inline ×, plus Clear all filters. Type and Status header filters are the same state as the left filter panel; every other header filter also shows as a page-header chip. Reordering always has a keyboard path (up/down buttons) beside drag.
+> **Results table (D-145).** The Content Explorer Table view uses `RxDataTable` (results_table.jsx). Table views (`RxTableViews` split button + `RxTableEditor` dialog) save columns, order and default sort only, never filters; Standard and Key details are built in and read-only; Name is always first and sticky. Header filters sit in a second header row, fitted to the column (text contains, pick list, date/size presets), each with an inline ×, plus Clear all filters. Type and Status header filters are the same state as the left filter panel; every other header filter also shows as a page-header chip. Reordering always has a keyboard path (up/down buttons) beside drag.
 
-> **Extract view (D-169).** The fourth Content Explorer view, for reading across files rather than scanning them. It uses `RxExtract` (results_extract.jsx): one roomy row per file, with the file's own details in a sticky first column and one column for each detail Ask Donovan pulled out.
+> **Details read from the files (D-172).** The same table holds two kinds of column: facts the system has, and details Ask Donovan reads from inside the files (`results_content.jsx`). There is no separate view for them.
 >
-> - **Use Table** to sort and filter by facts the system already has. **Use Extract** to compare what the files say.
-> - **Columns:** Key takeaway, Summary, Folders and tags, and People and organizations to start; Amounts, Dates, and Actions and requests can be added. A typed question becomes a column answered for every file. Each header has an × to remove it. Columns are remembered.
-> - **Every extracted value shows its source** (page, time, line or message). The source opens the passage, with its translation when there is one, and then the file.
+> - **Built-in table views:** Standard shows facts in compact rows. Key details shows what the files say in full rows. Any table view can mix both.
+> - **Content columns carry a sparkle** in the header: Key takeaway, Summary, People and organizations, Amounts, Dates mentioned, Actions and requests, and any question the reader types. They can be filtered but not sorted.
+> - **Every value shows its source** (page, time, line or message). The source opens the passage, with its translation when there is one, and then the file.
 > - **A cell is never blank:** skeleton while reading, "Not found in this file", or "Couldn't read this file" with Try again. A question with no direct answer shows the closest passage and says so.
+> - **Say how much has been read.** The line above the table gives the count and offers to read the rest. When a filter on a content column covers only some files, that line turns into a warning.
+> - **Row size:** Compact is one line per row, and clicking a row opens the file. Full shows everything, and only the name opens the file, so text can be selected. Each table view remembers its size.
+> - **Adding or removing a column** marks the table view as changed. The view menu offers Save changes (your own views), Save as new view and Undo.
 > - **Checkboxes are always shown.** Ticking one opens the bulk bar.
 > - A `Popover` or `Menu` inside the table closes when the table scrolls (`closeOnScroll`).
 
-> **Graph view (D-170).** The fifth Content Explorer view, for how the names in the results connect rather than the files themselves. It uses `GxExplorer` (graph_view.jsx). Its side panel must list every connection the lines show, so the graph can be read without seeing it.
+> **Graph view (D-170).** The fourth Content Explorer view, for how the names in the results connect rather than the files themselves. It uses `GxExplorer` (graph_view.jsx). Its side panel must list every connection the lines show, so the graph can be read without seeing it.
 
 ---
 

@@ -1,9 +1,8 @@
-// results_extract.jsx — Content Explorer results: Extract view (D-169)
-// One roomy row per file: who and where it's from on the left, then what Ask Donovan pulled out of it, one column each.
-// - Columns: a set of ready-made ones, plus any question the reader types ("Does it mention legal advice?"), asked of every file.
-// - Every extracted value carries its source. Opening the source shows the passage before the reader opens the file.
-// - Three outcomes per cell, never a blank: still reading (skeleton), not found in this file, couldn't read (Try again).
-// - Columns are remembered on this device. Folders and tags changed here are too.
+// results_content.jsx — Content Explorer table: the columns whose values come from inside the files (D-172, first built as the Extract view in D-169)
+// - Ask Donovan reads a file once; every ready-made detail then fills in. A typed question is asked of every file separately.
+// - Every value carries its source. Opening the source shows the passage before the reader opens the file.
+// - Outcomes per cell, never a blank: still reading (skeleton), not found in this file, couldn't read (Try again).
+// - Files are read as they are listed. Reading the rest of the search is the reader's choice, and the table says how far it got.
 
 // ---- what was extracted from each file (demo). src = where in the file; the passage itself is the result's snippet ----
 const RXX_DATA = {
@@ -44,74 +43,80 @@ const RXX_DATA = {
     sum:'A services contract in Spanish involving Helios. Payment is made through an account in Cyprus. The contract renews by itself unless one side gives notice 90 days in advance. The passage does not name the bank or the account holder.'},
 };
 
-// ---- columns ----
-// w = width in px; ai = read from the file by Ask Donovan
-const RXX_COLS = [
-  {key:'take', label:'Key takeaway', w:300, ai:true},
-  {key:'people', label:'People and organizations', w:210, ai:true},
-  {key:'folders', label:'Folders and tags', w:200},
-  {key:'sum', label:'Summary', w:340, ai:true},
-  {key:'amounts', label:'Amounts', w:200, ai:true},
-  {key:'dates', label:'Dates', w:200, ai:true},
-  {key:'next', label:'Actions and requests', w:240, ai:true},
-];
-const RXX_DEFAULT = ['take','sum','folders','people'];
+// ---- what each column answers ----
 const RXX_ASKS = ['Does it mention legal advice?', 'Is anything being kept from someone?', 'What happens next?'];
-// which extracted field answers a typed question (demo); none → the closest passage is shown instead
+// which detail answers a typed question (demo); none → the closest passage is shown instead
 const RXX_ROUTES = [[/legal|privileg|lawyer|counsel|attorney/i,'legal'], [/kept from|hid(e|den|ing)|secret|conceal/i,'hidden'], [/next|action|asked to|request/i,'next'],
   [/\bpa(y|id|yment)|amount|money|cost|price|how much/i,'amounts'], [/\bwhen\b|date|deadline/i,'dates'], [/\bwho\b|people|person|compan/i,'people']];
-const rxxAskKey = t=>'q:'+t;
-const rxxCol = k=>RXX_COLS.find(c=>c.key===k) || (k.startsWith('q:') ? {key:k, label:k.slice(2), w:260, ai:true, ask:true} : null);
+const rxxAskKey = t=>'q:'+t, rxxIsAsk = k=>k.startsWith('q:');
 
-const RXX_COLS_KEY = 'imin_rx_extract_v1', RXX_META_KEY = 'imin_rx_extract_meta_v1';
 function rxxLoad(key, ok, dflt){ try{ const v = JSON.parse(localStorage.getItem(key)||'null'); if(ok(v)) return v; }catch(e){} return dflt; }
 function rxxStore(key, v){ try{ localStorage.setItem(key, JSON.stringify(v)); }catch(e){} }
-function useRxxCols(){
-  const [cols,setCols] = React.useState(()=>rxxLoad(RXX_COLS_KEY, v=>Array.isArray(v) && v.every(k=>typeof k==='string'), RXX_DEFAULT).filter(rxxCol));
-  return [cols, next=>{ setCols(next); rxxStore(RXX_COLS_KEY, next); }];
-}
+const rxxIsObj = v=>!!v && typeof v==='object' && !Array.isArray(v);
 
 // ---- reading files: simulated, one file after another; what has been read stays read for the session ----
-const RXX_READ = new Set(), RXX_FIXED = new Set();
+const RXX_READ = new Set(), RXX_FIXED = new Set(), RXX_RETRY = new Set(), RXX_REST = {};
+const rxxMark = (r,k)=>rxxIsAsk(k) ? r.id+'|'+k : r.id+'|file';
+const rxxReading = (r,k)=>!RXX_READ.has(rxxMark(r,k)) || RXX_RETRY.has(r.id);
 const rxxFailed = r=>!!(RXX_DATA[r.id]||{}).fail && !RXX_FIXED.has(r.id);
-function useRxxRead(list, cols){
-  const [,setN] = React.useState(0);
-  const ai = cols.filter(k=>rxxCol(k).ai);
-  const isRead = (r,k)=>RXX_READ.has(r.id+'|'+k);
+// what a cell holds: {state: reading | failed | none | closest | ok, v: text or list}
+function rxxValue(r, k){
+  if(rxxReading(r,k)) return {state:'reading'};
+  const d = RXX_DATA[r.id]; if(!d || rxxFailed(r)) return {state:'failed'};
+  let f = k; if(rxxIsAsk(k)){ const hit = RXX_ROUTES.find(([re])=>re.test(k.slice(2))); if(!hit) return {state:'closest', v:r.human||r.machine||r.snippet}; f = hit[1]; }
+  const v = d[f]; return v && v.length ? {state:'ok', v} : {state:'none'}; }
+const rxxText = (r,k)=>{ const x = rxxValue(r,k); return x.state!=='ok' ? '' : Array.isArray(x.v) ? x.v.join(', ') : x.v; };
+
+// keys: the content columns in use, shown or filtered on. files: the ones listed. total: how many the search found. scope: which search.
+function useRxContent({files, keys, total, scope}){
+  const [,tick] = React.useReducer(x=>x+1, 0), timers = React.useRef([]), rest = React.useRef(0), [running,setRunning] = React.useState(false);
+  const marks = [...new Set(keys.map(k=>rxxIsAsk(k)?k:'file'))];
   React.useEffect(()=>{
-    const todo = list.filter(r=>ai.some(k=>!isRead(r,k))), ms = simLatency();
-    const read = r=>{ ai.forEach(k=>RXX_READ.add(r.id+'|'+k)); setN(x=>x+1); };
+    const todo = files.filter(r=>keys.some(k=>!RXX_READ.has(rxxMark(r,k)))), ms = simLatency();
+    const read = r=>{ keys.forEach(k=>RXX_READ.add(rxxMark(r,k))); tick(); };
     if(!ms){ todo.forEach(read); return; }
     const ts = todo.map((r,i)=>setTimeout(()=>read(r), ms*.6 + i*ms*.18));
     return ()=>ts.forEach(clearTimeout);
-  },[list.map(r=>r.id).join(), ai.join('|')]);
-  const [retry,setRetry] = React.useState([]);
-  const timers = React.useRef([]);
-  React.useEffect(()=>()=>timers.current.forEach(clearTimeout),[]);
-  function again(ids){
-    setRetry(x=>[...x, ...ids]);
-    timers.current.push(setTimeout(()=>{ ids.forEach(id=>RXX_FIXED.add(id)); setRetry(x=>x.filter(id=>!ids.includes(id))); }, simLatency()*1.2));
-  }
-  const reading = (r,k)=>!isRead(r,k) || retry.includes(r.id);
-  return {reading, again, left:list.filter(r=>ai.some(k=>reading(r,k))).length, failed:list.filter(r=>ai.length && !ai.some(k=>reading(r,k)) && rxxFailed(r))};
+  },[files.map(r=>r.id).join(), marks.join('|')]);
+  React.useEffect(()=>()=>{ timers.current.forEach(clearTimeout); clearInterval(rest.current); },[]);
+  function again(id){ RXX_RETRY.add(id); tick(); timers.current.push(setTimeout(()=>{ RXX_FIXED.add(id); RXX_RETRY.delete(id); tick(); }, simLatency()*1.2)); }
+  // the rest of the search, beyond the files listed
+  const at = scope+'|'+[...marks].sort().join('|'), left = files.filter(r=>keys.some(k=>rxxReading(r,k))).length, listed = files.length-left;
+  const done = Math.min(total, Math.max(listed, RXX_REST[at]||0));
+  React.useEffect(()=>{ clearInterval(rest.current); setRunning(false); },[at]);
+  function stop(){ clearInterval(rest.current); setRunning(false); }
+  function readRest(){ const ms = simLatency(); if(!ms){ RXX_REST[at]=total; tick(); return; }
+    const step = Math.ceil((total-done)/14); let n = done; setRunning(true); clearInterval(rest.current);
+    rest.current = setInterval(()=>{ n = Math.min(total, n+step); RXX_REST[at]=n; if(n>=total) stop(); tick(); }, ms*.3); }
+  return {on:keys.length>0, left, files:files.length, total, done, running, readRest, stop, again,
+    failed:keys.length ? files.filter(r=>!keys.some(k=>rxxReading(r,k)) && rxxFailed(r)).length : 0};
 }
 
-// ---- folders and tags ----
-function rxxMeta(all, r){ const m = all[r.id];
-  if(m) return m;
-  const tag = RX_COL.tags.get(r);
-  return {folders:['Finance', ...(r.alsoIn?[r.alsoIn]:[])], tags:tag?[tag]:[]}; }
+// ---- folders and tags: kept on this device ----
+const RXX_META_KEY = 'imin_rx_extract_meta_v1', RXX_META = {v:rxxLoad(RXX_META_KEY, rxxIsObj, {})};
 const RXX_TAGS = ['Board','Contracts','Finance','Payments'];
+function rxxMeta(r){ if(RXX_META.v[r.id]) return RXX_META.v[r.id];
+  const tag = r.tag ? r.tag[0].toUpperCase()+r.tag.slice(1) : rxPick(r,['Finance','Contracts','Board','Payments',''],'t');
+  return {folders:['Finance', ...(r.alsoIn?[r.alsoIn]:[])], tags:tag?[tag]:[]}; }
 const rxxFolderColor = n=>(SEARCH_FOLDERS.find(f=>f.n===n)||{c:'var(--muted-foreground)'}).c;
+function rxxPatch(r, p){ RXX_META.v = {...RXX_META.v, [r.id]:{...rxxMeta(r), ...p}}; rxxStore(RXX_META_KEY, RXX_META.v); window.dispatchEvent(new Event('rxx-meta')); }
+function useRxMeta(){ const [,tick] = React.useReducer(x=>x+1, 0); React.useEffect(()=>{ window.addEventListener('rxx-meta', tick); return ()=>window.removeEventListener('rxx-meta', tick); },[]); }
 
-function RxxTagPicker({r, tags, onChange}){
-  const [draft,setDraft] = React.useState('');
+function RxxFolderPicker({r, small}){
+  const m = rxxMeta(r);
+  return <Menu label={'Folders for '+r.title} width={220} align="start"
+    trigger={({props})=><button {...props} type="button" className={'btn btn-sm '+(small?'btn-ghost btn-icon':'btn-secondary')} aria-label={'Add '+r.title+' to a folder'} title={small?'Add to folder':undefined}><Icon name={small?'plus':'folder'} size={small?13:14}/>{!small && <>Add to folder<Icon name="chevron_down" size={13}/></>}</button>}
+    items={SEARCH_FOLDERS.map(f=>{ const on = m.folders.includes(f.n);
+      return {type:'checkbox', label:f.n, checked:on, onSelect:()=>{ rxxPatch(r, {folders:on ? m.folders.filter(x=>x!==f.n) : [...m.folders, f.n]}); window.__flash && window.__flash(on ? 'Removed from '+f.n : 'Added to '+f.n); }}; })}/>;
+}
+function RxxTagPicker({r, small}){
+  const [draft,setDraft] = React.useState(''), tags = rxxMeta(r).tags, onChange = t=>rxxPatch(r, {tags:t});
   const opts = [...new Set([...RXX_TAGS, ...tags])].sort((a,b)=>a.localeCompare(b));
   function add(e){ e.preventDefault(); const t = draft.trim(); if(!t) return;
     const same = opts.find(o=>o.toLowerCase()===t.toLowerCase())||t; if(!tags.includes(same)) onChange([...tags, same]); setDraft(''); }
   return (
     <Popover label={'Tags for '+r.title} width={240} align="start" closeOnScroll trigger={({props})=>
-      <button {...props} type="button" className="btn btn-ghost btn-sm rxx-addtag" aria-label={'Add a tag to '+r.title}><Icon name="plus" size={13}/>Add tag</button>}>
+      <button {...props} type="button" className={'btn btn-ghost btn-sm'+(small?' btn-icon':' rxx-addtag')} aria-label={'Add a tag to '+r.title} title={small?'Add tag':undefined}><Icon name="plus" size={13}/>{!small && 'Add tag'}</button>}>
       {()=>(
         <div className="rxx-pop">
           <div role="group" aria-label="Tags">{opts.map(o=><label key={o} className="rxt-hf__opt"><input type="checkbox" checked={tags.includes(o)} onChange={e=>onChange(e.target.checked ? [...tags, o] : tags.filter(x=>x!==o))}/>{o}</label>)}</div>
@@ -119,6 +124,12 @@ function RxxTagPicker({r, tags, onChange}){
             <div className="rxx-pop__row"><input id={'rxx-tag-'+r.id} className="tr-input" value={draft} onChange={e=>setDraft(e.target.value)}/><button type="submit" className="btn btn-secondary" disabled={!draft.trim()}>Add</button></div></form>
         </div>)}
     </Popover>);
+}
+function RxxLabels({r, k, full}){
+  const m = rxxMeta(r);
+  return <div className={'rxx-tags'+(full?'':' is-one')}>
+    {k==='folders' ? m.folders.map(f=><span key={f} className="rxx-folder"><span className="rxx-dot" style={{background:rxxFolderColor(f)}} aria-hidden="true"></span>{f}</span>) : m.tags.map(t=><span key={t} className="attr">{t}</span>)}
+    {k==='folders' ? (full ? null : <RxxFolderPicker r={r} small/>) : <RxxTagPicker r={r} small={!full}/>}</div>;
 }
 
 // ---- where a value came from: the passage first, then the file ----
@@ -145,95 +156,47 @@ function RxxLong({text, title}){
     {(cut||all) && <button type="button" className="linkish rxx-more" aria-expanded={all} aria-label={(all?'Show less of':'Show all of')+' the summary for '+title} onClick={()=>setAll(v=>!v)}>{all?'Show less':'Show all'}</button>}</div>;
 }
 
-// ---- the view ----
-function RxExtract({list, status, q, cols, setCols, sel, onTick, onTickAll, onOpen, flags, setFlags, fmap, setFmap}){
-  const {reading, again, left, failed} = useRxxRead(list, cols);
-  const [meta,setMeta] = React.useState(()=>rxxLoad(RXX_META_KEY, v=>v && typeof v==='object' && !Array.isArray(v), {}));
-  const patch = (r, p)=>setMeta(m=>{ const n = {...m, [r.id]:{...rxxMeta(m,r), ...p}}; rxxStore(RXX_META_KEY, n); return n; });
-  const cs = cols.map(rxxCol).filter(Boolean), firstAi = (cs.find(c=>c.ai)||{}).key;
-  const ids = list.map(r=>r.id), every = ids.length>0 && ids.every(id=>sel.includes(id)), some = !every && ids.some(id=>sel.includes(id));
-  const box = React.useRef(null);
-  React.useEffect(()=>{ if(box.current) box.current.indeterminate = some; },[some]);
-  const files = n=>n+(n===1?' file':' files');
+// ---- one cell. full = tall rows with everything; otherwise one line ----
+function RxxCell({c, r, q, full, first, content, onOpen}){
+  const x = rxxValue(r, c.key), d = RXX_DATA[r.id];
+  if(x.state==='reading') return full ? <SkeletonText lines={c.key==='sum'?5:3} h={9} gap="var(--space-2)"/> : <Skel w={180} h={9}/>;
+  if(x.state==='failed') return !first ? <span className="muted">Not read</span> :
+    <div className={'rxx-fail'+(full?'':' is-one')}><span><Icon name="alert" size={14}/>Couldn’t read this file.</span>
+      <button type="button" className="btn btn-secondary btn-sm" aria-label={'Try reading '+r.title+' again'} onClick={()=>content.again(r.id)}>Try again</button></div>;
+  if(x.state==='none') return <span className="muted">Not found in this file</span>;
+  const src = c.key==='sum' ? null : <RxxSource r={r} d={d} q={q} onOpen={onOpen}/>;
+  const lead = x.state==='closest' && <span className="muted">No direct answer. Closest passage: </span>;
+  if(!full) return <span className="rxx-one"><span className="rxx-one__t">{lead}{Array.isArray(x.v)?x.v.join(', '):x.v}</span>{src}</span>;
+  if(c.key==='sum') return <RxxLong text={x.v} title={r.title}/>;
+  return Array.isArray(x.v) ? <div><ul className="rxx-list">{x.v.map(t=><li key={t}>{t}</li>)}</ul>{src}</div> : <div>{lead}{x.v} {src}</div>;
+}
 
-  function fileCell(r){
-    const m = rxxMeta(meta, r);
-    return (
-      <div className="rxx-file">
-        <input type="checkbox" checked={sel.includes(r.id)} onChange={()=>onTick(r.id)} aria-label={'Select '+r.title}/>
-        <div className="rxx-file__b">
-          <button type="button" className="rxx-file__t" onClick={()=>onOpen(r.id)}><Icon name={TYPE_ICON[r.type]||'file'} size={15}/><span>{r.title}</span></button>
-          <div className="rxx-file__m">{PEOPLE[r.who].name} · {r.time} · {r.size}{r.lang?' · '+r.lang:''}</div>
-          <RxPath path={r.path}/>
-          <div className="rxx-file__m rxx-file__id"><FileUid name={r.title}/><RxStatus s={status[r.id]}/></div>
-          <div className="rxx-file__a">
-            <Menu label={'Folders for '+r.title} width={220} align="start"
-              trigger={({props})=><button {...props} type="button" className="btn btn-secondary btn-sm" aria-label={'Add '+r.title+' to a folder'}><Icon name="folder" size={14}/>Add to folder<Icon name="chevron_down" size={13}/></button>}
-              items={SEARCH_FOLDERS.map(f=>{ const on = m.folders.includes(f.n);
-                return {type:'checkbox', label:f.n, checked:on, onSelect:()=>{ patch(r, {folders:on ? m.folders.filter(x=>x!==f.n) : [...m.folders, f.n]}); window.__flash && window.__flash(on ? 'Removed from '+f.n : 'Added to '+f.n); }}; })}/>
-            <FlagMenu rid={r.id} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>
-          </div>
-        </div>
-      </div>);
-  }
-  function cell(c, r){
-    const d = RXX_DATA[r.id];
-    if(c.key==='folders'){ const m = rxxMeta(meta, r);
-      return <div className="rxx-tags">
-        {m.folders.map(f=><span key={f} className="rxx-folder"><span className="rxx-dot" style={{background:rxxFolderColor(f)}} aria-hidden="true"></span>{f}</span>)}
-        {m.tags.map(t=><span key={t} className="attr">{t}</span>)}
-        <RxxTagPicker r={r} tags={m.tags} onChange={tags=>patch(r,{tags})}/></div>; }
-    if(reading(r, c.key)) return <SkeletonText lines={c.key==='sum'?5:3} h={9} gap="var(--space-2)"/>;
-    if(!d || rxxFailed(r)) return c.key!==firstAi ? <span className="muted">Not read</span> :
-      <div className="rxx-fail"><span><Icon name="alert" size={14}/>Couldn’t read this file.</span>
-        <button type="button" className="btn btn-secondary btn-sm" aria-label={'Try reading '+r.title+' again'} onClick={()=>again([r.id])}>Try again</button></div>;
-    const src = <RxxSource r={r} d={d} q={q} onOpen={onOpen}/>;
-    if(c.key==='sum') return <RxxLong text={d.sum} title={r.title}/>;
-    let v = d[c.key];
-    if(c.ask){ const hit = RXX_ROUTES.find(([re])=>re.test(c.label));
-      if(!hit) return <div><span className="muted">No direct answer. Closest passage: </span>{r.human||r.machine||r.snippet} {src}</div>;
-      v = d[hit[1]]; }
-    if(!v || !v.length) return <span className="muted">Not found in this file</span>;
-    return typeof v==='string' ? <div>{v} {src}</div>
-      : <div><ul className="rxx-list">{v.map(x=><li key={x}>{x}</li>)}</ul>{src}</div>;
-  }
-
+// ---- above the table: how much has been read. A filter on unread files must say what it may be missing ----
+function RxxNote({content:c, filtering}){
+  const n = x=>x.toLocaleString(), files = x=>n(x)+(x===1?' file':' files'), part = c.done<c.total, got = Math.max(0, c.done-c.failed);
+  if(!c.on) return null;
+  const rest = part && !c.running && <button type="button" className="btn btn-secondary btn-sm" onClick={c.readRest}>Read the other {n(c.total-c.done)}</button>;
+  const bad = c.failed>0 && <span className="rxx-note__f">{files(c.failed)} couldn’t be read.</span>;
   return (
-    <div className="rxx" role="region" aria-label="Extracted details" tabIndex={0}>
-      <div className="rxx-note">
-        <span className="sr-only" role="status">{left ? 'Reading files' : files(list.length-failed.length)+' read'+(failed.length ? ', '+failed.length+' couldn’t be read' : '')}</span>
-        <Icon name="sparkle" size={13}/>
-        {left ? <span aria-hidden="true">Ask Donovan is reading {files(list.length)}. {list.length-left} done…</span>
-          : <span>Details pulled out by Ask Donovan. Check the source before you rely on them.</span>}
-        {!left && failed.length>0 && <span className="rxx-note__f">{files(failed.length)} couldn’t be read.</span>}
-      </div>
-      <table className="rxx-table" aria-busy={left>0} style={{minWidth:340+cs.reduce((n,c)=>n+c.w,0)}}>
-        <colgroup><col style={{width:340}}/>{cs.map(c=><col key={c.key} style={{width:c.w}}/>)}</colgroup>
-        <thead><tr>
-          <th scope="col" className="rxx-first"><span className="rxx-th"><input ref={box} type="checkbox" checked={every} onChange={()=>onTickAll(every?[]:ids)} aria-label="Select all files"/>File</span></th>
-          {cs.map(c=><th key={c.key} scope="col"><span className="rxx-th"><span className="rxx-th__t">{c.label}</span>
-            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={'Remove the '+c.label+' column'} title="Remove column" onClick={()=>setCols(cols.filter(k=>k!==c.key))}><Icon name="x" size={14}/></button></span></th>)}
-        </tr></thead>
-        <tbody>{list.map(r=>(
-          <tr key={r.id} className={sel.includes(r.id)?'is-sel':undefined}>
-            <th scope="row" className="rxx-first">{fileCell(r)}</th>
-            {cs.map(c=><td key={c.key}>{cell(c, r)}</td>)}
-          </tr>))}</tbody>
-      </table>
+    <div className={'rxx-note'+(filtering&&part&&!c.left?' is-warn':'')}>
+      <span className="sr-only" role="status">{c.left||c.running ? 'Reading files' : files(got)+' of '+n(c.total)+' read'+(c.failed?', '+c.failed+' couldn’t be read':'')}</span>
+      <Icon name={filtering&&part&&!c.left?'alert':'sparkle'} size={13}/>
+      {c.left ? <span aria-hidden="true">Ask Donovan is reading {files(c.files)}. {c.files-c.left} done…</span>
+        : c.running ? <><span aria-hidden="true" className="tnum">Reading the rest: {n(c.done)} of {files(c.total)}…</span><button type="button" className="btn btn-secondary btn-sm" onClick={c.stop}>Stop</button></>
+        : filtering && part ? <><span>This filter only covers the {files(got)} read so far, out of {n(c.total)}. Others may match.</span>{bad}{rest}</>
+        : <><span>{part||c.failed ? n(got)+' of '+files(c.total)+' read by Ask Donovan.' : 'All '+files(c.total)+' read by Ask Donovan.'} Check the source before you rely on a detail.</span>{bad}{rest}</>}
     </div>);
 }
 
-// ---- toolbar: choose columns, or ask a question of every file ----
-function RxExtractColumns({cols, setCols}){
-  const [draft,setDraft] = React.useState('');
-  const [err,setErr] = React.useState('');
-  const asks = cols.filter(k=>k.startsWith('q:'));
-  const has = t=>asks.some(k=>k.slice(2).toLowerCase()===t.toLowerCase());
+// ---- toolbar: ask a question of every file, or show and hide columns ----
+function RxColumns({cols, setCols}){
+  const [draft,setDraft] = React.useState(''), [err,setErr] = React.useState('');
+  const asks = cols.filter(rxxIsAsk), has = t=>asks.some(k=>k.slice(2).toLowerCase()===t.toLowerCase());
   const toggle = k=>setCols(cols.includes(k) ? cols.filter(x=>x!==k) : [...cols, k]);
   function ask(text, close){ const t = text.trim();
     if(!t){ setErr('Type a question first.'); return; }
     if(has(t)){ setErr('You already have a column for this question.'); return; }
-    setCols([rxxAskKey(t), ...cols]); setDraft(''); setErr(''); close(true); }
+    setCols([cols[0], rxxAskKey(t), ...cols.slice(1)]); setDraft(''); setErr(''); close(true); }
   return (
     <Popover label="Columns" width={340} align="end" trigger={({props})=>
       <button {...props} type="button" className="btn btn-secondary"><Icon name="plus" size={14}/>Add column</button>}>
@@ -246,10 +209,11 @@ function RxExtractColumns({cols, setCols}){
             {err && <div id="rxx-ask-err" role="alert" className="rxx-err">{err}</div>}
           </form>
           <div className="rxx-asks">{RXX_ASKS.filter(t=>!has(t)).map(t=><button key={t} type="button" className="chip" onClick={()=>ask(t, close)}>{t}</button>)}</div>
-          <div role="group" aria-label="Columns" className="rxx-pop__cols"><div className="rxt-tvs__h">Columns</div>
-            {[...asks.map(rxxCol), ...RXX_COLS].map(c=><label key={c.key} className="rxt-hf__opt"><input type="checkbox" checked={cols.includes(c.key)} onChange={()=>toggle(c.key)}/>{c.label}</label>)}</div>
+          <div className="rxx-pop__cols" tabIndex={0} role="group" aria-label="Columns">
+            {RX_COL_GROUPS.map(g=><div key={g} role="group" aria-label={g}><div className="rxt-tvs__h">{g}</div>
+              {[...(g===RX_FROM?asks.map(rxCol):[]), ...RX_COLS.filter(c=>c.group===g && !c.locked)].map(c=><label key={c.key} className="rxt-hf__opt"><input type="checkbox" checked={cols.includes(c.key)} onChange={()=>toggle(c.key)}/>{c.label}</label>)}</div>)}</div>
         </div>)}
     </Popover>);
 }
 
-Object.assign(window, { RxExtract, RxExtractColumns, useRxxCols });
+Object.assign(window, { useRxContent, useRxMeta, RxColumns, RxxNote, RxxCell, RxxLabels, RxxFolderPicker });

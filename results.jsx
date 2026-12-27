@@ -27,7 +27,7 @@ const RX_KEYWORD_SUGG = [{n:'invoice',count:412},{n:'budget',count:298},{n:'Q3',
 const RX_DATES = ['Any time','Past 24 hours','Past week','Past month','Past year'];
 const RX_REVIEW = ['Unprocessed','Valuable','Not valuable','Blocked'];
 const RX_SORTS = ['Relevance','Date','Size','A–Z'];
-const RX_VIEWS = [['card','list','Card'],['grid','grid','Gallery'],['list','columns','Table'],['extract','layout','Extract'],['graph','graph-outline','Graph']];
+const RX_VIEWS = [['card','list','Card'],['grid','grid','Gallery'],['list','columns','Table'],['graph','graph-outline','Graph']];
 
 // bulk mode: the results header becomes a selection bar
 function BulkBar({list, sel, setSel, onCancel, bulkSet, flash}){
@@ -209,7 +209,7 @@ function ResultsPage({query, setPage, onSearch}){
     if(it) return {calls:'sd_calls', tx:'sd_tx'}[it]||it;
     return sdVariant()!=='explore' && sdResultTabs(q).tabs.some(t=>t.id!=='sd_ds') ? 'sd_all' : 'all'; });                 // type tab, or 'overview'
   const [stab,setStab]=React.useState('all');               // status tab
-  const [view,setView]=React.useState(()=>window.__rxInitView||'card');   // card | grid | list | extract | graph
+  const [view,setView]=React.useState(()=>window.__rxInitView||'card');   // card | grid | list | graph
   const [gxStart]=React.useState(()=>window.__gxStart||null);
   React.useEffect(()=>{ if(window.__rxInitView){ window.__rxInitView=null; window.__gxStart=null; setTab('all'); } },[]);   // opened on a view, from an AI answer or the All tab
   const graph = view==='graph';                             // D-170: connections, not files, so the file filters step aside
@@ -217,9 +217,12 @@ function ResultsPage({query, setPage, onSearch}){
   // D-145: table views + header filters. Type and Status header filters ARE ftypes and review (one set of filters).
   const [hf,setHf]=React.useState({});
   const [tvs,setTvs]=React.useState(rxTvLoad);
-  const [tvId,setTvId]=React.useState(()=>{ try{ return localStorage.getItem('imin_rx_table')||'std'; }catch(e){ return 'std'; } });
+  const [tvId,setTvId]=React.useState(()=>{ const it=window.__rxInitTv; window.__rxInitTv=null; if(it) return it; try{ return localStorage.getItem('imin_rx_table')||'std'; }catch(e){ return 'std'; } });
+  // D-172: your own changes to a view, kept on this device: columns until saved or undone, and the row size
+  const [tvCols,setTvCols]=React.useState(()=>rxxLoad('imin_rx_table_cols_v1', rxxIsObj, {}));
+  const [tvRows,setTvRows]=React.useState(()=>rxxLoad('imin_rx_table_rows_v1', rxxIsObj, {}));
   const [tvEdit,setTvEdit]=React.useState(null);
-  const [exCols,setExCols]=useRxxCols();                    // D-169: Extract view columns
+  useRxMeta();
   const [bulk,setBulk]=React.useState(false);
   const [sel,setSel]=React.useState([]);
   const [status,setStatus]=React.useState(RX_INITIAL_STATUS);
@@ -284,17 +287,26 @@ function ResultsPage({query, setPage, onSearch}){
   const statusCounts = {all:total, unprocessed:Math.round(total*.93), valuable:Object.values(status).filter(s=>s==='valuable').length, not:Object.values(status).filter(s=>s==='not').length, blocked:Math.round(110*scale)};
   if(stab!=='all') list = list.filter(r=>(status[r.id]||'unprocessed')===stab);
   if(review.length) list = list.filter(r=>review.map(x=>x.toLowerCase().replace('not valuable','not')).includes(status[r.id]||'unprocessed'));
-  if(Object.values(hf).some(rxHfOn)) list = list.filter(r=>rxHfMatch(r, hf, status));
-  const tv = tvId==='std' ? RX_TV_STD : (tvs.find(v=>v.id===tvId && (v.owner===RX_ME || v.shared)) || RX_TV_STD);
+  const tvSaved = RX_TV_BUILTIN.find(v=>v.id===tvId) || tvs.find(v=>v.id===tvId && (v.owner===RX_ME || v.shared)) || RX_TV_STD;
+  const tvMine = tvCols[tvSaved.id], tv = tvMine ? {...tvSaved, cols:tvMine.filter(rxCol), changed:true} : tvSaved, full = (tvRows[tvSaved.id]||tvSaved.rows)==='full';
+  // facts filter first; then what's left is read, and filters on what the files say apply to the files read so far
+  const hfOf = ai=>Object.fromEntries(Object.entries(hf).filter(([k,v])=>rxHfOn(v) && !!(rxCol(k)||{}).ai===ai)), hfFacts = hfOf(false), hfAi = hfOf(true);
+  if(Object.keys(hfFacts).length) list = list.filter(r=>rxHfMatch(r, hfFacts, status));
+  const content = useRxContent({files:list, total:Math.max(list.length, statusCounts[stab]), scope:[q,tab,stab].join('|'),
+    keys:[...new Set([...(view==='list'&&!openId ? tv.cols.filter(k=>rxCol(k).ai) : []), ...Object.keys(hfAi)])]});
+  if(Object.keys(hfAi).length) list = list.filter(r=>rxHfMatch(r, hfAi, status));
   const hfAll = {...hf, type:ftypes, status:review};
   const hfCount = Object.values(hfAll).filter(rxHfOn).length;
   function setHfKey(k,v){ if(k==='type') setFtypes(v); else if(k==='status') setReview(v); else setHf(h=>{ const n={...h}; if(rxHfOn(v)) n[k]=v; else delete n[k]; return n; }); }
+  function setCols(c){ const id=tvSaved.id; setTvCols(m=>{ const n={...m}; if(!c || c.join('|')===tvSaved.cols.join('|')) delete n[id]; else n[id]=c; rxxStore('imin_rx_table_cols_v1', n); return n; }); }
+  function setRowSize(v, id=tvSaved.id){ setTvRows(m=>{ const n={...m}; if(v) n[id]=v; else delete n[id]; rxxStore('imin_rx_table_rows_v1', n); return n; }); }
+  const tickFile = id=>{ const n=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; setSel(n); setBulk(n.length>0); };
   function pickTv(id){ setTvId(id); try{ localStorage.setItem('imin_rx_table', id); }catch(e){} }
-  function saveTv(v){ const l = tvs.some(x=>x.id===v.id) ? tvs.map(x=>x.id===v.id?v:x) : [...tvs, v]; setTvs(l); rxTvSave(l); pickTv(v.id); setTvEdit(null); window.__flash && window.__flash('Saved “'+v.name+'”'); }
+  function saveTv(v){ const l = tvs.some(x=>x.id===v.id) ? tvs.map(x=>x.id===v.id?v:x) : [...tvs, v]; setTvs(l); rxTvSave(l); setCols(null); setRowSize(null, v.id); pickTv(v.id); setTvEdit(null); window.__flash && window.__flash('Saved “'+v.name+'”'); }
   function delTv(v){ const l = tvs.filter(x=>x.id!==v.id); setTvs(l); rxTvSave(l); if(tvId===v.id) pickTv('std'); setTvEdit(null); window.__flash && window.__flash('Deleted “'+v.name+'”'); }
   const open = all.find(r=>r.id===openId);
   // simulated fetch whenever the search or its filters change (DS-021)
-  const listPhase = usePhase(JSON.stringify([q,tab,stab,sort,kwOff,extraKw,folders,ftypes,sources,date,review,includes,excludes,group,hf]));
+  const listPhase = usePhase(JSON.stringify([q,tab,stab,sort,kwOff,extraKw,folders,ftypes,sources,date,review,includes,excludes,group]));   // header filters apply at once, so typing in one keeps its place
 
   // Donovan knows which file is open
   React.useEffect(()=>{ window.__setFocus && window.__setFocus(open?open.title:null); return ()=>{ window.__setFocus && window.__setFocus(null); }; },[openId]);
@@ -334,7 +346,7 @@ function ResultsPage({query, setPage, onSearch}){
     ...includes.map(f=>({k:'inc:'+f, type:'inc', v:f, label:'Include', value:f, remove:()=>tg(includes,setIncludes,f)})),
     ...excludes.map(f=>({k:'exc:'+f, type:'exc', v:f, label:'Exclude', value:f, remove:()=>tg(excludes,setExcludes,f)})),
     ...(group?[{k:'grp:'+group, type:'grp', v:group, label:'Group', value:group, remove:()=>setGroup(null)}]:[]),
-    ...Object.entries(hf).filter(([,v])=>rxHfOn(v)).map(([k,v])=>({k:'hf:'+k, type:'hf', col:k, v, label:RX_COL[k].label, value:rxHfLabel(k,v), remove:()=>setHfKey(k, RX_COL[k].kind==='pick'?[]:'')})),
+    ...Object.entries(hf).filter(([,v])=>rxHfOn(v)).map(([k,v])=>({k:'hf:'+k, type:'hf', col:k, v, label:rxCol(k).label, value:rxHfLabel(k,v), remove:()=>setHfKey(k, rxCol(k).kind==='pick'?[]:'')})),
   ];
   const restore = c=>({folder:()=>setFolders(x=>[...x,c.v]), type:()=>setFtypes(x=>[...x,c.v]), src:()=>setSources(x=>[...x,c.v]), rev:()=>setReview(x=>[...x,c.v]),
     date:()=>setDate(c.v), inc:()=>setIncludes(x=>[...x,c.v]), exc:()=>setExcludes(x=>[...x,c.v]), grp:()=>setGroup(c.v), hf:()=>setHfKey(c.col, c.v)}[c.type])();
@@ -458,14 +470,16 @@ function ResultsPage({query, setPage, onSearch}){
               {bulk && !open ? (
                 <BulkBar list={list} sel={sel} setSel={setSel} onCancel={()=>{ setBulk(false); setSel([]); }} bulkSet={bulkSet} flash={flash}/>
               ) : (
-              <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:open?'var(--space-3) var(--space-4)':'var(--space-3) var(--space-4) var(--space-0-5)'}}>
+              <div style={{display:'flex',flexWrap:open?'nowrap':'wrap',alignItems:'center',gap:'var(--space-2)',padding:open?'var(--space-3) var(--space-4)':'var(--space-3) var(--space-4) var(--space-0-5)'}}>
                 <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em',flex:1}}>{graph&&!open?'Connections':'Results'}</span>
                 {!open && <React.Fragment>
-                  {!graph && <button className="btn btn-secondary" aria-pressed={bulk} onClick={()=>{setBulk(b=>!b);setSel([]);}}><Icon name="check" size={14}/>Bulk mode</button>}
+                  {!graph && view!=='list' && <button className="btn btn-secondary" aria-pressed={bulk} onClick={()=>{setBulk(b=>!b);setSel([]);}}><Icon name="check" size={14}/>Bulk mode</button>}
                   {view==='list' && hfCount>0 && <button className="btn btn-ghost" onClick={()=>{ setHf({}); setFtypes([]); setReview([]); }}><Icon name="x" size={14}/>Clear all filters</button>}
                   {view==='list' && <RxTableViews tvs={tvs} active={tv} setActive={pickTv} onNew={()=>setTvEdit({})} onEdit={v=>setTvEdit(v)}
-                    onCopy={v=>setTvEdit({name:v.name+' (copy)', cols:v.cols, sort:v.sort, shared:false})}/>}
-                  {view==='extract' && <RxExtractColumns cols={exCols} setCols={setExCols}/>}
+                    onCopy={v=>setTvEdit({name:v.name+' (copy)', cols:v.cols, sort:v.sort, rows:v.rows, shared:false})}
+                    onSave={()=>saveTv({...tvSaved, cols:tv.cols, rows:full?'full':'compact'})} onSaveNew={()=>setTvEdit({cols:tv.cols, sort:tv.sort, rows:full?'full':'compact', shared:false})} onUndo={()=>setCols(null)}/>}
+                  {view==='list' && <RxColumns cols={tv.cols} setCols={setCols}/>}
+                  {view==='list' && <SegControl iconOnly size="sm" label="Row size" value={full?'full':'compact'} onChange={v=>setRowSize(v)} options={[['compact','Compact rows','menu'],['full','Full rows','rows_full']]}/>}
                   {view!=='list' && !graph && <React.Fragment>
                   <label className="sr-only" htmlFor="rx-sort" style={{position:'absolute',width:1,height:1,overflow:'hidden',clip:'rect(0 0 0 0)'}}>Sort by</label>
                   <select id="rx-sort" value={sort} onChange={e=>setSort(e.target.value)} style={{height:30,borderRadius:7,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontSize:'var(--text-sm)',fontFamily:'inherit',background:'#fff'}}>
@@ -486,19 +500,17 @@ function ResultsPage({query, setPage, onSearch}){
               )}
               </div>
               {graph && !open ? <GxExplorer key={q} q={q} start={gxStart}/> :
-              <div style={{flex:1,...(view==='extract'&&!open ? {display:'flex',flexDirection:'column',minHeight:0} : {overflowY:'auto',padding:open?10:16}),background:'rgba(248,250,252,.6)'}}>
-                <Loading phase={listPhase} label="Loading results" skeleton={open||view==='list'||view==='extract' ? <div className="card" style={{padding:'var(--space-1) var(--space-3)'}}><SkeletonRows rows={8} action={false}/></div> : <SkeletonCards count={view==='grid'?8:4} variant={view==='grid'?'grid':'list'}/>}>
+              <div style={{flex:1,...(view==='list'&&!open ? {display:'flex',flexDirection:'column',minHeight:0} : {overflowY:'auto',padding:open?10:16}),background:'rgba(248,250,252,.6)'}}>
+                <Loading phase={view==='list'&&!open?'ready':listPhase} label="Loading results" skeleton={open ? <div className="card" style={{padding:'var(--space-1) var(--space-3)'}}><SkeletonRows rows={8} action={false}/></div> : <SkeletonCards count={view==='grid'?8:4} variant={view==='grid'?'grid':'list'}/>}>
                 <React.Fragment>
                 {list.length===0 && !(view==='list' && !open) && <EmptyState icon="search" title="No files match these filters">Try removing a filter or widening the date range.</EmptyState>}
                 {open
                   ? <div style={{display:'flex',flexDirection:'column',gap:'var(--space-2)'}}>{list.map(r=><RxCompact key={r.id} r={r} q={q} active={r.id===openId} status={status[r.id]} onOpen={()=>setOpenId(r.id)} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>)}</div>
                   : view==='grid'
                     ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:'var(--space-3)'}}>{list.map(r=><RxGrid key={r.id} r={r} status={status[r.id]} bulk={bulk} selected={sel.includes(r.id)} onSelect={()=>toggleSel(r.id)} onOpen={()=>setOpenId(r.id)}/>)}</div>
-                    : view==='extract'
-                      ? list.length>0 && <RxExtract list={list} status={status} q={q} cols={exCols} setCols={setExCols} sel={sel} onOpen={setOpenId} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}
-                          onTick={id=>{ const n=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; setSel(n); setBulk(n.length>0); }} onTickAll={ids=>{ setSel(ids); setBulk(ids.length>0); }}/>
                     : view==='list'
-                      ? <RxDataTable key={tv.id} list={list} all={all} status={status} bulk={bulk} sel={sel} toggleSel={toggleSel} onOpen={id=>setOpenId(id)} tv={tv} hf={hfAll} setHf={setHfKey}/>
+                      ? <RxDataTable key={tv.id} list={list} all={all} status={status} q={q} bulk={bulk} sel={sel} onTick={tickFile} onTickAll={ids=>{ setSel(ids); setBulk(ids.length>0); }} onOpen={id=>setOpenId(id)} tv={tv} setCols={setCols} full={full} hf={hfAll} setHf={setHfKey}
+                          content={content} loading={listPhase!=='ready'} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>
                       : <div style={{display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>{list.map(r=><RxCard key={r.id} r={r} q={q} status={status[r.id]} bulk={bulk} selected={sel.includes(r.id)} onSelect={()=>toggleSel(r.id)} onOpen={()=>setOpenId(r.id)} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>)}</div>}
                 </React.Fragment>
                 </Loading>
