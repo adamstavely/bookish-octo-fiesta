@@ -1068,7 +1068,7 @@ function CoTravelSection({D, openEntity}){
             </div>
             <button className="btn btn-secondary" onClick={()=>openEntity&&openEntity(sel.id)} style={{flex:'none'}}>Open<Icon name="chevron_right" size={14}/></button>
           </div>
-          {sel.note && <div style={{margin:'var(--space-3-5) var(--space-5) 0',padding:'var(--space-2-5) var(--space-3-5)',background:'var(--warning-subtle)',border:'1px solid #EBD9B8',borderRadius:8,fontSize:'var(--text-xs)',color:'#8A6312',lineHeight:1.4}}>{sel.note}</div>}
+          {sel.note && <Callout tone="warning" size="sm" style={{margin:'var(--space-3-5) var(--space-5) 0'}}>{sel.note}</Callout>}
           <div style={{padding:'var(--space-4) var(--space-5) var(--space-1-5)'}}>
             <div className="eyebrow" style={{marginBottom:'var(--space-3)'}}>Evidence mix</div>
             <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3-5)'}}>

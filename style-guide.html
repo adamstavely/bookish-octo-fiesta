@@ -6,7 +6,7 @@
 <title>IMIN · Style guide</title>
 <!-- Live style guide: renders the app's REAL stylesheet (styles.css → tokens.css) and shared components
      (icons.jsx, shared.jsx, labs.jsx, querybuilder.jsx), so it can't drift from the app.
-     Written spec: DESIGN_SYSTEM.md · decisions: ds-audit/DECISIONS.md · previous guide: ds-audit/style-guide-legacy.html -->
+     Written rules: CLAUDE.md, then design-system/ (index: DESIGN_SYSTEM.md) · decisions: ds-audit/DECISIONS.md · previous guide: ds-audit/style-guide-legacy.html -->
 <link rel="stylesheet" href="styles.css"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css"/>
 <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin="anonymous"></script>
@@ -21,6 +21,10 @@
   .sg-nav{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--border);background:var(--background);padding:var(--space-5) var(--space-3)}
   .sg-nav a{display:block;padding:var(--space-1-5) var(--space-2-5);border-radius:var(--radius-md);color:var(--secondary-foreground);text-decoration:none;font-size:var(--text-sm)}
   .sg-nav a:hover{background:var(--secondary);color:var(--foreground)}
+  .sg-nav__group{margin-bottom:var(--space-4)}
+  .sg-nav__label{font-size:var(--text-xs);font-weight:var(--weight-semibold);color:var(--muted-foreground);padding:0 var(--space-2-5) var(--space-1)}
+  .sg-rules{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--text-xs);color:var(--link);margin:0 0 var(--space-3);text-decoration:none}
+  .sg-rules:hover{text-decoration:underline}
   .sg-nav a.on{background:#fff;color:var(--accent);font-weight:var(--weight-semibold);box-shadow:var(--shadow-sm)}
   .sg-main{padding:var(--space-8) var(--space-10) var(--space-24);max-width:1100px}
   .sg-sec{scroll-margin-top:var(--space-5);padding-bottom:var(--space-10);margin-bottom:var(--space-10);border-bottom:1px solid var(--border)}
@@ -50,12 +54,14 @@
 <script type="text/babel" src="labs.jsx"></script>
 <script type="text/babel" src="querybuilder.jsx"></script>
 <script type="text/babel">
-const SECTIONS = [
-  ['overview','Overview'],['color','Colour'],['type','Typography'],['space','Spacing'],['shape','Radius, elevation & layers'],
-  ['icons','Icons'],['buttons','Buttons'],['forms','Form controls'],['radios','Radio cards'],['datepicker','Date picker'],['listselect','Two-row select'],['seg','Segmented control'],['menu','Menu'],['shared','Stats, pills & drop zone'],['loading','Loading'],['badges','Pills & chips'],['queue','Queue'],
-  ['avatars','Avatars'],['cards','Cards & list rows'],['table','Tables & queue rows'],['empty','Empty states'],['settings','Settings rows'],['header','Page header'],['dialog','Dialog'],['toast','Toast'],['tooltip','Tooltip'],
-  ['nav','Navigation'],['qb','Query builder'],
+// D-166: grouped like the design system (Foundations, Components, Patterns); each section links to its rules page
+const SECTION_GROUPS = [
+  ['Foundations', [['overview','Overview'],['color','Colour'],['type','Typography'],['space','Spacing'],['shape','Radius, elevation & layers'],['icons','Icons']]],
+  ['Components', [['buttons','Buttons'],['forms','Form controls'],['radios','Radio cards'],['datepicker','Date picker'],['listselect','Two-row select'],['seg','Segmented control'],['menu','Menu'],['popover','Popover'],['badges','Pills & chips'],['avatars','Avatars'],['shared','Stats, pills & drop zone'],['loading','Loading'],['empty','Empty states'],['dialog','Dialog'],['callout','Callout'],['toast','Toast'],['tooltip','Tooltip'],['filters','Filters'],['qb','Query builder']]],
+  ['Patterns', [['cards','Cards & list rows'],['table','Tables & queue rows'],['queue','Queue'],['settings','Settings rows'],['header','Page header'],['width','Page width'],['narrow','Narrow space'],['nav','Navigation']]]
 ];
+const SECTIONS = SECTION_GROUPS.flatMap(g=>g[1]);
+const RULES = {'overview': ['CLAUDE.md', 'Start here'], 'color': ['design-system/02-tokens.md', '§2.1 Colours'], 'type': ['design-system/02-tokens.md', '§2.2 Typography'], 'space': ['design-system/02-tokens.md', '§2.3 Spacing'], 'shape': ['design-system/04-layers.md', '§2.4–2.5 and §4 Layers'], 'icons': ['design-system/03-icons-feedback.md', '§3 Icons'], 'buttons': ['design-system/components/buttons.md', '§7.1 Buttons'], 'forms': ['design-system/components/forms.md', '§7.3 Forms'], 'radios': ['design-system/components/statuspill-statcard-dropzone.md', '§7.22 RadioCards'], 'datepicker': ['design-system/components/statuspill-statcard-dropzone.md', '§7.22 DatePicker'], 'listselect': ['design-system/components/statuspill-statcard-dropzone.md', '§7.22 ListSelect'], 'seg': ['design-system/components/segmented-control.md', '§7.15 Segmented control'], 'menu': ['design-system/components/menu.md', '§7.21 Menu'], 'popover': ['design-system/components/popover.md', '§7.23 Popover'], 'badges': ['design-system/components/badges.md', '§7.2 Pills and chips'], 'avatars': ['design-system/components/avatars.md', '§7.2a Avatars'], 'shared': ['design-system/components/statuspill-statcard-dropzone.md', '§7.22 StatusPill, StatCard, DropZone'], 'loading': ['design-system/components/loading.md', '§7.12 Loading'], 'empty': ['design-system/components/empty-states.md', '§7.11 Empty states'], 'dialog': ['design-system/components/dialogs.md', '§7.10 Dialogs'], 'callout': ['design-system/components/callouts.md', '§7.9 Callouts'], 'toast': ['design-system/components/toast.md', '§7.14 Toast'], 'tooltip': ['design-system/components/tooltip.md', '§7.24 Tooltip'], 'filters': ['design-system/components/filter-bar.md', '§7.7 Filter bar'], 'qb': ['design-system/components/query-builder.md', '§7.20 Query builder'], 'cards': ['design-system/components/cards.md', '§7.4 Cards'], 'table': ['design-system/components/data-table.md', '§7.5 Tables'], 'queue': ['design-system/components/card-queue.md', '§7.16 Queue'], 'settings': ['design-system/08-layout.md', '§8.4 Settings layout'], 'header': ['design-system/components/page-header.md', '§7.8 Page header'], 'width': ['design-system/08-layout.md', '§8.2a Page width'], 'narrow': ['design-system/05-responsive.md', '§5 Responsive behaviour'], 'nav': ['design-system/09-navigation.md', '§9 Navigation']};
 const css = (name)=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const Code = ({children})=><code className="sg-code">{children}</code>;
 function SgDateDemo(){
@@ -123,7 +129,9 @@ function SgSegFold(){
     </div></div>;
 }
 function Sec({id, title, lead, children}){
-  return <section id={id} className="sg-sec" aria-labelledby={id+'-h'}><h2 id={id+'-h'}>{title}</h2>{lead && <p className="lead">{lead}</p>}{children}</section>;
+  const r = RULES[id];
+  return <section id={id} className="sg-sec" aria-labelledby={id+'-h'}><h2 id={id+'-h'}>{title}</h2>{lead && <p className="lead">{lead}</p>}
+    {r && <a className="sg-rules" href={r[0]} target="_blank" rel="noopener">Rules: {r[1]} <span className="muted">({r[0]})</span></a>}{children}</section>;
 }
 
 const COLORS = [
@@ -184,10 +192,10 @@ function Guide(){
     <div className="sg">
       <nav className="sg-nav" aria-label="Style guide sections">
         <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'0 var(--space-2-5) var(--space-4)'}}><Brand size={24}/><span style={{fontWeight:600}}>Style guide</span></div>
-        {SECTIONS.map(([id,l])=><a key={id} href={'#'+id} className={active===id?'on':''} aria-current={active===id?'true':undefined}>{l}</a>)}
+        {SECTION_GROUPS.map(([g,items])=><div key={g} className="sg-nav__group"><div className="sg-nav__label">{g}</div>{items.map(([id,l])=><a key={id} href={'#'+id} className={active===id?'on':''} aria-current={active===id?'true':undefined}>{l}</a>)}</div>)}
       </nav>
       <main className="sg-main">
-        <Sec id="overview" title="IMIN style guide" lead="This is the style guide, not the design system: a live reference built from the app's own stylesheet and components, so what you see here is exactly what ships. The written rules live in DESIGN_SYSTEM.md and the approved decisions in ds-audit/DECISIONS.md.">
+        <Sec id="overview" title="IMIN style guide" lead="The live half of the design system: every example here is built from the app's own stylesheet and components, so it is exactly what ships. The written rules are in CLAUDE.md (start there) and design-system/, and each section below links to its rules page. Grouped the same way: Foundations, Components, Patterns.">
           <div className="sg-grid" style={{gridTemplateColumns:'repeat(auto-fill,minmax(230px,1fr))'}}>
             {[['Source of truth','tokens.css owns every token. styles.css and shared.jsx are the standard (D-007). Sass is generated.'],
               ['One typeface','Inter everywhere. Titles at 600, the welcome line at 700, body 400, labels 500 (D-023, D-024).'],
@@ -301,32 +309,16 @@ function Guide(){
               items={[{icon:'translate',label:'Transversion',description:'Translate your own file or digitise handwriting',onSelect:()=>{}},{icon:'book',label:'Term base',description:'Shared names, terms and approved translations',onSelect:()=>{}}]}/>
           </div>
         </Sec>
-        <Sec id="shared" title="Stats, pills & drop zone" lead="Shared building blocks (DS-016): StatusPill for states and labels, StatCard for a number with a label, DropZone for files. Use these instead of local copies.">
-          <div className="sg-row">
-            <StatusPill m={{label:'Valuable',color:'var(--success-foreground)',tint:'var(--success-subtle)'}}/>
-            <StatusPill m={{label:'Needs review',color:'var(--cat-amber-fg)',tint:'var(--cat-amber-subtle)'}}/>
-            <StatusPill m={{label:'Blocked',color:'var(--destructive)',tint:'var(--destructive-subtle)'}} sm/>
-            <StatusPill m={{label:'Interpretation',color:'var(--cat-orange)',tint:'var(--cat-orange-subtle)'}} variant="label"/>
-            <StatusPill m={{label:'Pre-event',color:'var(--cat-orange)',tint:'#fff'}} variant="label" ring/>
-          </div>
-          <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:'var(--space-3)',marginTop:'var(--space-4)'}}>
-            <StatCard value="214" label="Files to review" icon="files" color="var(--cat-blue)"/>
-            <StatCard value="12" label="Open requests" icon="inbox" color="var(--cat-violet)" onClick={()=>{}}/>
-            <StatCard size="sm" value="3" label="Briefings due" icon="calendar" color="var(--cat-amber)"/>
-            <StatCard value="7" label="Linked subjects" valueColor="var(--destructive)"/>
-          </div>
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3)',marginTop:'var(--space-4)'}}>
-            <DropZone onFiles={()=>{}} title="Drag a file here" browse="browse your computer" hint="Documents, email, images, audio or video · up to 250 MB"/>
-            <DropZone layout="row" icon="image" onFiles={()=>{}} title="Paste a screenshot" between=" (Ctrl + V), drop one here, or " hint="PNG, JPG or GIF · up to 10 MB"/>
-          </div>
+
+        <Sec id="popover" title="Popover" lead="Popover (D-033) anchors a small panel to its button: quick actions or a short form inside a page or dialog. It stays on screen (D-028), closes on Escape or outside click, and returns focus to its button. Use Menu for a list of actions.">
+          <div className="sg-demo"><Popover label="Quick note" width={300} align="start"
+            trigger={({props})=><button type="button" className="btn btn-secondary" {...props}><Icon name="pen" size={15}/>Add note</button>}>
+            {close=><div style={{display:'flex',flexDirection:'column',gap:'var(--space-2)'}}><label htmlFor="sg-pop" className="field-label">Note</label>
+              <textarea id="sg-pop" className="tr-input" rows={3} style={{height:'auto',padding:'var(--space-2) var(--space-3)'}}></textarea>
+              <div style={{display:'flex',justifyContent:'flex-end',gap:'var(--space-2)'}}><button type="button" className="btn btn-ghost" onClick={close}>Cancel</button><button type="button" className="btn btn-primary" onClick={close}><Icon name="save" size={15}/>Save</button></div></div>}
+          </Popover></div>
         </Sec>
-        <Sec id="loading" title="Loading" lead="Content areas hold their space, then show a skeleton shaped like the content if loading takes longer than 300ms. Spinners are only for actions in progress.">
-          <div className="sg-row"><button className="btn btn-secondary" onClick={()=>setReload(n=>n+1)}><Icon name="sync" size={14}/>Replay load</button><span className="muted" style={{fontSize:'var(--text-sm)'}}>Phase: {lphase}</span><Spinner size={16} label="Working"/></div>
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3)',marginTop:'var(--space-3)'}}>
-            <div className="card card-pad"><Loading phase={lphase} label="Loading tasks" skeleton={<SkeletonRows rows={3}/>}><div className="muted" style={{fontSize:'var(--text-sm)'}}>Loaded content appears here.</div></Loading></div>
-            <div className="card card-pad"><Loading phase={lphase} label="Loading answer" skeleton={<SkeletonText lines={4}/>}><div className="muted" style={{fontSize:'var(--text-sm)'}}>Loaded content appears here.</div></Loading></div>
-          </div>
-        </Sec>
+
         <Sec id="badges" title="Pills & chips" lead="A pill shows something; a chip does something. Neither carries an icon (D-038).">
           <div className="sg-demo"><div className="sg-row">
             {[['Neutral','var(--secondary)','var(--secondary-foreground)'],['Active','var(--accent-subtle)','var(--accent)'],['Success','var(--success-subtle)','var(--success-foreground)'],['Warning','var(--warning-subtle)','var(--warning-foreground)'],['Danger','var(--destructive-subtle)','var(--destructive-hover)'],['Info','var(--info-subtle)','var(--info)']].map(([l,b,c])=><StatusPill key={l} m={{label:l,tint:b,color:c}}/>)}
@@ -346,14 +338,90 @@ function Guide(){
           <p className="muted" style={{fontSize:'var(--text-xs)'}}><b>Chip</b> — <Code>.chip</Code>: interactive only (toggles, filters, removable tokens). 6px corners, 28px, 12px medium. Selected = accent. No icons; the remove × is the one exception. A control that opens a menu is a button, not a chip.</p>
         </Sec>
 
-        <Sec id="queue" title="Queue" lead="The one work-queue layout, from Language Support: toolbar with search on the right, then one card per row. Just enough columns to pick what to open.">
-          <SgQueueDemo/>
-          <p className="muted" style={{fontSize:'var(--text-xs)'}}><Code>Queue</Code>, <Code>QueueToolbar</Code>, <Code>QueueTitle</Code>, <Code>QueueTile</Code>, <Code>QueueDate</Code> in queue.jsx. One action per row (navy when it waits on you) plus a ⋮ menu. Columns with <Code>hide</Code> drop out as the queue narrows.</p>
-        </Sec>
-
         <Sec id="avatars" title="Avatars" lead="Grey for everyone except the current user (accent). Names display as “First L.”. Hover shows the person card.">
           <div className="sg-demo"><div className="sg-row">{['tyler','maya','diego','lena'].map(id=>typeof PEOPLE!=='undefined'&&PEOPLE[id] && <span key={id} style={{display:'inline-flex',alignItems:'center',gap:'var(--space-2)'}}><Avatar id={id} size={28}/>{shortName(PEOPLE[id].name)}</span>)}
             {typeof AvatarStack!=='undefined' && <AvatarStack ids={['maya','diego','lena','noah']} size={26}/>}</div></div>
+        </Sec>
+
+        <Sec id="shared" title="Stats, pills & drop zone" lead="Shared building blocks (DS-016): StatusPill for states and labels, StatCard for a number with a label, DropZone for files. Use these instead of local copies.">
+          <div className="sg-row">
+            <StatusPill m={{label:'Valuable',color:'var(--success-foreground)',tint:'var(--success-subtle)'}}/>
+            <StatusPill m={{label:'Needs review',color:'var(--cat-amber-fg)',tint:'var(--cat-amber-subtle)'}}/>
+            <StatusPill m={{label:'Blocked',color:'var(--destructive)',tint:'var(--destructive-subtle)'}} sm/>
+            <StatusPill m={{label:'Interpretation',color:'var(--cat-orange)',tint:'var(--cat-orange-subtle)'}} variant="label"/>
+            <StatusPill m={{label:'Pre-event',color:'var(--cat-orange)',tint:'#fff'}} variant="label" ring/>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:'var(--space-3)',marginTop:'var(--space-4)'}}>
+            <StatCard value="214" label="Files to review" icon="files" color="var(--cat-blue)"/>
+            <StatCard value="12" label="Open requests" icon="inbox" color="var(--cat-violet)" onClick={()=>{}}/>
+            <StatCard size="sm" value="3" label="Briefings due" icon="calendar" color="var(--cat-amber)"/>
+            <StatCard value="7" label="Linked subjects" valueColor="var(--destructive)"/>
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3)',marginTop:'var(--space-4)'}}>
+            <DropZone onFiles={()=>{}} title="Drag a file here" browse="browse your computer" hint="Documents, email, images, audio or video · up to 250 MB"/>
+            <DropZone layout="row" icon="image" onFiles={()=>{}} title="Paste a screenshot" between=" (Ctrl + V), drop one here, or " hint="PNG, JPG or GIF · up to 10 MB"/>
+          </div>
+        </Sec>
+
+        <Sec id="loading" title="Loading" lead="Content areas hold their space, then show a skeleton shaped like the content if loading takes longer than 300ms. Spinners are only for actions in progress.">
+          <div className="sg-row"><button className="btn btn-secondary" onClick={()=>setReload(n=>n+1)}><Icon name="sync" size={14}/>Replay load</button><span className="muted" style={{fontSize:'var(--text-sm)'}}>Phase: {lphase}</span><Spinner size={16} label="Working"/></div>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3)',marginTop:'var(--space-3)'}}>
+            <div className="card card-pad"><Loading phase={lphase} label="Loading tasks" skeleton={<SkeletonRows rows={3}/>}><div className="muted" style={{fontSize:'var(--text-sm)'}}>Loaded content appears here.</div></Loading></div>
+            <div className="card card-pad"><Loading phase={lphase} label="Loading answer" skeleton={<SkeletonText lines={4}/>}><div className="muted" style={{fontSize:'var(--text-sm)'}}>Loaded content appears here.</div></Loading></div>
+          </div>
+        </Sec>
+
+        <Sec id="empty" title="Empty states" lead="Say what is empty and, where possible, what to do next. Medium (icon, title, one line, optional action) for a card body or page area; small (one muted line) for a short list inside a card.">
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3)'}}>
+            <div className="card"><EmptyState icon="search" title="No files match these filters" action={<button className="btn btn-secondary"><Icon name="x" size={15}/>Clear filters</button>}>Try removing a filter or widening the date range.</EmptyState></div>
+            <div className="card card-pad"><SectionHead title="My tasks"/><EmptyState size="sm" title="Nothing here right now."/></div>
+          </div>
+        </Sec>
+
+        <Sec id="dialog" title="Dialog" lead="Every modal uses Dialog: sizes sm 440 · md 600 · lg 880 · full. Side panels use the drawer variant, side=&quot;right&quot; with a width. Focus moves in and is trapped; Escape closes the top dialog; outside click closes only while nothing is typed.">
+          <div className="sg-row">{['sm','md','lg'].map(s=><button key={s} className="btn btn-secondary" onClick={()=>setDlg(s)}>Open {s}<Icon name="arrow_right" size={15}/></button>)}
+            <button className="btn btn-danger" onClick={()=>setDlg('alert')}><Icon name="trash" size={15}/>Destructive confirm</button>
+            <button className="btn btn-secondary" onClick={()=>setDlg('drawer')}>Open drawer<Icon name="arrow_right" size={15}/></button></div>
+          {dlg && <Dialog onClose={()=>setDlg(null)} side={dlg==='drawer'?'right':undefined} size={dlg==='alert'?'sm':dlg==='drawer'?480:dlg} role={dlg==='alert'?'alertdialog':'dialog'} labelledBy="sg-dlg-t" align={dlg==='alert'?'center':'top'}>
+            <div style={{display:'flex',alignItems:'center',gap:'var(--space-3)',padding:'var(--space-4) var(--space-5)',borderBottom:'1px solid var(--border)'}}>
+              <h2 id="sg-dlg-t" style={{margin:0,flex:1,fontSize:'var(--text-lg)',fontWeight:600,letterSpacing:'-0.02em'}}>{dlg==='alert'?'Remove Valuable from this file?':(dlg==='drawer'?'Drawer · 480':'Dialog · '+dlg)}</h2>
+              <button className="btn btn-ghost btn-icon" aria-label="Close" title="Close" onClick={()=>setDlg(null)}><Icon name="x" size={17}/></button></div>
+            <div style={{padding:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-3)'}}><p style={{margin:0}} className="sec">Type in the field, then click outside: the dialog shakes and stays open.</p><input className="tb-in" placeholder="Type here"/></div>
+            <div style={{display:'flex',justifyContent:'flex-end',gap:'var(--space-2)',padding:'var(--space-3) var(--space-5)',borderTop:'1px solid var(--border)',background:'var(--background)'}}>
+              <button className="btn btn-secondary" onClick={()=>setDlg(null)}>Cancel</button><button className={'btn '+(dlg==='alert'?'btn-danger':'btn-primary')} onClick={()=>setDlg(null)}><Icon name={dlg==='alert'?'trash':'save'} size={15}/>{dlg==='alert'?'Remove valuable':'Save'}</button></div>
+          </Dialog>}
+        </Sec>
+
+        <Sec id="callout" title="Callout" lead="Callout (D-167) is a message that stays on the page until its condition changes. Use it next to what it's about, one per section at most. Info by default; success, warning and danger for what has happened or still needs doing. A result of something just done is a toast; an empty area is an empty state.">
+          <div className="sg-demo" style={{display:'flex',flexDirection:'column',gap:'var(--space-3)',maxWidth:640}}>
+            <Callout><b>IMIN will machine-translate this file when you send the request.</b> The QC reviewer checks that translation against the original.</Callout>
+            <Callout tone="success" title="All 12 files have justifications">This package can be released.</Callout>
+            <Callout tone="warning" action={<button className="btn btn-secondary btn-sm"><Icon name="send" size={13}/>Send for justification</button>}>It can stay in the package, but a report can’t send it until its justification is approved.</Callout>
+            <Callout tone="danger" title="This device was disconnected">Files from it can’t be opened until it reconnects.</Callout>
+            <Callout icon="transversion" onDismiss={()=>{}} dismissLabel="Dismiss tip"><b>Just need the gist?</b> Transversion machine-translates a file in seconds. <a className="callout__link" href="#callout">Open Transversion<Icon name="external" size={13}/></a></Callout>
+            <div style={{maxWidth:320}}><Callout tone="warning" size="sm">Signals here are weaker than usual: only 3 sources.</Callout></div>
+          </div>
+        </Sec>
+
+        <Sec id="toast" title="Toast" lead="window.__flash(message, tone). Tones: success, info, warning, error. Announced through a live region; errors stay 4s.">
+          <div className="sg-row">{['success','info','warning','error'].map(t=><button key={t} className="btn btn-secondary" onClick={()=>window.__flash(t==='error'?'Files must be 250 MB or smaller':t==='info'?'Dark theme is coming soon':t==='warning'?'Two files still need approval':'Request sent · LX-2064',t)}><Icon name="bell" size={15}/>{t}</button>)}</div>
+          <div role="status" aria-live="polite" style={{position:'fixed',bottom:26,left:'50%',transform:'translateX(-50%)',zIndex:'var(--z-toast)'}}>
+            {toast && <div className="pop" style={{background:'var(--foreground)',color:'#fff',padding:'var(--space-2-5) var(--space-4)',borderRadius:11,fontSize:'var(--text-sm)',fontWeight:500,display:'flex',alignItems:'center',gap:'var(--space-2)',boxShadow:'var(--shadow-lg)'}}>
+              <span aria-hidden="true" style={{width:18,height:18,borderRadius:'50%',background:T[toast.tone][0],display:'flex',alignItems:'center',justifyContent:'center'}}><Icon name={T[toast.tone][1]} size={12} sw={2.6} style={{color:'#fff'}}/></span>{toast.msg}</div>}
+          </div>
+        </Sec>
+
+        <Sec id="tooltip" title="Tooltip" lead="Give any element a title: the global tooltip replaces the browser's. Dark (--foreground) with white text; 300ms on hover, instant on keyboard focus.">
+          <div className="sg-row"><button className="btn btn-secondary" title="Saved searches you follow"><Icon name="info" size={15}/>Hover me</button><button className="btn btn-ghost btn-icon" aria-label="Help" title="Help and tutorials"><Icon name="help" size={18}/></button></div>
+        </Sec>
+
+        <Sec id="filters" title="Filters" lead="FilterPopover (D-108): a secondary Filter button opens checkbox groups with counts and Clear all; it reads Filter · N when on. Applied filters show as removable chips under the toolbar. Options in a group are OR, groups are AND.">
+          <SgFilterDemo/>
+        </Sec>
+
+        <Sec id="qb" title="Query builder" lead="Build, import, or describe a search. Conditions read as field · operator · value; each group has one Match All / Any switch.">
+          <button className="btn btn-primary" onClick={()=>setQb(true)}><Icon name="filter" size={15}/>Open query builder</button>
+          {qb && typeof QueryBuilderModal!=='undefined' && <QueryBuilderModal initial='type:pdf AND "Q4 report" NOT draft' onClose={()=>setQb(false)} onSearch={(q)=>window.__flash('Search: '+q,'info')}/>}
         </Sec>
 
         <Sec id="cards" title="Cards & list rows" lead="Cards use SectionHead (title 16/600 + 13px subtitle). List rows: 8px vertical padding, 10px gap, 28px icon tile, 13/500 title over a 12px detail line.">
@@ -390,11 +458,9 @@ function Guide(){
           </div>
         </Sec>
 
-        <Sec id="empty" title="Empty states" lead="Say what is empty and, where possible, what to do next. Medium (icon, title, one line, optional action) for a card body or page area; small (one muted line) for a short list inside a card.">
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'var(--space-3)'}}>
-            <div className="card"><EmptyState icon="search" title="No files match these filters" action={<button className="btn btn-secondary"><Icon name="x" size={15}/>Clear filters</button>}>Try removing a filter or widening the date range.</EmptyState></div>
-            <div className="card card-pad"><SectionHead title="My tasks"/><EmptyState size="sm" title="Nothing here right now."/></div>
-          </div>
+        <Sec id="queue" title="Queue" lead="The one work-queue layout, from Language Support: toolbar with search on the right, then one card per row. Just enough columns to pick what to open.">
+          <SgQueueDemo/>
+          <p className="muted" style={{fontSize:'var(--text-xs)'}}><Code>Queue</Code>, <Code>QueueToolbar</Code>, <Code>QueueTitle</Code>, <Code>QueueTile</Code>, <Code>QueueDate</Code> in queue.jsx. One action per row (navy when it waits on you) plus a ⋮ menu. Columns with <Code>hide</Code> drop out as the queue narrows.</p>
         </Sec>
 
         <Sec id="settings" title="Settings rows" lead="Preferences use .pref-row: label (14/500) and an optional 13px description on the left, the control on the right, rows divided by 1px rules. Label the control with the row label (htmlFor or aria-label).">
@@ -406,9 +472,20 @@ function Guide(){
           </div>
         </Sec>
 
-        <Sec id="filters" title="Filters" lead="FilterPopover (D-108): a secondary Filter button opens checkbox groups with counts and Clear all; it reads Filter · N when on. Applied filters show as removable chips under the toolbar. Options in a group are OR, groups are AND.">
-          <SgFilterDemo/>
+        <Sec id="header" title="Page header" lead="Breadcrumbs sit above the title, in one grey family: earlier crumbs are links, the current page is darker grey at 500. Title 20/600. Actions on the right: one primary, secondaries beside it, occasional ones in ⋮ More actions; secondaries fold into ⋮ before the title truncates (D-154). A back arrow appears only below a section's top page (D-146).">
+          <div className="sg-demo" style={{padding:0,overflow:'hidden'}}><PageHeader setPage={()=>{}} crumbs={[{label:'My profile',page:'myprofile'},{label:'Preferences'}]} title="Preferences" lead={<button className="btn btn-secondary btn-icon" aria-label="Back to My profile" title="Back to My profile"><Icon name="arrow_left" size={17}/></button>} action={<div style={{display:'flex',gap:'var(--space-2-5)'}}><button className="btn btn-secondary"><Icon name="undo" size={15}/>Reset</button><button className="btn btn-primary"><Icon name="save" size={15}/>Save</button></div>}/></div>
         </Sec>
+
+        <Sec id="width" title="Page width" lead="Every page declares one of three widths in app.jsx PAGE_WIDTH (D-159), chosen by the page's job. Fluid (no cap) for work surfaces: queues, tables, boards, editors and viewers. Wide (1600px, the default) for overviews: the dashboard, Explore, Metrics, My profile, person and topic pages. Narrow (960px) for settings and forms. The Use full width preference makes wide pages fluid; narrow stays narrow.">
+          <div className="sg-row" style={{alignItems:'stretch'}}>
+            {[['Fluid','100%','Work surfaces'],['Wide','78%','Overviews (default)'],['Narrow','48%','Settings and forms']].map(([t,w,d])=>(
+              <div key={t} className="sg-demo" style={{flex:1,padding:'var(--space-3)'}}><div className="eyebrow" style={{marginBottom:'var(--space-2)'}}>{t}</div>
+                <div style={{background:'var(--background)',borderRadius:'var(--radius-md)',padding:'var(--space-2)',height:96,display:'flex',justifyContent:'center'}}>
+                  <div style={{width:w,background:'#fff',border:'1px solid var(--border)',borderRadius:'var(--radius-sm)'}}></div></div>
+                <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1-5)'}}>{d}</div></div>))}
+          </div>
+        </Sec>
+
         <Sec id="narrow" title="Narrow space" lead="Components respond to the width of their container, not the screen (D-120), so phones and narrow desktop panels behave the same. Card headers wrap their actions onto a new line. List rows drop their trailing pill or date under the text. Tables drop optional columns, then stack each row. Nothing is clipped. Drag the corner to resize.">
           <div style={{resize:'horizontal',overflow:'hidden',width:'min(620px, 100%)',minWidth:260,maxWidth:'100%'}}>
             <div className="card card-pad">
@@ -428,43 +505,6 @@ function Guide(){
             </div>
           </div>
         </Sec>
-        <Sec id="width" title="Page width" lead="Two widths, chosen by how the page scrolls (D-097). Centered (.page, max 1320px, 32px gutters, PageHeader): pages that scroll as one column, such as dashboards, queues, the Tasks board, forms and settings. Full-width (edge to edge, 20px gutters, PageHeader wide or .tg-jhead): workspaces sized to the window with side-by-side panels that scroll on their own, such as Content Explorer results, the package viewer, a request and the task editor. Full-width heights subtract --app-top.">
-          <div className="sg-row" style={{alignItems:'stretch'}}>
-            <div className="sg-demo" style={{flex:1,padding:'var(--space-3)'}}><div className="eyebrow" style={{marginBottom:'var(--space-2)'}}>Centered</div>
-              <div style={{background:'var(--background)',borderRadius:6,padding:'var(--space-2) var(--space-8)',height:110}}><div style={{background:'#fff',border:'1px solid var(--border)',borderRadius:4,height:'100%'}}></div></div></div>
-            <div className="sg-demo" style={{flex:1,padding:'var(--space-3)'}}><div className="eyebrow" style={{marginBottom:'var(--space-2)'}}>Full-width</div>
-              <div style={{display:'flex',height:110,border:'1px solid var(--border)',borderRadius:6,overflow:'hidden'}}><div style={{width:'32%',borderRight:'1px solid var(--border)',background:'#fff'}}></div><div style={{flex:1,background:'var(--background)'}}></div><div style={{width:'24%',borderLeft:'1px solid var(--border)',background:'#fff'}}></div></div></div>
-          </div>
-        </Sec>
-        <Sec id="header" title="Page header" lead="Breadcrumbs in one grey family: earlier crumbs are links (grey, underline on hover); the current page is darker grey at 500. Title 20/600.">
-          <div className="sg-demo" style={{padding:0,overflow:'hidden'}}><PageHeader setPage={()=>{}} crumbs={[{label:'My profile',page:'myprofile'},{label:'Preferences'}]} title="Preferences" action={<button className="btn btn-primary"><Icon name="save" size={15}/>Save</button>}/></div>
-        </Sec>
-
-        <Sec id="dialog" title="Dialog" lead="Every modal uses Dialog: sizes sm 440 · md 600 · lg 880 · full. Side panels use the drawer variant, side=&quot;right&quot; with a width. Focus moves in and is trapped; Escape closes the top dialog; outside click closes only while nothing is typed.">
-          <div className="sg-row">{['sm','md','lg'].map(s=><button key={s} className="btn btn-secondary" onClick={()=>setDlg(s)}>Open {s}<Icon name="arrow_right" size={15}/></button>)}
-            <button className="btn btn-danger" onClick={()=>setDlg('alert')}><Icon name="trash" size={15}/>Destructive confirm</button>
-            <button className="btn btn-secondary" onClick={()=>setDlg('drawer')}>Open drawer<Icon name="arrow_right" size={15}/></button></div>
-          {dlg && <Dialog onClose={()=>setDlg(null)} side={dlg==='drawer'?'right':undefined} size={dlg==='alert'?'sm':dlg==='drawer'?480:dlg} role={dlg==='alert'?'alertdialog':'dialog'} labelledBy="sg-dlg-t" align={dlg==='alert'?'center':'top'}>
-            <div style={{display:'flex',alignItems:'center',gap:'var(--space-3)',padding:'var(--space-4) var(--space-5)',borderBottom:'1px solid var(--border)'}}>
-              <h2 id="sg-dlg-t" style={{margin:0,flex:1,fontSize:'var(--text-lg)',fontWeight:600,letterSpacing:'-0.02em'}}>{dlg==='alert'?'Remove Valuable from this file?':(dlg==='drawer'?'Drawer · 480':'Dialog · '+dlg)}</h2>
-              <button className="btn btn-ghost btn-icon" aria-label="Close" title="Close" onClick={()=>setDlg(null)}><Icon name="x" size={17}/></button></div>
-            <div style={{padding:'var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-3)'}}><p style={{margin:0}} className="sec">Type in the field, then click outside: the dialog shakes and stays open.</p><input className="tb-in" placeholder="Type here"/></div>
-            <div style={{display:'flex',justifyContent:'flex-end',gap:'var(--space-2)',padding:'var(--space-3) var(--space-5)',borderTop:'1px solid var(--border)',background:'var(--background)'}}>
-              <button className="btn btn-secondary" onClick={()=>setDlg(null)}>Cancel</button><button className={'btn '+(dlg==='alert'?'btn-danger':'btn-primary')} onClick={()=>setDlg(null)}><Icon name={dlg==='alert'?'trash':'save'} size={15}/>{dlg==='alert'?'Remove valuable':'Save'}</button></div>
-          </Dialog>}
-        </Sec>
-
-        <Sec id="toast" title="Toast" lead="window.__flash(message, tone). Tones: success, info, warning, error. Announced through a live region; errors stay 4s.">
-          <div className="sg-row">{['success','info','warning','error'].map(t=><button key={t} className="btn btn-secondary" onClick={()=>window.__flash(t==='error'?'Files must be 250 MB or smaller':t==='info'?'Dark theme is coming soon':t==='warning'?'Two files still need approval':'Request sent · LX-2064',t)}><Icon name="bell" size={15}/>{t}</button>)}</div>
-          <div role="status" aria-live="polite" style={{position:'fixed',bottom:26,left:'50%',transform:'translateX(-50%)',zIndex:'var(--z-toast)'}}>
-            {toast && <div className="pop" style={{background:'var(--foreground)',color:'#fff',padding:'var(--space-2-5) var(--space-4)',borderRadius:11,fontSize:'var(--text-sm)',fontWeight:500,display:'flex',alignItems:'center',gap:'var(--space-2)',boxShadow:'var(--shadow-lg)'}}>
-              <span aria-hidden="true" style={{width:18,height:18,borderRadius:'50%',background:T[toast.tone][0],display:'flex',alignItems:'center',justifyContent:'center'}}><Icon name={T[toast.tone][1]} size={12} sw={2.6} style={{color:'#fff'}}/></span>{toast.msg}</div>}
-          </div>
-        </Sec>
-
-        <Sec id="tooltip" title="Tooltip" lead="Give any element a title: the global tooltip replaces the browser's. Dark (--foreground) with white text; 300ms on hover, instant on keyboard focus.">
-          <div className="sg-row"><button className="btn btn-secondary" title="Saved searches you follow"><Icon name="info" size={15}/>Hover me</button><button className="btn btn-ghost btn-icon" aria-label="Help" title="Help and tutorials"><Icon name="help" size={18}/></button></div>
-        </Sec>
 
         <Sec id="nav" title="Navigation" lead="The bar collapses in two stages. Below 1280px, Term base, Help, Feedback and Apps move into the menu, Ask Donovan becomes an icon button, and a hamburger appears; the pages stay inline. Below 1024px the pages fold into the hamburger too at the far left that opens a full-height slide-out panel (Home, pages, Workspaces group, then Term base, Help, Feedback). Notifications and the avatar stay in the bar.">
           <div className="sg-demo" style={{display:'flex',gap:'var(--space-4)',alignItems:'flex-start'}}>
@@ -474,11 +514,6 @@ function Guide(){
             </div>
             <p className="muted" style={{fontSize:'var(--text-sm)',margin:0,maxWidth:360}}>Current page: accent text, tint and left bar (<Code>aria-current="page"</Code>). Rows are at least 44px. The panel is a modal dialog with a focus trap.</p>
           </div>
-        </Sec>
-
-        <Sec id="qb" title="Query builder" lead="Build, import, or describe a search. Conditions read as field · operator · value; each group has one Match All / Any switch.">
-          <button className="btn btn-primary" onClick={()=>setQb(true)}><Icon name="filter" size={15}/>Open query builder</button>
-          {qb && typeof QueryBuilderModal!=='undefined' && <QueryBuilderModal initial='type:pdf AND "Q4 report" NOT draft' onClose={()=>setQb(false)} onSearch={(q)=>window.__flash('Search: '+q,'info')}/>}
         </Sec>
       </main>
     </div>

@@ -197,9 +197,7 @@ function ReqCancelDialog({m, onClose}){
         <div className="muted" style={{fontSize:'var(--text-sm)'}}>{m.title}</div></div>
         <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon name="x" size={17}/></button></div>
       <div style={{padding:'var(--space-4) var(--space-5)',display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>
-        {m.assigned && <div className="tr-hint" role="note" style={{background:'var(--warning-subtle)',borderColor:'color-mix(in srgb, var(--warning-foreground) 25%, transparent)'}}>
-          <Icon name="alert" size={16} style={{color:'var(--warning-foreground)',flex:'none',marginTop:1}}/>
-          <div>{m.owners.length?m.owners.join(', ')+(m.owners.length>1?' are':' is'):'The team is'} already working on it. They’ll be told it’s cancelled.</div></div>}
+        {m.assigned && <Callout tone="warning">{m.owners.length?m.owners.join(', ')+(m.owners.length>1?' are':' is'):'The team is'} already working on it. They’ll be told it’s cancelled.</Callout>}
         <div><div id="rc-why" className="field-label">Why are you cancelling?</div>
           <RadioCards labelledBy="rc-why" value={why} onChange={setWhy} columns={2} options={reasons.map(r=>({value:r, label:r}))}/></div>
         {why==='Other' && <div><label htmlFor="rc-other" className="field-label">Reason</label><input id="rc-other" autoFocus value={other} onChange={e=>setOther(e.target.value)} className="tr-input"/></div>}

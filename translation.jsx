@@ -349,13 +349,11 @@ function SendToTranslatorModal({source, onClose, onSent, types}){
             <TrFileCard name={media?'Machine transcript and translation':'Machine translation'} kind="Document" meta={'Made in Transversion · into '+(source.mtTo||'English')}/></div>)}
         {qc && qcCase==='translated' && <TrSourcePicker value={trans} onChange={setTrans} label="Translation" modes={['upload']}/>}
         {autoMt && (
-          <div className="tr-hint" role="note"><Icon name="info" size={17} style={{color:'var(--accent)',flex:'none',marginTop:1}}/>
-            <div><b>IMIN will machine-translate this file when you send the request.</b> The QC reviewer checks that translation against the original. Already translated it somewhere else? Choose <b>Already translated</b> and add your translation.</div></div>)}
+          <Callout><b>IMIN will machine-translate this file when you send the request.</b> The QC reviewer checks that translation against the original. Already translated it somewhere else? Choose <b>Already translated</b> and add your translation.</Callout>)}
         {rtype==='translation' && (
-          <div className="tr-hint"><Icon name="transversion" size={17} style={{color:'var(--accent)',flex:'none',marginTop:1}}/>
-            <div><b>Just need the gist?</b> Transversion machine-translates a file in seconds, so you may not need to wait for a translator.{' '}
-              <a className="tr-hint__link" href={location.href.split('#')[0]+'#transversion'} target="_blank" rel="noopener noreferrer">
-                Open Transversion in a new tab<Icon name="external" size={13}/><span className="sr-only"> (opens in a new tab)</span></a></div></div>)}
+          <Callout icon="transversion"><b>Just need the gist?</b> Transversion machine-translates a file in seconds, so you may not need to wait for a translator.{' '}
+              <a className="callout__link" href={location.href.split('#')[0]+'#transversion'} target="_blank" rel="noopener noreferrer">
+                Open Transversion in a new tab<Icon name="external" size={13}/><span className="sr-only"> (opens in a new tab)</span></a></Callout>)}
       </div>);
     case 'details': { const p = TR_PRIORITY[priority]; const today = dpIso(new Date());
       return (

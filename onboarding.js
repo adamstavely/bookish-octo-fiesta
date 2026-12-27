@@ -300,8 +300,10 @@
       window.addEventListener('scroll', this._onScroll, true);
 
       // first-visit auto trigger
+      // D-162: the welcome is a Labs feature ("Welcome on first visit"), hidden unless it's switched on
+      const welcomeOn = () => typeof window.labActive === 'function' && window.labActive('welcome_modal');
       if (!this.st.seenWelcome && !this.st.neverShow) {
-        setTimeout(() => { if (this.mode === 'closed') this.openWelcome(); }, 900);
+        setTimeout(() => { if (this.mode === 'closed' && welcomeOn()) this.openWelcome(); }, 900);
       }
     }
 

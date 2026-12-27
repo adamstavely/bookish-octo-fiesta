@@ -226,7 +226,7 @@ function TermbaseWorkspace({setPage, flash, role}){
   const mineWait = reqs.filter(r=>r.by===LE_ME && r.status==='pending').length;
   const crumbs = tab==='requests' ? [{label:'Requests'}] : g ? [{label:'Glossaries', onClick:()=>{ setGid(null); setSel(null); }}, {label:g.name}] : [{label:'Glossaries'}];
   return (
-    <div className="rise">
+    <div className={'rise'+(deep?' pw-fluid':'')}>{/* D-159: inside a glossary (list + detail) the term base is a work surface */}
       <PageHeader title="Term base" setPage={setPage} crumbs={crumbs}
         lead={deep ? <button className="btn btn-secondary btn-icon" aria-label="Back to glossaries" title="Back to glossaries" onClick={back}><Icon name="arrow_left" size={17}/></button> : null}
         action={manager

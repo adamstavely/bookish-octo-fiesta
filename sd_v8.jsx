@@ -45,7 +45,8 @@ const SD_MW = {
 function sdTakeWsMode(){ const m=window.__sdWsMode==='viewer'?'viewer':'workspace'; window.__sdWsMode=null; return m; }
 function sdIsViewer(mode){ return SD_V7() && !(SD_V8() && mode==='workspace'); }
 function sdTabsFor(ws, mode, opts){ return SD_V8() && mode==='workspace' ? opts.filter(o=>!SD_MW.hidden[ws].includes(o[0])) : opts; }
-function sdOpenMonitor(ws, alertId){ window.__sdWsMode='workspace'; window.__sdAlertFocus=alertId||null; window.__setPage&&window.__setPage(ws); window.scrollTo({top:0}); }
+// __sdWsOpen is the screen's key in app.jsx: opening the workspace from its own viewer is the same page, so it has to remount to change mode
+function sdOpenMonitor(ws, alertId){ window.__sdWsMode='workspace'; window.__sdAlertFocus=alertId||null; window.__sdWsOpen=(window.__sdWsOpen||0)+1; window.__setPage&&window.__setPage(ws); window.dispatchEvent(new Event('sd:change')); window.scrollTo({top:0}); }
 
 // ======================= THE WORKSPACE FRAME =======================
 function SdMonitorFrame({ws, mode, apply, cur, children, extra, onNewRule}){

@@ -143,7 +143,7 @@ function sdTrackSearch(q){
 
 // ======================= SHARED BITS =======================
 function sdWsScopeFromInv(){ const inv=sdInvActive(); return {inv:inv.name, people:['Marcus A. Delacroix','Richard Hale'], range:'25 Apr – 20 Jun 2026'}; }
-function sdOpenWs(ws, scoped){ window.__sdWsMode='viewer'; const sc=scoped?sdWsScopeFromInv():null; if(ws==='travel') SD_TR.scope=sc; else SD_TEL.scope=sc; window.__setPage&&window.__setPage(ws); window.scrollTo({top:0}); }
+function sdOpenWs(ws, scoped){ window.__sdWsMode='viewer'; const sc=scoped?sdWsScopeFromInv():null; if(ws==='travel') SD_TR.scope=sc; else SD_TEL.scope=sc; window.__sdWsOpen=(window.__sdWsOpen||0)+1; window.__setPage&&window.__setPage(ws); window.dispatchEvent(new Event('sd:change')); window.scrollTo({top:0}); }
 function SdScopeBar({scope, onClear}){
   if(!scope) return null;
   return <div role="status" style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-2) var(--space-5)',background:'var(--accent-subtle)',color:'var(--accent)',borderBottom:'1px solid var(--border)',fontSize:'var(--text-sm)'}}>

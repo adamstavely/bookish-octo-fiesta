@@ -42,7 +42,7 @@ function MyRequestsCard({ setPage }) {
   const shown = more ? rows : rows.slice(0, LIMIT);
   return (
     <React.Fragment>
-        <div id="my-requests" className="card" style={{ overflow: 'hidden', scrollMarginTop: 80 }}>
+        <div id="my-requests" className="card" style={{ overflow: 'hidden', scrollMarginTop: 'var(--anchor-top)' }}>
           <div style={{ padding: 'var(--space-5) var(--space-5) var(--space-1)' }}>
             <SectionHead icon="inbox" title="My requests" sub={'Every request you’ve made · ' + openN + ' open of ' + all.length}
               action={<button className="btn btn-primary" onClick={() => setCreating(true)}><Icon name="plus" size={14} />New request</button>} />
@@ -99,7 +99,7 @@ function MyRequestsCard({ setPage }) {
 // open your profile at the requests queue
 function openMyRequests() {
   window.__setPage && window.__setPage('myprofile');
-  setTimeout(() => { const el = document.getElementById('my-requests'); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+  setTimeout(() => { const el = document.getElementById('my-requests'); scrollToAnchor(el); }, 120);
 }
 
 Object.assign(window, { MyRequestsCard, openMyRequests });

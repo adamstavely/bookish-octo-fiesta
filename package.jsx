@@ -668,11 +668,9 @@ function PkAttachments({p, files, cur, viewFile, released, fresh, flash, go}){
                   return <button key={id} className={'chip'+(on?' on':'')} aria-pressed={on} disabled={released} onClick={()=>setSend(y,id,!on)}>{lb}</button>; })}
               </div>
             ) : (
-              <div className="tr-hint" role="note" style={{marginTop:'var(--space-3)',background:'var(--warning-subtle)',borderColor:'color-mix(in srgb, var(--warning-foreground) 25%, transparent)'}}>
-                <Icon name="alert" size={16} style={{color:'var(--warning-foreground)',flex:'none',marginTop:1}}/>
-                <div style={{flex:1}}>It can stay in the package, but a report can’t send it until its justification is approved.
-                  {!released && <div style={{marginTop:'var(--space-2)'}}><button className="btn btn-secondary btn-sm" onClick={()=>go({screen:'justify', key:'f:'+y.f.id})}><Icon name="send" size={13}/>Send for justification</button></div>}</div>
-              </div>
+              <Callout tone="warning" style={{marginTop:'var(--space-3)'}}
+                action={!released && <button className="btn btn-secondary btn-sm" onClick={()=>go({screen:'justify', key:'f:'+y.f.id})}><Icon name="send" size={13}/>Send for justification</button>}>
+                It can stay in the package, but a report can’t send it until its justification is approved.</Callout>
             )}
             {ok && reps.map(([rep,lb])=>{ const vers=pkVersions(y), sel=(y.a.ver||{})[rep]||[];
               return (
@@ -1057,9 +1055,7 @@ function PkEditDialog({p, onClose, flash}){
         <div><label htmlFor="pk-e-cls" className="field-label">Classification</label>
           <select id="pk-e-cls" className="tr-input" value={cls} onChange={e=>setCls(e.target.value)}>{PK_CLASS.map(a=><option key={a}>{a}</option>)}</select>
           <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1)'}}>Reports can be the same or lower, never higher.</div>
-          {over.length>0 && <div className="tr-hint" role="note" style={{marginTop:'var(--space-2)',background:'var(--warning-subtle)',borderColor:'color-mix(in srgb, var(--warning-foreground) 25%, transparent)'}}>
-            <Icon name="alert" size={16} style={{color:'var(--warning-foreground)',flex:'none',marginTop:1}}/>
-            <div>{over.join(' and ')} {over.length>1?'are':'is'} classified higher. Saving lowers {over.length>1?'them':'it'} to {cls}.</div></div>}</div>
+          {over.length>0 && <Callout tone="warning" role="status" style={{marginTop:'var(--space-2)'}}>{over.join(' and ')} {over.length>1?'are':'is'} classified higher. Saving lowers {over.length>1?'them':'it'} to {cls}.</Callout>}</div>
         <div><label htmlFor="pk-e-desc" className="field-label">Description</label>
           <textarea id="pk-e-desc" className="tr-input tr-input--area" rows={3} value={desc} placeholder="What is this package for, and who is it going to?" onChange={e=>setDesc(e.target.value)}/></div>
       </div>

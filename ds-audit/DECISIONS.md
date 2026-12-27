@@ -2,6 +2,183 @@
 
 Owner: Tyler · Recorded 2026-12-07 · Artifact version `1796652016-fc95`
 
+## Index
+
+Every decision with its status. **Current** decisions are in force. **Amended** ones are in force except where a later decision changed part of them. **Superseded** ones are kept only for history: follow the decision that replaced them. The rules themselves live in `CLAUDE.md` and `design-system/`; this log says why.
+
+| ID | Decision | Status |
+|---|---|---|
+| D-001 | Buttons, accent and links | Current |
+| D-002 | Toggles use SegControl | Current |
+| D-003 | Tooltips and avatars | Current |
+| D-004 | Unread indicator and queue headers | Current |
+| D-005 | Kebab menus | Current |
+| D-006 | Typography and responsive header | Partly superseded by D-023 (fonts) and D-027 (header) |
+| D-007 | The running code is the standard | Current |
+| D-008 | Retire `components.css`; rebuild the style guide | Current |
+| D-009 | Icon styles: keep both | Current |
+| D-010 | Spacing tokens everywhere | Current |
+| D-011 | Future-tech spec sections | Current |
+| D-012 | Workspace icons | Current |
+| D-013 | Handoff files | Current |
+| D-014 | Spec first | Current |
+| D-015 | Dialog sizes and outside click | Current |
+| D-016 | Generic icons keep their main meaning | Current |
+| D-017 | New colour tokens | Current |
+| D-018 | Retire hue-named aliases | Current |
+| D-019 | Sass is generated | Current |
+| D-020 | 11px only for badges | Current |
+| D-021 | Type migration rounding | Current |
+| D-022 | Spacing half-steps | Current |
+| D-023 | Inter everywhere (supersedes the font part of D-006) | Current |
+| D-024 | Bold welcome line | Current |
+| D-025 | Categorical palette | Current |
+| D-026 | Drawers are Dialogs | Current |
+| D-027 | Header collapses in two stages | Current |
+| D-028 | Popovers stay on screen | Current |
+| D-029 | One shared Menu | Current |
+| D-030 | Field labels | Current |
+| D-031 | Loading states | Current |
+| D-032 | Transversion: translates automatically; the main action is a language request | Current |
+| D-033 | Popover for quick actions inside dialogs | Current |
+| D-034 | One button size | Current |
+| D-035 | My profile is a role-based portfolio | Amended by D-163 |
+| D-036 | Ask Donovan button is a class | Current |
+| D-037 | Triage becomes the valuable → justify → package workflow (round 1) | Current |
+| D-038 | Pills vs chips, and one queue layout | Current |
+| D-039 | Pill or plain text | Current |
+| D-040 | Packages have no review stages; when a queue row expands | Current |
+| D-041 | Queue row actions end with a right arrow | Amended by D-043 |
+| D-042 | Every action button has an icon | Current |
+| D-043 | Right arrows go after the text; Assign uses the person icon | Current |
+| D-044 | Pill text meets 4.5:1 | Current |
+| D-045 | The workspace is "File Triage"; breadcrumbs name the page | Current |
+| D-046 | Transversion actions move to a right rail | Current |
+| D-047 | The language request is a five-step stepper | Current |
+| D-048 | Prototype-only "Fill sample" in the request stepper | Current |
+| D-049 | QC review: what are you sending? | Current |
+| D-050 | Request details; RadioCards for every radio group | Current |
+| D-051 | Team on file requests | Current |
+| D-052 | IMIN DatePicker | Current |
+| D-053 | LE queue: split requests are assigned by task | Current |
+| D-054 | Translators see their own work; only managers claim | Current |
+| D-055 | Transversion shows a sent request; the dashboard puts it on top | Current |
+| D-056 | Request drawer, row menu and full request page (requester) | Current |
+| D-057 | No Reviewer column in request lists | Current |
+| D-058 | LE round 1: translator work and manager QC | Current |
+| D-059 | Due and Priority on separate lines | Current |
+| D-060 | No "Mark translation complete" on the request panel | Current |
+| D-061 | LE round 2: more segment work and the translator's cards | Current |
+| D-062 | LE round 3: translator tabs, your task first, two-row people picker, team member view | Current |
+| D-063 | LE Archive: Completed · Cancelled · Stopped | Current |
+| D-064 | Requester notifications | Current |
+| D-065 | Tasks: one board per built workflow | Current |
+| D-066 | Translators add leave on the Tasks calendar | Amended by D-160 |
+| D-067 | File Triage package viewer, round 1 | Amended by D-077 |
+| D-068 | Package viewer fixes: no page scroll, icon Back, tab overflow | Current |
+| D-069 | Package viewer: files as formatted text, quote into reports or Ask Donovan | Current |
+| D-070 | Icon-only Back buttons; foreign-language samples in the package viewer | Amended by D-146 |
+| D-071 | File line shows language and versions, not folders | Current |
+| D-072 | Spelling and house-style checker in package reports | Current |
+| D-073 | Report Details: attachment count is an indicator; expanded row lists files and versions | Current |
+| D-074 | No search in the package viewer's file picker | Current |
+| D-075 | Folding tabs keep 12px padding | Current |
+| D-076 | The package viewer's file pane collapses to a rail | Current |
+| D-077 | Ask Donovan closed by default; Reading chip | Amended by D-078 |
+| D-078 | Ask Donovan: open on packages, closed elsewhere by default | Current |
+| D-079 | Dark selection toolbar and menu | Current |
+| D-080 | Report Suggestions and Sources in a slide-up panel; dark suggestion popover | Current |
+| D-081 | Straight blue underline; browser spellcheck off in reports | Current |
+| D-082 | Adding to a report shows it | Current |
+| D-083 | Report Details in the footer, active attachment, linked quotes | Current |
+| D-084 | Edit package from the header; package-level classification | Current |
+| D-085 | File picker field | Current |
+| D-086 | Summary details, classification banner, footer legend | Current |
+| D-087 | Findings and Actions: classification only; PM is a report description | Current |
+| D-088 | Page titles use the room they have | Current |
+| D-089 | Sourced text: yellow underline, fill on hover, switch the file on hover | Current |
+| D-090 | Summary Subject on its own line, growing | Current |
+| D-091 | Click quoted text in the file to open it in the report | Current |
+| D-092 | Documents show full pages of text | Current |
+| D-093 | Suggestion rows: actions below the text; Writing rules out of the sheet footer | Current |
+| D-094 | Tasks board: ListSelect workflow picker; Language Exploitation card structure | Current |
+| D-095 | Board cards: request ID, "2d" days, Details button, stacked split requests | Current |
+| D-096 | Stack = the request, parts = who has them; spacing tokens everywhere; tighter board columns | Current |
+| D-097 | Page width: centered vs full-width | Superseded by D-159 |
+| D-098 | Package viewer file picker takes half the file row | Current |
+| D-099 | Drafting tab in Ask Donovan (package viewer) | Current |
+| D-100 | Drafting: the form and the drafts take turns | Current |
+| D-101 | Drafts belong to numbered Summary paragraphs, grouped by version | Current |
+| D-102 | Drafting: Format before Paragraph; choose the target, then send | Current |
+| D-103 | Drafting: no paragraph picker on the draft | Current |
+| D-104 | Key findings: one card each, linked to its passage, add some or all | Current |
+| D-105 | Undo and redo in the report editor | Current |
+| D-106 | Tasks workflow picker: no icon | Current |
+| D-107 | Board card top row: type icon, then ID; "View full request" | Current |
+| D-108 | Filters on the Tasks board; one shared FilterPopover | Current |
+| D-109 | "Style guide" in the avatar menu; the modal says it isn't the design system | Superseded by D-121 |
+| D-110 | Tasks header: coloured, clickable due counts with scope | Current |
+| D-111 | Folder details: pick several topics or file types, then search | Current |
+| D-112 | "Due soon" never includes overdue; demo shows 4 overdue; demo times stay current | Current |
+| D-113 | Board: min column width, sideways scroll, icon-only Details on narrow cards | Current |
+| D-114 | "Language Exploitation" is now "Language Support" | Current |
+| D-115 | Every file shows its 10-character file ID | Current |
+| D-116 | Knowledge Share: strength test and direction (in planning, not built) | Superseded by D-117 |
+| D-117 | Knowledge Share, core build | Current |
+| D-118 | Every SegControl folds instead of overflowing | Amended by D-119 and D-147 |
+| D-119 | The fold rule applies to every button group | Current |
+| D-120 | Narrow space: headers wrap, rows stack, tables never clip | Current |
+| D-121 | Design system, style guide and decisions in one modal | Amended by D-122 and D-123 |
+| D-122 | Design docs modal: tabs on their own row | Current |
+| D-123 | Decisions log is repo-only | Current |
+| D-124 | Design docs readable on phones | Current |
+| D-125 | Tabs never move when you switch them | Current |
+| D-126 | Translation editor: the file as it is, segment settings, side by side | Current |
+| D-127 | The segment button says "Confirm" | Current |
+| D-128 | Translator speed, batch 1: memory, repeats, pre-fill, resume, review | Current |
+| D-129 | A confirmed segment shows "Confirmed", not a button | Current |
+| D-130 | Translator speed, batch 2a: active term base and term requests | Current |
+| D-131 | Translator speed, batch 2b: quality checks and shortcuts | Current |
+| D-132 | Term base uses the standard page header | Current |
+| D-133 | One term base, built for Language Support | Current |
+| D-134 | Glossaries inside the term base | Current |
+| D-135 | Supplied glossary versions; matter glossaries made automatically | Current |
+| D-136 | Archiving a matter glossary | Current |
+| D-137 | Safer promotion, quiet disagreement, plain names, even cards | Current |
+| D-138 | Comparison: "By matter + table" vs cards on the Glossaries tab | Superseded by D-139 |
+| D-139 | Glossary cards follow Explore › Folders; list view; favorites (replaces D-138) | Current |
+| D-140 | Term base: back arrow, clearer requests, term in a side panel | Current |
+| D-141 | One signal, one colour: priority is plain text | Current |
+| D-142 | More demo requests in the term base | Current |
+| D-143 | QC stages are violet, not amber | Current |
+| D-144 | Every queue column sorts from its header | Current |
+| D-145 | Results table: header filters and saved table views | Current |
+| D-146 | Toolbar buttons are secondary buttons; back arrow only below the top level | Current |
+| D-147 | Terms open beside the task; Explore browse toggle uses its room | Current |
+| D-148 | Translation page: filter toggle cap, side rail and sheet, segment comments | Current |
+| D-149 | Panel tabs: icons, no counts; work bar gives the filter toggle room first | Current |
+| D-150 | Wider task panel on wide screens | Current |
+| D-151 | Every panel is click-and-drag resizable | Current |
+| D-152 | "What's on this page": a one-screen overview of every page | Amended by D-153, D-155, D-161 and D-162 |
+| D-153 | Page overview readability; Help center placeholder | Current |
+| D-154 | Language Support header: Language tools into ⋮; secondary actions fold | Current |
+| D-155 | Page overview: never overlap; call out only what matters; scroll with the overlay | Current |
+| D-156 | Content Explorer header: Search › Results; search chip is a search box; one Filters chip | Current |
+| D-157 | Explore search field is fully rounded | Current |
+| D-158 | Content Explorer search opens with a question | Current |
+| D-159 | Page widths by page type, plus "Use full width" | Current |
+| D-160 | Team calendar: people panel, agenda, out of office and holidays | Current |
+| D-161 | Design system reader starts at the edge; first-visit tip stays under dialogs | Current |
+| D-162 | The welcome modal is a Labs feature, off by default | Current |
+| D-163 | My profile: standard header, identity card, Edit profile dialog; Preferences links back | Amended by D-167 |
+| D-164 | In-page section jumps land below the header | Current |
+| D-165 | Design system split into files; rules match the code; decision statuses; tokens.json | Amended by D-166 |
+| D-166 | Design system regrouped and renumbered; prototype-only pages; planned spec in future/; style guide grouped and linked | Current |
+| D-167 | Shared Callout; working hours removed from My profile; duplicate component pages merged | Current |
+| D-168 | §11 rewritten as current-state guidance; every UI colour in styles.css is a token | Current |
+
+---
+
 ### D-001 — Buttons, accent and links
 Status: Approved (standing rule)
 Rule: Primary buttons are navy (`--primary`). Accent `#0073E6` is for active/selected state only. Links use `--link`.
@@ -23,7 +200,7 @@ Status: Approved (standing rule)
 Rule: "More actions" menus use the vertical-dots icon.
 
 ### D-006 — Typography and responsive header
-Status: Approved (2026-12-07)
+Status: **Partly superseded by D-023 (fonts) and D-027 (header).** Approved (2026-12-07)
 Rule: Inter for UI; Bricolage Grotesque for page, section and welcome titles. Type scale 12/13/14/16/20/24/32, weights 400/500/600, sentence-case labels. Below 1200px, the nav folds into a left hamburger drawer.
 
 ### D-007 — The running code is the standard
@@ -324,7 +501,7 @@ Change:
 Also (Tyler): on the dashboard Requests Queue, "View all" now sits to the right of "New request" and uses the same `arrow_right` icon as "Open Explore" and "Manage".
 
 ### D-035 — My profile is a role-based portfolio
-Status: Approved (2026-12-08). Tyler: "should be role based… all notifications… archive of all completed work… Think of it as their portfolio… personal metrics and archive". Choices: left section menu; output, quality and trend metrics; everything finished, filterable; keep both the account cards and My work.
+Status: **Amended by D-163.** Approved (2026-12-08). Tyler: "should be role based… all notifications… archive of all completed work… Think of it as their portfolio… personal metrics and archive". Choices: left section menu; output, quality and trend metrics; everything finished, filterable; keep both the account cards and My work.
 Rule: see DESIGN_SYSTEM.md §5.4a. The data lives in the new `portfolio.jsx`, and the page follows the "Viewing as" role.
 
 ### D-036 — Ask Donovan button is a class
@@ -425,7 +602,7 @@ Changes:
 - The queue intro copy is updated.
 
 ### D-041 — Queue row actions end with a right arrow
-Status: Approved (2026-12-08). Tyler: "All the queue action buttons should use a right arrow icon after the text."
+Status: **Amended by D-043.** Approved (2026-12-08). Tyler: "All the queue action buttons should use a right arrow icon after the text."
 - New `QueueAction` in queue.jsx renders the label followed by `arrow_right`. Primary when the row is waiting on you; secondary otherwise.
 - It is used for every row action in the LE queue (Assign, Claim, Assign QC, Assign formatter, View) and in Triage files, packages and the archive (Justify, Continue, Rework, Review, Add to package, Draft reports, Continue drafting, View, Restore).
 - LE's leading hand and person icons are removed.
@@ -727,14 +904,14 @@ Changes:
 - le2.jsx: `WF.translation` renamed Language Exploitation with the new columns; `leTaskCards` places tasks by started/stage.
 
 ### D-066 — Translators add leave on the Tasks calendar
-Status: Approved (2026-12-08). Tyler: "The calendar is where translators will add their leave." He picked an Add leave button with a small dialog, no approval, showing leave in My team and the pickers, warning about work due during leave, and translators seeing their own leave while managers see the whole team.
+Status: **Amended by D-160.** Approved (2026-12-08). Tyler: "The calendar is where translators will add their leave." He picked an Add leave button with a small dialog, no approval, showing leave in My team and the pickers, warning about work due during leave, and translators seeing their own leave while managers see the whole team.
 Changes:
 - le2.jsx: leave store with two seeds (Yusuf away now, Amira's training in 2 days); `m.leave` is now a getter over the store (Yusuf's fixed "Back Mon 15 Jun" removed); `LeLeaveDialog`; the picker notes upcoming leave before the due date; Need attention adds "Due while … is away".
 - tasks.jsx: `CalendarView` rebuilt (real month and week, leave + due dates, role-aware, Add leave); `WeekView` and the June sample events removed from it.
 - app.jsx: Tasks gets `role`.
 
 ### D-067 — File Triage package viewer, round 1
-Status: Approved (2026-12-09). From Tyler's diagram and answers: title "File Triage | package name", last crumb "Package viewer", no status pill or avatars in the header; status only in Info; collaborators added in Info with no × and no removing for now; Release with a checklist dialog; red dots = new since you last looked; the ‹ › arrows step through attachments and the file name is a dropdown (name, ellipsed secondary line, faded "1 of 4"); dropdown rows flag files needing approval; unapproved files get Send for justification; + Secondary / + Redacted create versions; Add all / Remove all hidden; Ask Donovan opens by default with Chat · Drafting (empty for now) · History, showing who asked, past chats, and the file list; reports are optional; autosave with "edited by"; every panel resizes and collapses like Explore results; after release, read-only with a banner in place of the header buttons.
+Status: **Amended by D-077.** Approved (2026-12-09). From Tyler's diagram and answers: title "File Triage | package name", last crumb "Package viewer", no status pill or avatars in the header; status only in Info; collaborators added in Info with no × and no removing for now; Release with a checklist dialog; red dots = new since you last looked; the ‹ › arrows step through attachments and the file name is a dropdown (name, ellipsed secondary line, faded "1 of 4"); dropdown rows flag files needing approval; unapproved files get Send for justification; + Secondary / + Redacted create versions; Add all / Remove all hidden; Ask Donovan opens by default with Chat · Drafting (empty for now) · History, showing who asked, past chats, and the file list; reports are optional; autosave with "edited by"; every panel resizes and collapses like Explore results; after release, read-only with a banner in place of the header buttons.
 Changes:
 - New package.jsx: `TgPackageViewer`, `PkDetails`, `PkInfo`, `PkComments`, `PkAttachments`, `PkHistory`, `PkReport`, `PkReleaseDialog`, `PkCreateVersion`, `PkDonovan`; `pkEnsure` seeds viewer data once per package (Acme Corp — Q4 Findings gets four files, two reports, comments, history and chats).
 - triage.jsx routes the package screen to it. index.html loads package.jsx.
@@ -756,7 +933,7 @@ Status: Approved (2026-12-09). Tyler: "We no longer need the file viewer. All do
 Changes (package.jsx): `RxViewer` replaced by `PkText` (`pkDoc`, selection popup), `PkVersionSwitch` (`pkFileVersions`), `pkAddQuote` (report `sources`, `rev` so an open report refreshes), Sources list in `PkReport` with `pk:goto`, Ask Donovan prefill through `pk:ask`. The viewer's panel toggle row is gone: file, versions and + share one row. styles.css `.pk-text`, `.pk-doc*`, `.pk-pick`, `.pk-fn`, `.pk-sources`.
 
 ### D-070 — Icon-only Back buttons; foreign-language samples in the package viewer
-Status: Approved (2026-12-09). Tyler: "Change all back to x buttons in the app to the left arrow icon only buttons positioned left of the page title and breadcrumbs." Labelled buttons kept in empty / not-found / coming-soon states and the stepper (his choice). Then: "Show examples of files that aren't just English and have a Machine and/or human translation."
+Status: **Amended by D-146.** Approved (2026-12-09). Tyler: "Change all back to x buttons in the app to the left arrow icon only buttons positioned left of the page title and breadcrumbs." Labelled buttons kept in empty / not-found / coming-soon states and the stepper (his choice). Then: "Show examples of files that aren't just English and have a Machine and/or human translation."
 Changes:
 - Icon Back before the title on: File Triage Justify and Archive, the package placeholder, the full request page, the LE task editor, the agent run page (package viewer already had it).
 - package.jsx: `PK_RX` demo files and `pkAddForeign` add to Acme Corp — Q4 Findings a Spanish contract (machine only), an Arabic call recording (machine + human, right to left) and a Russian ledger (machine + human), already sent in reports; `pkDoc` reads each version's own text; the switch shows only versions that exist. triage.jsx `tgResult` also looks in `PK_RX`.
@@ -783,7 +960,7 @@ Status: Approved (2026-12-09). Tyler: the Details tabs should fold sooner, and b
 Status: Approved (2026-12-09). Tyler: "I have no way of collapsing the file viewer." Hide file (panel icon) in the file row; the center becomes a File rail and the package panel widens; opening anything in the file reopens it; the package and file panes can't both be collapsed. Remembered in `imin_pk_file_open`.
 
 ### D-077 — Ask Donovan closed by default; Reading chip
-Status: Approved (2026-12-09). Tyler: "Ask Donovan shouldn't be on by default" and the Reading X files section should look like the "Looking at" chip because it gets overlooked. Replaces D-067's open-by-default. package.jsx no longer opens it on mount; `.pk-reading` is the chip.
+Status: **Amended by D-078.** Approved (2026-12-09). Tyler: "Ask Donovan shouldn't be on by default" and the Reading X files section should look like the "Looking at" chip because it gets overlooked. Replaces D-067's open-by-default. package.jsx no longer opens it on mount; `.pk-reading` is the chip.
 
 ### D-078 — Ask Donovan: open on packages, closed elsewhere by default
 Status: Approved (2026-12-09). Tyler: "Ask Donovan should be on in the package by default, but it's currently on on my dashboard by default and it shouldn't." The cause was the open state being remembered across visits. app.jsx starts it closed and remembers only the width; the package viewer opens it on arrival and restores the previous state on leaving. Replaces the open-state part of D-077 (the Reading chip stays).
@@ -861,7 +1038,7 @@ Status: Approved (2026-12-09). Tyler: "The main card should be the request and t
 - Spacing sweep across every .jsx and styles.css: padding, margin and gap values in px now use `--space-*` tokens (negative values as `calc(-1 * var(--space-N))`). Off-scale values went to the nearest step (ties to the smaller step; 3px → `--space-1`). Kept on purpose: 1px optical nudges and −1px border overlaps (below the scale), `auto`, percentages and vh. Border widths, radii, shadows and sizes are not spacing and were left alone.
 
 ### D-097 — Page width: centered vs full-width
-Status: Approved (2026-12-09). Tyler asked when pages use the full-width spacing (Content Explorer) versus the centered spacing (Tasks), then: "Document it and audit pages."
+Status: **Superseded by D-159.** Approved (2026-12-09). Tyler asked when pages use the full-width spacing (Content Explorer) versus the centered spacing (Tasks), then: "Document it and audit pages."
 - Rule (DESIGN_SYSTEM.md §5.2a, style guide "Page width"): centered `.page` (max 1320px, 32px gutters) for pages that scroll as one column; full-width (20px gutters, `PageHeader wide` or `.tg-jhead`) for workspaces sized to the window with side-by-side panels that scroll independently. Full-width heights subtract `--app-top`.
 - Audit: centered — dashboard, Tasks (board, list, calendar), workspace queues, File Triage queue and archive, Language Exploitation queue, profile, preferences. Full-width — Content Explorer results, package viewer, Language Exploitation request, task editor, request page, file review, Justify. All already followed the rule. Fixed two heights that used `--header-h` instead of `--app-top`: Content Explorer results body (was 22px too tall, so the page scrolled) and the Language Exploitation request panes.
 
@@ -925,7 +1102,7 @@ Status: Approved (2026-12-10). Tyler: "We need filters, use the style guide to d
 - Tasks (board and list): Language Exploitation groups Language · Person (anyone on the card) · Request type · Due (Overdue / Due within 48 hours / Due in 2 days or more); File Triage groups Person · Kind (Files / Packages). Options and counts come from the current workflow's tasks; values within a group are OR, groups are AND. Filters reset when the workflow changes. The header summary reads "N open in X (of M)" while filtered. Hidden on Calendar.
 
 ### D-109 — "Style guide" in the avatar menu; the modal says it isn't the design system
-Status: Approved (2026-12-10). Tyler: "Update the link in the avatar menu to Style Guide. and make sure its clear in the modal that this is the style guide not the design system."
+Status: **Superseded by D-121.** Approved (2026-12-10). Tyler: "Update the link in the avatar menu to Style Guide. and make sure its clear in the modal that this is the style guide not the design system."
 - Avatar menu item: "Style guide" (was "Design system").
 - Modal header: "Style guide", with a muted line: "Live examples of the components as they ship. The written rules are in the design system (DESIGN_SYSTEM.md), not here." Dialog and iframe labels read "IMIN style guide".
 - style-guide.html: page title "IMIN · Style guide"; the first section is "IMIN style guide" and opens "This is the style guide, not the design system: a live reference…".
@@ -966,7 +1143,7 @@ Status: Approved (2026-12-11). Tyler: every file has a unique 10-character ident
 - Search: a query that is exactly a file ID shows just that file and opens it.
 
 ### D-116 — Knowledge Share: strength test and direction (in planning, not built)
-Status: In planning (2026-12-11). Tyler asked to strength-test the workspace's original ideas and his own (highlight text, add it with a note, share with the team; help a successor take over).
+Status: **Superseded by D-117.** In planning (2026-12-11). Tyler asked to strength-test the workspace's original ideas and his own (highlight text, add it with a note, share with the team; help a successor take over).
 - Today the workspace is a static mockup: banner totals, six article cards, connected sources (Notion, Confluence, OneNote, Slack, SharePoint, local notes), "Suggested to capture" from personal notes, and a Capture button that only shows a toast.
 - Decided so far: capture from the package viewer's text popup only for now; items hold know-how (methods, patterns, sources, contacts, pitfalls); facts about a subject go to its entity profile; items sit in collections by topic or case, plus optional tags; visible to my team by default, private as an option; handover through a pinned "Start here" path and ownership transfer.
 - Assumed (Tyler didn't choose; open to change): replace live source sync with a one-off "Import a note"; keep suggestions but source them from in-app signals (often-cited passages, repeated Donovan questions, translator notes), not personal notes; keep articles, built from items; swap banner totals for reuse numbers; items inherit the source file's classification and readers without access see the note and "Source restricted"; team notes show as a marker on files, feed Ask Donovan, and the capture form suggests a collection.
@@ -984,7 +1161,7 @@ Status: Built (2026-12-11), first pass of D-116. Replaces the static mockup (art
 - Second pass (not built): suggestions from in-app signals, articles built from items, Import a note, Ask Donovan using items, handover readiness by role.
 
 ### D-118 — Every SegControl folds instead of overflowing
-Status: Approved (2026-12-12). Tyler: the dashboard's My tasks toggle (All · Folders · Justifications · Packages) overflowed its card on a phone; buttons should keep at least 12px padding each side and fold into ⋮ one at a time, as the package viewer's Details tabs do (D-074/D-075). He asked whether this belongs in the design system or the style guide.
+Status: **Amended by D-119 and D-147.** Approved (2026-12-12). Tyler: the dashboard's My tasks toggle (All · Folders · Justifications · Packages) overflowed its card on a phone; buttons should keep at least 12px padding each side and fold into ⋮ one at a time, as the package viewer's Details tabs do (D-074/D-075). He asked whether this belongs in the design system or the style guide.
 - Where it lives: the **rule** is in the design system (DESIGN_SYSTEM.md: how a toggle group behaves when space runs out; the 12px minimum); the **style guide** shows a live, resizable example of it. The component (`SegControl`) carries the behavior, so screens get it without opting in.
 - `SegControl`: `overflow` now defaults on (off for icon-only controls; `overflow={false}` opts out). Fold order: from the end, one at a time; the selected option always stays visible.
 - Space available: in a one-line flex row, other non-growing items' widths are subtracted first, so a toggle sharing a toolbar folds before it overflows. In a wrapping row it gets its own line first, then folds.
@@ -1004,7 +1181,7 @@ Status: Approved (2026-12-12). Tyler showed the dashboard on a phone: "Requests 
 - Style guide: "Narrow space" section with a resizable example of all three.
 
 ### D-121 — Design system, style guide and decisions in one modal
-Status: Approved (2026-12-12). Tyler asked where the design system lives (the avatar menu opened only the style guide). It lived only as DESIGN_SYSTEM.md and ds-audit/DECISIONS.md in the project and repo. Answers: one modal with tabs; the decisions log as a third tab.
+Status: **Amended by D-122 and D-123.** Approved (2026-12-12). Tyler asked where the design system lives (the avatar menu opened only the style guide). It lived only as DESIGN_SYSTEM.md and ds-audit/DECISIONS.md in the project and repo. Answers: one modal with tabs; the decisions log as a third tab.
 - Avatar menu: "Design system & style guide" opens `DesignDocsModal` (docs_reader.jsx) with underline tabs **Design system · Style guide · Decisions**; the header line under the title says what each tab is and its source file.
 - Design system: DESIGN_SYSTEM.md rendered by a small markdown reader (`dsMarkdown`: headings, lists, tables, code, quotes, bold, links), with a contents rail of sections and a search that jumps to the first match and flashes it.
 - Style guide: the existing live page.
@@ -1133,7 +1310,7 @@ Status: Approved (2026-12-14).
 - **Glossary cards:** no grouping by type; type is a label on each card. Every card has the same rows, each one line (type, name, where it's used, terms and languages, status line, owners or supplier), so the grid lines up. Sorted A to Z by default; Sort offers Recently updated, Most terms and Waiting requests, remembered per person.
 
 ### D-138 — Comparison: "By matter + table" vs cards on the Glossaries tab
-Status: Prototype comparison (2026-12-14). Tyler asked to see the recommended landing next to the cards. A View switch (By matter · Cards) sits next to the search; the choice is remembered. Not decided yet: pick one, then remove the switch.
+Status: **Superseded by D-139.** Prototype comparison (2026-12-14). Tyler asked to see the recommended landing next to the cards. A View switch (By matter · Cards) sits next to the search; the choice is remembered. Not decided yet: pick one, then remove the switch.
 - **By matter:** "What applies to a matter". Pick a matter (yours first, marked "your tasks"). The chain shows the glossaries a task on that matter uses, in order, each clickable with its term count. Then one list of every term that applies, starting on the language of your tasks there: each row shows the first answer with its glossary tag, and any other glossaries' answers under it. "Only terms with more than one answer" filters to disagreements. The list scrolls inside a 460px box so the table below stays in reach. A row opens the term in its glossary.
 - **All glossaries table:** Name, Type, Used on, Terms, Owners, Waiting, Updated. A to Z by default; every column but Used on and Owners sorts (click again to reverse). Narrow: optional columns drop (D-120).
 - **Cards:** unchanged (D-137).
@@ -1225,7 +1402,7 @@ Status: Approved (2026-12-15). Tyler: all panels inside the app need to be click
 - Applied to: translation editor (file or source panel, task panel), translation preview (summary panel), request page (left panel), File Triage (form panel, file details column), term base (term list when a term is open), Content Explorer (filters, results list when a file is open, file details), every side drawer (`Dialog side=…`, remembered per drawer), and Ask Donovan (already draggable; now the same handle look and the same reset).
 
 ### D-152 — "What's on this page": a one-screen overview of every page
-Status: Approved (2026-12-15). Tyler, after Adobe's overlay: a quick snapshot of what everything on a page does, alongside the click-through tutorials, for every page. Answers: Help menu + shortcut; a nudge once per page, never auto-open; callouts are read-only with "Show me" where a tutorial covers the area; numbered markers + list on small screens.
+Status: **Amended by D-153, D-155, D-161 and D-162.** Approved (2026-12-15). Tyler, after Adobe's overlay: a quick snapshot of what everything on a page does, alongside the click-through tutorials, for every page. Answers: Help menu + shortcut; a nudge once per page, never auto-open; callouts are read-only with "Show me" where a tutorial covers the area; numbered markers + list on small screens.
 - **Opening it:** the header's ? is now a Help menu: "What's on this page" (shortcut ?) and "Tutorials" (the existing tours). The nav drawer has both. Shift+/ opens it anywhere except while typing, inside a dialog, or on the translation editor, where ? already opens the keyboard shortcuts (the Help menu still works there).
 - **The overlay:** the page dims; each described area is cut out with a white ring; a white callout (title + one or two lines) sits beside it. Callouts are placed in reading order, choosing the spot that covers the least, then pushed apart using their real size; if one had to move away from its area, a dashed line joins them. Close with ×, Esc or a click anywhere. Focus goes to × and returns to where it was.
 - **Show me:** on the callout for the area a tutorial covers (Explore, search results, Tasks, File Triage, Knowledge Share, Dashboard), it starts that tutorial.
@@ -1254,3 +1431,148 @@ Status: Approved (2026-12-15). Tyler: avoid overlapping at all costs; "Welcome b
 - **Priorities.** Every callout has p1 (a newcomer wouldn't understand or find it), p2 (useful) or p3 (nice to know). Obvious things are no longer called out: page titles, greetings ("Welcome back"), breadcrumbs, plain headings. Large areas point at their working part instead (the translation box, not the whole segment).
 - **Strict placement.** Highest priority first, at most 5 on screen. A callout is only placed where it overlaps nothing: no other callout, no highlighted area (p1 areas are protected before they're placed), not the ×, not the "More below" pill, and it's never pushed off its spot to fit. Its own area may hold it only when that area is large. If no clean spot exists, it's dropped, and so is its highlight. Real callout heights are measured after the first paint and the layout re-run with them. Areas hidden under the sticky header or another layer are skipped.
 - **Below the scroll.** The wheel passes through the overlay to whatever scrolls under the pointer; callouts re-place for what's now on screen. A "More below ↓" pill appears when a described area is further down, and scrolls to it.
+
+### D-156 — Content Explorer header: Search › Results; search chip is a search box; one Filters chip
+Status: Approved (2026-12-15). Tyler: the breadcrumb should be Search › Results; the search chip should truncate and be an interactive chip; active filters become one chip with a dropdown that lists them and turns each on and off; remove Keywords from Common filters. Answers: chip with ▾ (amend the rule); off filters stay listed, unticked; keep the search icon, because the chip is a real search box.
+- Breadcrumb: **Search › Results** (the query is already in the search chip).
+- **Search chip:** a selected-style `.chip` holding a real text box with a search icon. It sizes to the query and truncates with … (≤ 26ch, full text on hover); focused, it widens (≤ 40ch, ring). Enter searches, Esc cancels, × leaves the search.
+- **Filters chip:** "Filters N ▾" (accent when any are on; "N of M" when some are switched off). Its menu lists every applied filter as a checkbox row: label, value; untick switches it off but keeps it listed; × (on hover) removes it; Clear all at the bottom. Covers folder, type, source, review status, date, include/exclude, group and table column filters.
+- **Keywords** removed from Common filters; the search box is the keyword.
+- Chip rule amended: a chip may open a menu **of its own tokens**, shown with ▾. A chip may carry a leading icon only when it is a text input (the search chip). Every other menu opener stays a secondary button.
+
+### D-157 — Explore search field is fully rounded
+Status: Approved (2026-12-15). Tyler: the Content Explorer search box looks dated; give just the search portion fully rounded corners.
+- The search field is a 56px pill (999px radius): white, 1px border, medium shadow, search icon, input, AI Mode toggle when on, and a round 40px primary Search button. Focus: accent border plus a 3px accent-subtle ring.
+- The card around it is gone. "Search within file contents", Query builder and Search history sit on the page directly beneath the field, aligned to its inner padding.
+
+### D-158 — Content Explorer search opens with a question
+Status: Approved (2026-12-15). Tyler: a text header above the search, "What are you looking for?", with the subtext "Topic, name, or keyword."
+- Centered above the search field: the question (`--text-xl`, semibold, foreground) and the hint (`--text-sm`, secondary text), then the field. Plain text, no gradient, so it doesn't compete with the page title.
+- Update (same day): the question, hint and the options row are **left-aligned to the search field's edge**. The question is bold at `--text-2xl`; the hint sits 2px under it.
+- Update (2026-12-21): the hint now says what the search covers, on one line: "Search file names and contents, folders, people and devices." (It never wraps; if space runs out it ends in …)
+
+### D-159 — Page widths by page type, plus "Use full width"
+Status: Approved (2026-12-21). Tyler: content has one max width on large screens; is that standard? Scoped first: caps are standard but depend on the page's job. Agreed: three widths by page type, a "Use full width" preference that widens overview pages but keeps forms narrow, checked for laptops through 27" monitors (1440/1920/2560).
+- Widths, set per page on the main column (`pw-fluid` / `pw-wide` / `pw-narrow` → `--maxw`), so the PageHeader always matches its content:
+  - **Fluid (no cap)** for work surfaces: Language Support, File Triage, Tasks, Content Explorer results, AI search results, Clearance, Memos, Briefings, Data Upload, and the term base inside a glossary. Side gutters scale (32–48px).
+  - **Wide (1600px)** for overviews (the default): Dashboard, Metrics, Explore, Knowledge Share, Tools, Labs, My profile, request page, person/device/topic/entity pages, term base glossary cards. Past ~1440px of room, card grids add a column (glossary cards go 3 → 4).
+  - **Narrow (960px)** for settings and forms: Preferences.
+- **Use full width** (Preferences › General, off by default): wide pages become fluid; narrow pages stay narrow. "Dashboards and lists use the whole screen. Forms stay readable."
+- Fluid queues give spare room to the file column (File 3.2fr; Language, Assignees and Author 1fr; the rest fixed). The term base list in list+detail is capped at min(40%, 560px) (still resizable) so the term detail gets the room.
+- Deviation from the scope: My profile is **wide**, not narrow: its overview is charts and lists, not a form.
+
+### D-160 — Team calendar: people panel, agenda, out of office and holidays
+Status: Approved (2026-12-21). Tyler: the translation manager's calendar needs a left panel that defaults to their own calendar, with each team member listed (click a name to see their calendar); a way to add events; translators get the panel too, as a list of their upcoming work, leave and so on. Answers: hovering a name keeps that person in full colour and dims everything else; panel = My calendar · Whole team · members; events are **Leave** and **Out of office** only, plus **Holidays**, which only managers can add (multi-lingual teams observe different holidays); managers add for anyone, translators for themselves; translator panel is an agenda grouped by day.
+- **Manager panel** (Tasks › Calendar, 272px, sticky): "Calendars" → **My calendar** (default) · **Whole team** (N away today) · "Your team": each member with initials and today's status (Available / On leave · back Tue / Out 1–5 PM / a holiday name). Click shows only that calendar; **hover dims everyone else's entries to 25%** (in any view, most useful on Whole team).
+- **Translator panel**: "Coming up", grouped **Overdue · Today · Tomorrow · This week · Later** (60 days): work due (opens the request), leave and out of office (opens to change), holidays.
+- **Add ▾** (primary, in the calendar bar): Leave · Out of office · Holiday (managers only). For managers it's pre-set to the person being viewed. Clicking a future day number adds leave from that day.
+- **Leave**: annual, sick or training, first–last day (as before). **Out of office**: all day (a date range) or part of a day (one day, from–to times). All-day out of office and leave mark the person away for assignment; part-day doesn't. Notes are visible only to the person and managers.
+- **Holiday**: name, first–last day, applies to the **whole team** or **chosen people**. People it applies to show as away and aren't offered work.
+- Chips: away (leave, out of office, holiday) grey with calendar / clock / flag icons; work due blue (accent). Names prefix chips only when more than one person is shown.
+
+### D-161 — Design system reader starts at the edge; first-visit tip stays under dialogs
+Status: Approved (2026-12-21). Tyler: a strange empty strip to the left of the design system's contents.
+- Cause: the reader was capped at 1200px and centred, so in the wide dialog it left a gutter on the left. Now the contents list starts at the dialog's edge, aligned with the tabs, and only the text column is capped (980px) for reading.
+- Also: the "New here? See what's on this page." tip showed on top of open dialogs. It now sits below dialogs and drawers (still above the header).
+
+### D-162 — The welcome modal is a Labs feature, off by default
+Status: Approved (2026-12-21). Tyler: add the welcome modal to Labs and hide it.
+- New Labs feature **Welcome on first visit** (Workspace & Productivity, beta), off by default. Only when someone is enrolled in Labs and switches it on does the four-step welcome open on a first visit (still once, and "Don't show again" still applies).
+- Tutorials are unaffected: Help › Tutorials and the Dashboard's Help center card still open them.
+- The first-visit "What's on this page" tip no longer waits for the welcome when the welcome is off.
+
+### D-163 — My profile: standard header, identity card, Edit profile dialog; Preferences links back
+Status: **Amended by D-167.** Approved (2026-12-22). Tyler: the My profile header differs from every other page (breadcrumbs belong above the title); Edit profile should open a dialog with editable fields; Preferences has no way back to the profile. Answers: identity moves to a card above Overview; languages only for language roles; remove the Security card; the Account section is what Edit profile edits, so fold it into the top card; Preferences keeps its own page with a link to it; directory fields locked.
+- **Header:** the standard `PageHeader`, title "My profile", actions Preferences (secondary) and **Edit profile** (primary). No custom band.
+- **Identity card** (top of the content, above Overview): avatar with status dot, name + "You", job title · department · reports to, location, time zone + working hours, member since, languages (translators and translation managers only), and Email / Phone with copy on the right.
+- **Account section and Security card removed.** Their details live in the identity card; preferences live on the Preferences page.
+- **Edit profile** (dialog): photo (upload/remove), name, phone, location, time zone, working hours; **languages with a level each** (native, fluent, working; add/remove) only for language roles. "Managed by your organization" (read-only, with a lock): job title, department, email, reports to, with "To change these, contact your administrator." Unsaved changes are guarded.
+- **Preferences:** breadcrumb **My profile › Preferences** (My profile is a link) and a back arrow "Back to My profile", per the deeper-page rule (D-146).
+- Also: Preferences' Theme, Density and other toggles were folding into ⋮ despite plenty of room (their row host is sized to the control, D-147); they no longer fold.
+
+### D-164 — In-page section jumps land below the header
+Status: Approved (2026-12-22). Tyler: on My profile, picking a section in the left menu scrolled the section title behind the top bar.
+- Cause: the offset left out the 22px privilege notice, and `scrollIntoView` was ignoring `scroll-margin-top` here, so sections landed at the very top of the window, under the sticky notice and header.
+- **New token `--anchor-top`** = `--app-top` + `--space-5` (the notice, the header and 20px of air). Section anchors use it as `scroll-margin-top`, and sticky section menus use it as their `top`.
+- **`scrollToAnchor(el, smooth)`** (shared.jsx) scrolls the window to the section's top minus its scroll margin. It is used by My profile, Preferences and My requests' "View all". It respects reduced motion (the system setting and the Preferences option).
+
+### D-165 — Design system split into files; rules match the code; decision statuses; tokens.json
+Status: **Amended by D-166.** Approved (2026-12-23). Tyler asked why IMIN's design system is different, whether its decisions belong in a design system, and whether AI can read it. Answer: the decision log (like an architecture decision record, for UX) is a strength, but the format was working against it. DESIGN_SYSTEM.md was one 240 KB file (about 60,000 tokens), so AI tools rarely read all of it. Decision notes were piling up after Appendix B. The "Claude Rules" described an SCSS build (`$color-accent`, `p-4`, `.btn--primary`, "no inline styles") that doesn't exist. §5.2a and §5.4a contradicted D-159 and D-163. Nothing marked replaced decisions. He chose the full restructure plus the tokens export.
+- **`CLAUDE.md`** (project root) is the always-read rules page: how the prototype runs, 10 hard rules that match the code, type by role, how to record a change, and a map of the files. It is also the first page of the in-app design system.
+- **`design-system/`**: one file per section (00–18) and one per component (`components/*.md`). The section numbers are unchanged, so §4.21 and the like still work. **`DESIGN_SYSTEM.md` is now the index**, and the in-app reader loads every file it links, in order, as one document (`useDocBundle`, docs_reader.jsx).
+- The notes after Appendix B (D-145–D-164) moved into their sections. §5.2a is rewritten for D-159 (fluid / wide / narrow). §5.4a is updated for D-163. §6.4 covers in-page jumps (D-164) and §6.5 What's on this page (D-152).
+- §10's SCSS-era hard rules are replaced by a pointer to `CLAUDE.md`. The decision trees stay, with a map from pattern names to prototype names (`.btn--primary` → `btn btn-primary`, Badge → `StatusPill`, and so on). The QA checklist uses `--z-*`.
+- **Decision statuses:** replaced or changed decisions say "Superseded by" or "Amended by" on their status line, and the log opens with an index.
+- **`design-system/tokens.json`** in the W3C Design Tokens format, generated from `tokens.css` by `ds-audit/export_tokens.py`. References stay references (`{color.primary}`), comments become descriptions, and dark values sit under `$extensions.imin.modes.dark`. `tokens.css` is still the only place to edit values (D-007).
+- Removed the unused `.btn-accent` class (it broke D-001).
+- Not done: SCSS code samples inside *Future build* sections are left as they are and flagged in the overview. 145 raw hex values in styles.css predate the tokens; new code must not add more.
+
+### D-166 — Design system regrouped and renumbered; prototype-only pages; planned spec in future/; style guide grouped and linked
+Status: Approved (2026-12-23). Tyler asked for an audit of the design system and style guide, so that both read well for people and AI and the flow is right. He chose "regroup and renumber". He asked whether to change the code to match the ~240 documented classes that don't exist, and agreed not to: the code's names are the standard (D-007, DS-027), renaming would touch 60+ files for no visible change, aliases would give each thing two names, and the Angular rebuild (D-014) needs intent, not prototype class names. So the old planned spec moved to `design-system/future/`.
+- **Reading order and numbers.** The sections now run:
+  - Start here (`CLAUDE.md`), then §1 Overview.
+  - Foundations: §2 Tokens, §3 Icons and feedback, §4 Layers, §5 Responsive behaviour.
+  - §6 Choosing a component.
+  - §7 Components, including §7.24 Tooltip.
+  - Patterns: §8 Layout, §9 Navigation, §10 Loading, empty and error states, §11 Workspace patterns (new).
+  - Guidelines: §12 Accessibility, §13 Keyboard, §14 Zoom and reflow, §15 UI copy, §16 Data visualisation.
+  - §17 QA checklists.
+
+  File names carry the numbers. §1.5 maps old numbers to new; decisions before D-166 keep the old ones.
+- **Every page describes only what exists.**
+  - Moved to `future/` (same file names): paragraphs, tables and samples that use classes not in the code (`.btn--primary`, `.badge--*`, `.data-table`, utilities), SCSS or `globals.css`/shadcn/Tailwind setup, ECharts, and the 12-column grid. Old §3 Utilities and §8 Theming moved whole.
+  - Kept, using real names: rules that still apply (`$color-primary` → `--color-primary`, `.btn--danger` → `btn-danger`).
+  - `future/README.md` says not to copy any of it.
+- **New prototype rules where the old ones described something else:**
+  - callouts: not built, so don't hand-build one
+  - toast (`flash`, tones, timing, live region)
+  - filter bar (`QueueToolbar` + `FilterPopover`)
+  - workspace switcher: the real two-column panel; workspaces aren't colour-coded
+  - §5 responsive behaviour: two-stage header, container classes, panels below 1024px
+  - §10 states
+  - radius and elevation tables, type by role, motion tokens
+  - §16.1 charts: SVG components, `--cat-*`, text summaries
+- **About 60 notes re-homed from the Dialogs page.** Most went to §11 Workspace patterns: across every workspace, Language Support, term base, requests, Tasks, package viewer, drafting, Knowledge Share and Content Explorer. Shared ones went to their component: back buttons → page header, choose-then-act → menu, filters → filter bar, fold rules → segmented control, stable tabs → tabs, narrow space and tool rail → layout. D-121's note was dropped, since D-165 supersedes it. The Dialogs page went from 287 lines to 45.
+- **Fixed:**
+  - D-165's edit had cut the decision tree heading to "ision Tree".
+  - Decision 9 (button variant) is back in §6.2, with real names.
+  - `CLAUDE.md` form validation now matches §7.3: validate on blur and on submit, never while typing.
+- **Style guide:**
+  - Sections grouped in the nav as Foundations, Components and Patterns, in the design system's order.
+  - Each section links to its rules page.
+  - Page width updated from D-097 (two widths) to D-159 (fluid, wide, narrow).
+  - The page header example shows the back arrow and the action rules (D-146, D-154).
+  - New Popover section.
+  - The overview points to `CLAUDE.md`.
+- Code comments in shared.jsx point to the new paths.
+
+### D-167 — Shared Callout; working hours removed from My profile; duplicate component pages merged
+Status: Approved (2026-12-24). Answers to the open questions after D-166:
+- **Working hours are removed** from My profile (the card and Edit profile). As free text nothing could use them, and Tyler chose to drop them rather than build a schedule. Values saved earlier are ignored.
+- **`Callout` (shared.jsx, §7.9)** is a message that stays on the page until its condition changes.
+  - **Tones and parts:** info (default), success, warning and danger, each with its own icon; an optional title, an action row and dismiss (hints only); `size="sm"` for dense panels; `role="note"`, or `status` when it appears because of something the user just did.
+  - **Replaced:** the hand-built `.tr-hint` boxes (and their four inline warning overrides) in translation, the task editor, the package viewer (2), cancel request and the leave dialog, plus the evidence-note box on entity profiles. The `.tr-hint` CSS is gone; its link style is now `.callout__link`.
+  - **Not replaced:** the task preview's `.lew-callout`, which is a summary card, and the request page's "What's new", which is a feed.
+  - No toast was found standing in for a lasting message.
+  - Added to the style guide, `CLAUDE.md` and §6.2's name map.
+- **Duplicate pages merged.** §7.6 Stat cards went into §7.22 and §7.18 Dropdown menu into §7.21, with their future specs too. Both numbers are retired and noted at the top of §7.
+- Not pushed (Tyler: wait).
+
+### D-168 — §11 rewritten as current-state guidance; every UI colour in styles.css is a token
+Status: Approved (2026-12-24). The two smaller jobs left after D-167.
+- **§11 Workspace patterns** (design-system/11-workspaces.md) is rewritten from ~60 copied decision notes (240 lines, 39 KB) into guidance that describes how each workspace works now, organised by workspace and then by flow, with the source decisions in brackets.
+  - Where a later decision changed an earlier one, only the current behaviour is kept:
+    - documents show the real file (D-126), not rebuilt source cards
+    - Review drafts replaces Confirm all (D-129)
+    - yellow linked-quote underlines (D-089) replace the accent tint (D-083)
+    - Writing rules open only from the toolbar (D-093)
+    - the report footer is Details · Suggestions · Sources (D-083, D-086)
+    - the calendar has the people panel, out of office and holidays (D-160)
+    - the leave warning is a Callout (D-167)
+  - The SegControl overflow notes and the `--app-top` rule were dropped from §11; they're already in §7.15 and `CLAUDE.md`.
+- **Colours in styles.css.** 137 hard-coded colours, plus 7 hex fallbacks inside `var()`, now use tokens. The script `ds-audit/tokenize_colors.py` does it and can be run again, for example after merging someone else's styles.css; `--check` reports anything left.
+  - **White by property:** text becomes `--text-inverse`; surfaces, rings and lines become `--card`.
+  - **Near-matches** (a few RGB steps away) become their token. The rest become a `color-mix` of tokens, with the reason listed in the script.
+  - **Kept on purpose (18):** the pictures of paper documents in the task editor (a printed page stays white with black ink in any theme) and the high-contrast preference's own value.
+  - No visible change; checked on the dashboard, the Language Support queue and the Tasks board.
+- **Working alongside someone else.** Tyler mentioned another person may be changing the same files. GitHub shows nothing from them yet: main ends at PR #5 (D-155), and every commit is Tyler's. Pushing small, separate commits keeps any merge easy, and the colour change can be redone mechanically with the script rather than merged by hand.

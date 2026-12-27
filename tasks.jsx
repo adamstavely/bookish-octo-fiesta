@@ -457,38 +457,63 @@ function LEStack({ items }) {
     </div>);
 }
 
-// ---------- Calendar (D-066): leave and due dates for Language Support ----------
-// Translators see their own leave and work; everyone else sees the whole team. "Add leave" opens LeLeaveDialog.
+// ---------- Calendar (D-066, D-160): a team calendar with a people panel ----------
+// Managers: left panel = My calendar (default) · Whole team · each member. Click shows that calendar; hovering a name keeps
+// their entries in full colour and dims the rest. Managers add leave or out of office for anyone, and holidays for the team.
+// Translators: left panel = their agenda (overdue, today, tomorrow, this week, later). They add their own leave / out of office.
 const CAL_DOWS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const calIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const calIsoLabel = (iso) => new Date(iso + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const calRange = (a, b) => a === b ? calIsoLabel(a) : calIsoLabel(a) + ' – ' + calIsoLabel(b);
+function calUseHolidays() { const [v, setV] = React.useState(leHolLoad);
+  React.useEffect(() => { const h = () => setV(leHolLoad()); window.addEventListener('leleave:change', h); return () => window.removeEventListener('leleave:change', h); }, []); return v; }
+function CalAv({ id, size = 28 }) { const m = LE_TEAM_BY_ID[id] || { initials: '?' };
+  return <span className="cal-av" style={{ width: size, height: size, fontSize: size < 26 ? 10 : 11 }} aria-hidden="true">{m.initials}</span>; }
+function calStatus(id) {
+  const t = calIso(new Date());
+  const h = leHolLoad().find((x) => leHolFor(x, id) && x.from <= t && x.to >= t);
+  if (h) return { away: true, text: h.name };
+  const l = leLeaveLoad().find((x) => x.who === id && x.from <= t && x.to >= t);
+  if (l && l.type === 'ooo' && l.allDay === false) return { away: false, text: 'Out ' + leTime(l.start) + '–' + leTime(l.end) };
+  if (l) return { away: true, text: leEvLabel(l) + ' · back ' + calIsoLabel(leIso(leIsoTime(l.to) + 864e5)) };
+  return { away: false, text: 'Available' };
+}
+
 function CalendarView({ role, flash }) {
-  const mine = role === 'translator';
+  const manager = role !== 'translator';
   const [mode, setMode] = React.useState('month');
   const [anchor, setAnchor] = React.useState(() => new Date());
-  const [dlg, setDlg] = React.useState(null);   // {entry} or {from}
-  const leave = typeof useLeLeave !== 'undefined' ? useLeLeave() : [];
-  const items = typeof useLeItems !== 'undefined' ? useLeItems() : [];
+  const [dlg, setDlg] = React.useState(null);       // {entry} | {hol} | {from, who}
+  const [view, setView] = React.useState(LE_ME);    // a person id, or 'team'
+  const [hover, setHover] = React.useState(null);
+  const leave = useLeLeave(), hols = calUseHolidays(), items = useLeItems();
   const today = calIso(new Date());
-  const people = mine ? [LE_ME] : null;
-  const shownLeave = leave.filter((l) => !people || people.includes(l.who));
+  const people = !manager ? [LE_ME] : view === 'team' ? null : [view];
+  const inView = (id) => !people || people.includes(id);
+  const name = (id) => (LE_TEAM_BY_ID[id] || {}).name || id;
+  const first = (id) => name(id).split(' ')[0];
   const due = [];
   items.forEach((i) => { if (i.hold || !i.dueAt || i.stage === 'complete') return;
     const owners = [...new Set(i.tasks.filter((t) => t.stage !== 'complete').map(leTaskOwner).filter(Boolean))];
-    if (people && !owners.some((o) => people.includes(o))) return;
+    if (!owners.some(inView)) return;
     due.push({ i, day: calIso(new Date(i.dueAt)), owners }); });
-  const name = (id) => (LE_TEAM_BY_ID[id] || {}).name || id;
+  const shownLeave = leave.filter((l) => inView(l.who));
+  const shownHols = hols.filter((h) => !people || people.some((p) => leHolFor(h, p)));
+  const solo = people && people.length === 1;
   function eventsOn(iso) {
-    const lv = shownLeave.filter((l) => l.from <= iso && l.to >= iso).map((l) => ({ key: l.id, kind: 'leave', l,
-      label: (mine ? '' : name(l.who) + ' · ') + LE_LEAVE_TYPES[l.type].label, mine: l.who === LE_ME }));
-    const dd = due.filter((d) => d.day === iso).map((d) => ({ key: d.i.id, kind: 'due', d, label: 'Due · ' + d.i.title }));
-    return [...lv, ...dd];
+    const hh = shownHols.filter((h) => h.from <= iso && h.to >= iso).map((h) => ({ key: h.id, kind: 'hol', h, who: h.who === 'all' ? null : h.who, label: h.name }));
+    const lv = shownLeave.filter((l) => l.from <= iso && l.to >= iso).map((l) => ({ key: l.id, kind: 'leave', l, who: [l.who],
+      label: (solo ? '' : first(l.who) + ' · ') + leEvLabel(l) }));
+    const dd = due.filter((d) => d.day === iso).map((d) => ({ key: d.i.id, kind: 'due', d, who: d.owners, label: (solo ? '' : d.owners.map(first).join(', ') + ' · ') + d.i.title }));
+    return [...hh, ...lv, ...dd];
   }
+  const canEdit = (l) => manager || l.who === LE_ME;
   // month grid or the week around the anchor
   const y = anchor.getFullYear(), mo = anchor.getMonth();
   let days = [];
   if (mode === 'month') {
-    const first = new Date(y, mo, 1), n = new Date(y, mo + 1, 0).getDate();
-    for (let k = 0; k < first.getDay(); k++) days.push(null);
+    const f = new Date(y, mo, 1), n = new Date(y, mo + 1, 0).getDate();
+    for (let k = 0; k < f.getDay(); k++) days.push(null);
     for (let d = 1; d <= n; d++) days.push(new Date(y, mo, d));
     while (days.length % 7) days.push(null);
   } else {
@@ -498,59 +523,213 @@ function CalendarView({ role, flash }) {
   const step = (dir) => setAnchor((a) => mode === 'month' ? new Date(a.getFullYear(), a.getMonth() + dir, 1) : new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * dir));
   const title = mode === 'month' ? anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : days[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' – ' + days[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const dimmed = (e) => hover && !(e.who === null || (e.who || []).includes(hover));
   const chip = (e) => {
-    const leaveCh = e.kind === 'leave';
-    const color = leaveCh ? 'var(--secondary-foreground)' : 'var(--accent-hover)', tint = leaveCh ? 'var(--secondary)' : 'var(--accent-subtle)';
-    const act = leaveCh ? (e.mine ? () => setDlg({ entry: e.l }) : null) : () => leOpenRequest(e.d.i.id);
-    const tip = leaveCh ? name(e.l.who) + ' · ' + LE_LEAVE_TYPES[e.l.type].label + ' · ' + leLeaveRange(e.l) + (e.l.note ? ' — ' + e.l.note : '') : e.d.i.title + ' · ' + e.d.owners.map(name).join(', ');
-    const st = { display: 'flex', alignItems: 'center', gap: 'var(--space-1-5)', width: '100%', padding: 'var(--space-1) var(--space-1-5)', borderRadius: 5, border: 0, background: tint,
-      fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-medium)', color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', fontFamily: 'inherit', cursor: act ? 'pointer' : 'default' };
-    const inner = <><Icon name={leaveCh ? 'calendar' : 'clock'} size={11} style={{ flex: 'none' }} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.label}</span></>;
-    return act ? <button key={e.key} title={tip} style={st} onClick={(ev) => { ev.stopPropagation(); act(); }} aria-label={tip + (leaveCh ? ' — change' : ' — open request')}>{inner}</button>
-      : <div key={e.key} title={tip} style={st}>{inner}</div>;
+    const away = e.kind !== 'due';
+    const act = e.kind === 'leave' ? (canEdit(e.l) ? () => setDlg({ entry: e.l }) : null) : e.kind === 'hol' ? (manager ? () => setDlg({ hol: e.h }) : null) : () => leOpenRequest(e.d.i.id);
+    const tip = e.kind === 'leave' ? name(e.l.who) + ' · ' + leEvLabel(e.l) + ' · ' + leLeaveRange(e.l) + (e.l.note && canEdit(e.l) ? ' — ' + e.l.note : '')
+      : e.kind === 'hol' ? e.h.name + ' · holiday · ' + (e.h.who === 'all' ? 'whole team' : e.h.who.map(first).join(', ')) : e.d.i.title + ' · ' + e.d.owners.map(name).join(', ');
+    const icon = e.kind === 'hol' ? 'flag' : e.kind === 'leave' ? (e.l.type === 'ooo' ? 'clock' : 'calendar') : 'file';
+    const cls = 'cal-chip cal-chip--' + (away ? 'away' : 'due') + (dimmed(e) ? ' is-dim' : '');
+    const inner = <><Icon name={icon} size={11} style={{ flex: 'none' }} /><span className="cal-chip__t">{e.label}</span></>;
+    return act ? <button key={e.key} title={tip} className={cls} onClick={(ev) => { ev.stopPropagation(); act(); }} aria-label={tip + (e.kind === 'due' ? ' — open request' : ' — change')}>{inner}</button>
+      : <div key={e.key} title={tip} className={cls}>{inner}</div>;
   };
   const max = mode === 'month' ? 3 : 12;
-  return (
-    <div className="card" style={{ overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)', flexWrap: 'wrap', padding: 'var(--space-4) var(--space-5)', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          <span aria-live="polite" style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)', color: 'var(--foreground)', letterSpacing: '-.02em', minWidth: 150 }}>{title}</span>
-          <div style={{ display: 'flex', gap: 'var(--space-0-5)' }}>
-            <button aria-label={'Previous ' + mode} title={'Previous ' + mode} className="btn btn-ghost btn-icon" onClick={() => step(-1)}><Icon name="chevron_left" size={16} /></button>
-            <button aria-label={'Next ' + mode} title={'Next ' + mode} className="btn btn-ghost btn-icon" onClick={() => step(1)}><Icon name="chevron_right" size={16} /></button>
-          </div>
-          <button className="btn btn-secondary" onClick={() => setAnchor(new Date())}><Icon name="calendar" size={15} />Today</button>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)' }}>
-          <span className="muted" style={{ fontSize: 'var(--text-sm)' }}>{mine ? 'Your leave and due dates' : 'Language team leave and due dates'}</span>
-          <SegControl size="sm" label="Calendar view" value={mode} onChange={setMode} options={[['month', 'Month'], ['week', 'Week']]} />
-          <button className="btn btn-secondary" onClick={() => setDlg({})}><Icon name="plus" size={15} />Add leave</button>
-        </div>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', borderBottom: '1px solid var(--border)' }}>
-        {CAL_DOWS.map((d, k) => <div key={d} style={{ padding: 'var(--space-2-5) var(--space-3)', fontSize: 'var(--text-xs)', fontWeight: 'var(--weight-semibold)', color: 'var(--muted-foreground)' }}>
-          {mode === 'week' ? d + ' ' + days[k].getDate() : d}</div>)}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)' }}>
-        {days.map((d, k) => {
-          const iso = d && calIso(d), isToday = iso === today, past = iso && iso < today;
-          const evs = d ? eventsOn(iso) : [];
-          return (
-            <div key={k} style={{ minHeight: mode === 'month' ? 112 : 320, padding: 'var(--space-2)', borderRight: k % 7 !== 6 ? '1px solid var(--border)' : 0,
-              borderBottom: k < days.length - 7 ? '1px solid var(--border)' : 0, background: !d ? 'var(--background)' : isToday ? 'var(--accent-subtle)' : '#fff', display: 'flex', flexDirection: 'column', gap: 'var(--space-1-5)' }}>
-              {d && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                {past ? <span style={{ fontSize: 'var(--text-xs)', color: 'var(--muted-foreground)', padding: 'var(--space-0-5) var(--space-1-5)' }}>{d.getDate()}</span>
-                  : <button className="btn btn-ghost" onClick={() => setDlg({ from: iso })} aria-label={'Add leave from ' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} title="Add leave from this day"
-                    style={{ height: 22, minWidth: 22, padding: '0 var(--space-1-5)', borderRadius: 11, fontSize: 'var(--text-xs)', fontWeight: isToday ? 700 : 550,
-                      background: isToday ? 'var(--primary)' : undefined, color: isToday ? '#fff' : 'var(--secondary-foreground)' }}>{d.getDate()}</button>}
-              </div>}
-              {evs.slice(0, max).map(chip)}
-              {evs.length > max && <span className="muted" style={{ fontSize: 'var(--text-xs)', paddingLeft: 'var(--space-1-5)' }} title={evs.slice(max).map((e) => e.label).join('\n')}>+{evs.length - max} more</span>}
-            </div>);
+  const addFor = manager ? (view === 'team' ? LE_ME : view) : LE_ME;
+
+  // ----- left panel -----
+  const others = LE_TEAM.filter((m) => m.id !== LE_ME);
+  const row = (id, label, sub, icon) => {
+    const on = view === id;
+    return <button key={id} className={'cal-person' + (on ? ' is-on' : '')} aria-pressed={on} onClick={() => setView(id)}
+      onMouseEnter={() => id !== 'team' && setHover(id)} onMouseLeave={() => setHover(null)} onFocus={() => id !== 'team' && setHover(id)} onBlur={() => setHover(null)}>
+      {icon ? <span className="cal-av cal-av--icon" aria-hidden="true"><Icon name={icon} size={15} /></span> : <CalAv id={id} />}
+      <span className="cal-person__txt"><span className="cal-person__n">{label}</span>{sub && <span className={'cal-person__s' + (sub.away ? ' is-away' : '')}>{sub.text}</span>}</span>
+    </button>;
+  };
+  // translator agenda: overdue, today, tomorrow, this week, later (next 60 days)
+  const agenda = () => {
+    const DD = 864e5, now = Date.now(), tIso = calIso(new Date()), tmIso = calIso(new Date(now + DD)), wkIso = calIso(new Date(now + 7 * DD)), endIso = calIso(new Date(now + 60 * DD));
+    const list = [];
+    due.forEach((d) => list.push({ k: 'd' + d.i.id, day: d.day, kind: 'due', d, t: d.i.title, s: 'Due' + (d.i.dueAt ? ' · ' + new Date(d.i.dueAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '') }));
+    shownLeave.forEach((l) => { if (l.to >= tIso) list.push({ k: l.id, day: l.from < tIso ? tIso : l.from, kind: 'leave', l, t: leEvLabel(l), s: leLeaveRange(l) }); });
+    shownHols.forEach((h) => { if (h.to >= tIso) list.push({ k: h.id, day: h.from < tIso ? tIso : h.from, kind: 'hol', h, t: h.name, s: 'Holiday · ' + calRange(h.from, h.to) }); });
+    const grp = (x) => x.day < tIso ? 'Overdue' : x.day === tIso ? 'Today' : x.day === tmIso ? 'Tomorrow' : x.day <= wkIso ? 'This week' : x.day <= endIso ? 'Later' : null;
+    const G = ['Overdue', 'Today', 'Tomorrow', 'This week', 'Later'];
+    const by = {}; list.filter((x) => grp(x)).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0).forEach((x) => { (by[grp(x)] = by[grp(x)] || []).push(x); });
+    if (!Object.keys(by).length) return <EmptyState size="sm" icon="calendar" title="Nothing coming up">Work due, leave and holidays will show here.</EmptyState>;
+    return G.filter((g) => by[g]).map((g) => (
+      <div key={g} className="cal-ag">
+        <div className={'cal-ag__h' + (g === 'Overdue' ? ' is-late' : '')}>{g}</div>
+        {by[g].map((x) => {
+          const open = x.kind === 'due' ? () => leOpenRequest(x.d.i.id) : x.kind === 'leave' ? () => setDlg({ entry: x.l }) : null;
+          const icon = x.kind === 'due' ? 'file' : x.kind === 'hol' ? 'flag' : x.l.type === 'ooo' ? 'clock' : 'calendar';
+          const inner = <><span className={'cal-ag__ic' + (x.kind === 'due' ? ' is-due' : '')}><Icon name={icon} size={13} /></span>
+            <span className="cal-ag__txt"><span className="cal-ag__t">{x.t}</span><span className="cal-ag__s">{g === 'Today' || g === 'Tomorrow' ? x.s : calIsoLabel(x.day) + ' · ' + x.s}</span></span></>;
+          return open ? <button key={x.k} className="cal-ag__row" onClick={open}>{inner}</button> : <div key={x.k} className="cal-ag__row">{inner}</div>;
         })}
+      </div>));
+  };
+
+  return (
+    <div className="cal-wrap">
+      <aside className="card cal-panel" aria-label={manager ? 'Whose calendar' : 'Coming up'}>
+        {manager ? <>
+          <div className="cal-panel__h">Calendars</div>
+          {row(LE_ME, 'My calendar', calStatus(LE_ME))}
+          {row('team', 'Whole team', { text: others.filter((m) => calStatus(m.id).away).length + ' away today' }, 'users')}
+          <div className="cal-panel__sub">Your team</div>
+          <div className="cal-panel__list">{others.map((m) => row(m.id, m.name, calStatus(m.id)))}</div>
+          <div className="cal-panel__hint muted">Hover a name to pick them out on the calendar.</div>
+        </> : <>
+          <div className="cal-panel__h">Coming up</div>
+          <div className="cal-panel__list">{agenda()}</div>
+        </>}
+      </aside>
+      <div className="card cal-main" style={{ overflow: 'hidden' }}>
+        <div className="cal-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+            <span aria-live="polite" className="cal-bar__t">{title}</span>
+            <div style={{ display: 'flex', gap: 'var(--space-0-5)' }}>
+              <button aria-label={'Previous ' + mode} title={'Previous ' + mode} className="btn btn-ghost btn-icon" onClick={() => step(-1)}><Icon name="chevron_left" size={16} /></button>
+              <button aria-label={'Next ' + mode} title={'Next ' + mode} className="btn btn-ghost btn-icon" onClick={() => step(1)}><Icon name="chevron_right" size={16} /></button>
+            </div>
+            <button className="btn btn-secondary" onClick={() => setAnchor(new Date())}>Today</button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2-5)' }}>
+            <span className="muted" style={{ fontSize: 'var(--text-sm)' }}>{!manager ? 'Your calendar' : view === 'team' ? 'Whole team' : view === LE_ME ? 'My calendar' : name(view)}</span>
+            <SegControl size="sm" overflow={false} label="Calendar view" value={mode} onChange={setMode} options={[['month', 'Month'], ['week', 'Week']]} />
+            <Menu label="Add to the calendar" width={250} align="end"
+              items={[{ icon: 'calendar', label: 'Leave', description: manager && addFor !== LE_ME ? 'For ' + first(addFor) : 'Annual, sick or training', onSelect: () => setDlg({ who: addFor, type: 'leave' }) },
+                { icon: 'clock', label: 'Out of office', description: 'All day or part of a day', onSelect: () => setDlg({ who: addFor, type: 'ooo' }) },
+                ...(manager ? [{ icon: 'flag', label: 'Holiday', description: 'For the whole team or chosen people', onSelect: () => setDlg({ hol: {} }) }] : [])]}
+              trigger={({ props }) => <button {...props} className="btn btn-primary"><Icon name="plus" size={15} />Add<Icon name="chevron_down" size={13} /></button>} />
+          </div>
+        </div>
+        <div className="cal-dows">{CAL_DOWS.map((d, k) => <div key={d}>{mode === 'week' ? d + ' ' + days[k].getDate() : d}</div>)}</div>
+        <div className="cal-grid">
+          {days.map((d, k) => {
+            const iso = d && calIso(d), isToday = iso === today, past = iso && iso < today;
+            const evs = d ? eventsOn(iso) : [];
+            return (
+              <div key={k} className={'cal-day' + (!d ? ' is-blank' : '') + (isToday ? ' is-today' : '')} style={{ minHeight: mode === 'month' ? 112 : 320 }}>
+                {d && <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  {past ? <span className="cal-day__n is-past">{d.getDate()}</span>
+                    : <button className={'btn btn-ghost cal-day__n' + (isToday ? ' is-today' : '')} onClick={() => setDlg({ from: iso, who: addFor, type: 'leave' })}
+                      aria-label={'Add to ' + d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} title="Add leave or out of office from this day">{d.getDate()}</button>}
+                </div>}
+                {evs.slice(0, max).map(chip)}
+                {evs.length > max && <span className="muted" style={{ fontSize: 'var(--text-xs)', paddingLeft: 'var(--space-1-5)' }} title={evs.slice(max).map((e) => e.label).join('\n')}>+{evs.length - max} more</span>}
+              </div>);
+          })}
+        </div>
       </div>
-      {dlg && <LeLeaveDialog entry={dlg.entry} initialFrom={dlg.from} onClose={() => setDlg(null)} flash={flash} />}
+      {dlg && (dlg.hol ? <CalHolidayDialog hol={dlg.hol.id ? dlg.hol : null} onClose={() => setDlg(null)} flash={flash} />
+        : <CalAwayDialog entry={dlg.entry} who={dlg.entry ? dlg.entry.who : dlg.who || LE_ME} type={dlg.entry ? (dlg.entry.type === 'ooo' ? 'ooo' : 'leave') : dlg.type || 'leave'}
+          from={dlg.from} manager={manager} onClose={() => setDlg(null)} flash={flash} />)}
     </div>);
+}
+
+// Leave or out of office for one person. Managers choose who; translators add for themselves.
+function CalAwayDialog({ entry, who: who0, type: type0, from: from0, manager, onClose, flash }) {
+  const today = leIso(Date.now());
+  const [who, setWho] = React.useState(who0);
+  const [kind, setKind] = React.useState(type0);                      // leave | ooo
+  const [ltype, setLtype] = React.useState(entry && entry.type !== 'ooo' ? entry.type : 'annual');
+  const [from, setFrom] = React.useState(entry ? entry.from : from0 || '');
+  const [to, setTo] = React.useState(entry ? entry.to : from0 || '');
+  const [allDay, setAllDay] = React.useState(entry ? entry.allDay !== false : true);
+  const [start, setStart] = React.useState(entry && entry.start || '13:00');
+  const [end, setEnd] = React.useState(entry && entry.end || '17:00');
+  const [note, setNote] = React.useState(entry ? entry.note || '' : '');
+  const [tried, setTried] = React.useState(false);
+  const part = kind === 'ooo' && !allDay;
+  const err = !from ? 'Choose the first day.' : (!part && !to) ? 'Choose the last day.' : (!part && to < from) ? 'The last day can’t be before the first.' : (part && end <= start) ? 'The end time must be after the start.' : null;
+  const lastDay = part ? from : to;
+  const clash = !err && leLeaveLoad().find((l) => l.who === who && (!entry || l.id !== entry.id) && l.from <= lastDay && l.to >= from && !(l.type === 'ooo' && l.allDay === false) && !part);
+  const nm = (id) => (LE_TEAM_BY_ID[id] || {}).name || id;
+  function save() {
+    setTried(true); if (err || clash) return;
+    const rec = { id: entry ? entry.id : 'lv-' + Date.now().toString(36), who, from, to: lastDay, type: kind === 'ooo' ? 'ooo' : ltype, note: note.trim(),
+      ...(kind === 'ooo' ? { allDay: !part, start: part ? start : undefined, end: part ? end : undefined } : {}) };
+    leLeaveSave(entry ? leLeaveLoad().map((l) => l.id === entry.id ? rec : l) : [...leLeaveLoad(), rec]);
+    flash && flash((entry ? 'Updated' : 'Added') + ' · ' + (who === LE_ME ? '' : nm(who) + ' · ') + leEvLabel(rec) + ' · ' + leLeaveRange(rec)); onClose();
+  }
+  function remove() { leLeaveSave(leLeaveLoad().filter((l) => l.id !== entry.id)); flash && flash('Removed · ' + leEvLabel(entry) + ' · ' + leLeaveRange(entry)); onClose(); }
+  return (
+    <Dialog onClose={onClose} size="sm" labelledBy="cal-aw">
+      <div className="dlg-head"><div><div id="cal-aw" className="dlg-title">{entry ? 'Change ' + (kind === 'ooo' ? 'out of office' : 'leave') : kind === 'ooo' ? 'Add out of office' : 'Add leave'}</div>
+        <div className="muted" style={{ fontSize: 'var(--text-sm)' }}>{who === LE_ME ? 'Your team sees it on the calendar straight away.' : 'For ' + nm(who) + '. They and the team see it straight away.'}</div></div>
+        <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon name="x" size={17} /></button></div>
+      <div style={{ padding: 'var(--space-4) var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        {manager && !entry && <div><label className="field-label" htmlFor="cal-who">For</label>
+          <ListSelect id="cal-who" value={who} label="For" onChange={setWho} options={LE_TEAM.map((m) => ({ value: m.id, label: m.id === LE_ME ? m.name + ' (you)' : m.name }))} /></div>}
+        {!entry && <SegControl label="What" value={kind} onChange={setKind} options={[['leave', 'Leave', 'calendar'], ['ooo', 'Out of office', 'clock']]} />}
+        {kind === 'leave' && <div><div id="cal-lt" className="field-label">Type</div>
+          <RadioCards labelledBy="cal-lt" value={ltype} onChange={setLtype} columns={3} options={Object.entries(LE_LEAVE_TYPES).map(([k, v]) => ({ value: k, label: v.label }))} /></div>}
+        {kind === 'ooo' && <label className="tb-check"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />All day</label>}
+        <div style={{ display: 'grid', gridTemplateColumns: part ? '1fr' : '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div><label htmlFor="cal-from" className="field-label">{part ? 'Day' : 'First day'}</label>
+            <DatePicker id="cal-from" value={from} min={entry ? undefined : today} invalid={tried && !from} onChange={(v) => { setFrom(v); if (!to || to < v) setTo(v); }} /></div>
+          {!part ? <div><label htmlFor="cal-to" className="field-label">Last day</label>
+            <DatePicker id="cal-to" value={to} min={from || today} invalid={tried && (!to || to < from)} onChange={setTo} /></div>
+            : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-2)' }}>
+              <div><label htmlFor="cal-s" className="field-label">From</label><input id="cal-s" type="time" className="tr-input" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+              <div><label htmlFor="cal-e" className="field-label">To</label><input id="cal-e" type="time" className="tr-input" value={end} onChange={(e) => setEnd(e.target.value)} /></div></div>}
+        </div>
+        {tried && err && <div role="alert" className="cal-err">{err}</div>}
+        {clash && <div role="alert" className="cal-err">{who === LE_ME ? 'You' : nm(who)} already {who === LE_ME ? 'have' : 'has'} time off on {leLeaveRange(clash)}. Change that one instead.</div>}
+        <div><label htmlFor="cal-note" className="field-label">Note <span className="muted" style={{ fontWeight: 'var(--weight-regular)' }}>(optional · only {who === LE_ME ? 'you' : 'they'} and managers see it)</span></label>
+          <input id="cal-note" className="tr-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === 'ooo' ? 'e.g. Dentist' : 'e.g. Back on email in the afternoons'} /></div>
+      </div>
+      <div className="dlg-foot">
+        {entry && <button className="btn btn-ghost" style={{ marginRight: 'auto', color: 'var(--destructive-hover)' }} onClick={remove}>Remove</button>}
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={save}>{entry ? 'Save' : 'Add'}</button>
+      </div>
+    </Dialog>);
+}
+
+// Holidays (managers only): a name, the days, and who it applies to.
+function CalHolidayDialog({ hol, onClose, flash }) {
+  const today = leIso(Date.now());
+  const [nm, setNm] = React.useState(hol ? hol.name : '');
+  const [from, setFrom] = React.useState(hol ? hol.from : '');
+  const [to, setTo] = React.useState(hol ? hol.to : '');
+  const [all, setAll] = React.useState(hol ? hol.who === 'all' : true);
+  const [who, setWho] = React.useState(hol && hol.who !== 'all' ? hol.who : []);
+  const [tried, setTried] = React.useState(false);
+  const err = !nm.trim() ? 'Name the holiday.' : !from ? 'Choose the first day.' : !to || to < from ? 'Choose a last day on or after the first.' : (!all && !who.length) ? 'Choose who it applies to.' : null;
+  function save() { setTried(true); if (err) return;
+    const rec = { id: hol ? hol.id : 'hol-' + Date.now().toString(36), name: nm.trim(), from, to, who: all ? 'all' : who };
+    leHolSave(hol ? leHolLoad().map((h) => h.id === hol.id ? rec : h) : [...leHolLoad(), rec]);
+    flash && flash((hol ? 'Holiday updated' : 'Holiday added') + ' · ' + rec.name + ' · ' + calRange(from, to)); onClose(); }
+  function remove() { leHolSave(leHolLoad().filter((h) => h.id !== hol.id)); flash && flash('Holiday removed · ' + hol.name); onClose(); }
+  return (
+    <Dialog onClose={onClose} size="sm" labelledBy="cal-hol">
+      <div className="dlg-head"><div><div id="cal-hol" className="dlg-title">{hol ? 'Change holiday' : 'Add a holiday'}</div>
+        <div className="muted" style={{ fontSize: 'var(--text-sm)' }}>People it applies to show as away and aren’t offered work those days.</div></div>
+        <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon name="x" size={17} /></button></div>
+      <div style={{ padding: 'var(--space-4) var(--space-5)', display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        <div><label htmlFor="cal-hn" className="field-label">Name</label><input id="cal-hn" className="tr-input" autoFocus value={nm} onChange={(e) => setNm(e.target.value)} placeholder="e.g. Eid al-Fitr" /></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+          <div><label htmlFor="cal-hf" className="field-label">First day</label><DatePicker id="cal-hf" value={from} min={hol ? undefined : today} invalid={tried && !from} onChange={(v) => { setFrom(v); if (!to || to < v) setTo(v); }} /></div>
+          <div><label htmlFor="cal-ht" className="field-label">Last day</label><DatePicker id="cal-ht" value={to} min={from || today} invalid={tried && (!to || to < from)} onChange={setTo} /></div>
+        </div>
+        <div><div className="field-label" id="cal-hw">Applies to</div>
+          <SegControl labelledBy="cal-hw" label="Applies to" value={all ? 'all' : 'some'} onChange={(v) => setAll(v === 'all')} options={[['all', 'Whole team'], ['some', 'Chosen people']]} />
+          {!all && <div className="cal-hpick">{LE_TEAM.map((m) => <label key={m.id} className="tb-check"><input type="checkbox" checked={who.includes(m.id)}
+            onChange={(e) => setWho((w) => e.target.checked ? [...w, m.id] : w.filter((x) => x !== m.id))} /><CalAv id={m.id} size={22} />{m.name}</label>)}</div>}
+        </div>
+        {tried && err && <div role="alert" className="cal-err">{err}</div>}
+      </div>
+      <div className="dlg-foot">
+        {hol && <button className="btn btn-ghost" style={{ marginRight: 'auto', color: 'var(--destructive-hover)' }} onClick={remove}>Remove</button>}
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={save}>{hol ? 'Save' : 'Add holiday'}</button>
+      </div>
+    </Dialog>);
 }
 
 Object.assign(window, { TasksPage, Kanban, WFCard, CalendarView, WF, WF_TASKS });

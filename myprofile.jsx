@@ -19,14 +19,13 @@ const PROFILE_SECTIONS = [
   {id:'archive', label:'Archive', icon:'archive'},
   {id:'requests', label:'Requests', icon:'inbox'},
   {id:'notifications', label:'Notifications', icon:'bell'},
-  {id:'account', label:'Account', icon:'user'},
 ];
 // a profile section: a card with an h2 the left menu can jump to
 // bare: the child card brings its own h2 (Requests)
 function ProfileSection({s, sub, action, children, bare}){
-  if(bare) return <section id={'pf-'+s.id} aria-label={s.label} style={{scrollMarginTop:'calc(var(--header-h, 64px) + 20px)'}}>{children}</section>;
+  if(bare) return <section id={'pf-'+s.id} aria-label={s.label} style={{scrollMarginTop:'var(--anchor-top)'}}>{children}</section>;
   return (
-    <section id={'pf-'+s.id} aria-labelledby={'pf-h-'+s.id} style={{scrollMarginTop:'calc(var(--header-h, 64px) + 20px)'}}>
+    <section id={'pf-'+s.id} aria-labelledby={'pf-h-'+s.id} style={{scrollMarginTop:'var(--anchor-top)'}}>
       <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',gap:'var(--space-3)',marginBottom:'var(--space-3)'}}>
         <div><h2 id={'pf-h-'+s.id} tabIndex={-1} className="card-title" style={{margin:0,outline:'none'}}>{s.label}</h2>
           {sub && <div className="muted" style={{fontSize:'var(--text-sm)',marginTop:'var(--space-0-5)'}}>{sub}</div>}</div>
@@ -46,6 +45,9 @@ function MyProfile({setPage, openTask, openDevice, flash, role='investigator'}){
   const openReqs = myReqs.filter(r=>!['Completed','Approved','Rejected'].includes(r.status)).length;
   const pf = PORTFOLIO[role] || PORTFOLIO.investigator;
   const roleLabel = ((typeof DASH_ROLES!=='undefined' ? DASH_ROLES : []).find(r=>r.id===role) || {label:'Investigator'}).label;
+  const langRole = role==='translator' || role==='tmanager';
+  const [prof,setProf] = React.useState(()=>myProfLoad(p));
+  const [editing,setEditing] = React.useState(false);
   const S = PROFILE_SECTIONS.reduce((o,x)=>(o[x.id]=x,o),{});
   // left menu follows the scroll (same pattern as Preferences)
   const [active,setActive] = React.useState('overview');
@@ -67,52 +69,20 @@ function MyProfile({setPage, openTask, openDevice, flash, role='investigator'}){
   function go(id){
     setActive(id); clicking.current = Date.now()+900;
     const el = document.getElementById('pf-'+id);
-    el && el.scrollIntoView({behavior:'smooth', block:'start'});
+    scrollToAnchor(el);
     const h = el && el.querySelector('h2'); h && h.focus({preventScroll:true});
   }
 
   return (
     <div className="rise">
-      {/* header band */}
-      <div style={{borderBottom:'1px solid var(--border)',background:'rgba(255,255,255,.65)',backdropFilter:'blur(4px)'}}>
-        <div className="page" style={{paddingTop:'var(--space-4)',paddingBottom:'var(--space-5)'}}>
-          <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',fontSize:'var(--text-sm)',color:'var(--muted-foreground)',fontWeight:'var(--weight-medium)',marginBottom:'var(--space-4)'}}>
-            <span style={{cursor:'pointer'}} onClick={()=>setPage('dashboard')}>Home</span>
-            <Icon name="chevron_right" size={13} style={{opacity:.6}}/>
-            <span style={{color:'var(--secondary-foreground)'}}>My profile</span>
-          </div>
-          <div style={{display:'flex',alignItems:'flex-end',justifyContent:'space-between',gap:'var(--space-5)',flexWrap:'wrap'}}>
-            <div style={{display:'flex',alignItems:'center',gap:'var(--space-5)',minWidth:0}}>
-              <span style={{position:'relative',flex:'none'}}>
-                <Avatar id={ME} size={72} ring={false}/>
-                <span title={ps.label} style={{position:'absolute',right:1,bottom:1,width:17,height:17,borderRadius:'50%',background:ps.color,boxShadow:'0 0 0 3.5px #fff'}}></span>
-              </span>
-              <div style={{minWidth:0}}>
-                <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',flexWrap:'wrap'}}>
-                  <h1 style={{fontSize:'var(--text-xl)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.03em',margin:0,color:'var(--foreground)'}}>{p.name}</h1>
-                  <span className="attr">You</span>
-                </div>
-                <div style={{fontSize:'var(--text-base)',color:'var(--secondary-foreground)',fontWeight:'var(--weight-medium)',marginTop:'var(--space-1-5)'}}>{p.role} · {p.dept}</div>
-                <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',marginTop:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--muted-foreground)',flexWrap:'wrap'}}>
-                  <span style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)'}}><Icon name="pin_loc" size={13}/>{p.location}</span>
-                  <span style={{width:3,height:3,borderRadius:'50%',background:'var(--ink-4)'}}></span>
-                  <span style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)'}}><Icon name="clock" size={13}/>{p.tz}</span>
-                  <span style={{width:3,height:3,borderRadius:'50%',background:'var(--ink-4)'}}></span>
-                  <span>Member since {p.joined}</span>
-                </div>
-              </div>
-            </div>
-            <div style={{display:'flex',gap:'var(--space-2-5)',flexWrap:'wrap'}}>
-              <button className="btn btn-primary" onClick={()=>flash&&flash('Editing profile…')}><Icon name="pen" size={15}/>Edit profile</button>
-              <button className="btn btn-secondary" onClick={()=>setPage('preferences')}><Icon name="settings" size={15}/>Preferences</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
+      {/* D-163: the standard page header, like every other page */}
+      <PageHeader title="My profile" setPage={setPage}
+        action={<div style={{display:'flex',gap:'var(--space-2-5)'}}>
+          <button className="btn btn-secondary" onClick={()=>setPage('preferences')}><Icon name="settings" size={15}/>Preferences</button>
+          <button className="btn btn-primary" onClick={()=>setEditing(true)}><Icon name="pen" size={15}/>Edit profile</button></div>}/>
       {/* body: left section menu + sections (D-035) */}
       <div className="page" style={{paddingTop:'var(--space-6)',display:'grid',gridTemplateColumns:'200px minmax(0,1fr)',gap:'var(--space-8)',alignItems:'start'}}>
-        <nav aria-label="Profile sections" style={{position:'sticky',top:'calc(var(--header-h, 64px) + 20px)'}}>
+        <nav aria-label="Profile sections" style={{position:'sticky',top:'var(--anchor-top)'}}>
           <ul style={{listStyle:'none',margin:0,padding:0,display:'flex',flexDirection:'column',gap:'var(--space-0-5)'}}>
             {PROFILE_SECTIONS.map(x=>{ const on = active===x.id; return (
               <li key={x.id}><a href={'#pf-'+x.id} aria-current={on?'true':undefined} className={'pref-nav'+(on?' pref-nav--on':'')} onClick={e=>{ e.preventDefault(); go(x.id); }}>
@@ -123,6 +93,30 @@ function MyProfile({setPage, openTask, openDevice, flash, role='investigator'}){
         </nav>
 
         <div style={{display:'flex',flexDirection:'column',gap:'var(--space-8)',minWidth:0,paddingBottom:'30vh'}}>
+          {/* D-163: who you are: identity, contact and where you sit (was the header band + the Account section) */}
+          <div className="card mp-card">
+            <span style={{position:'relative',flex:'none'}}>
+              <Avatar id={ME} size={72} ring={false}/>
+              <span title={ps.label} className="mp-card__dot" style={{background:ps.color}}></span>
+            </span>
+            <div className="mp-card__who">
+              <div style={{display:'flex',alignItems:'center',gap:'var(--space-2-5)',flexWrap:'wrap'}}>
+                <span className="mp-card__name">{prof.name}</span><span className="attr">You</span>
+              </div>
+              <div className="mp-card__role">{p.role} · {p.dept}{p.mgr && PEOPLE[p.mgr] ? ' · reports to '+PEOPLE[p.mgr].name : ''}</div>
+              <div className="mp-card__meta">
+                <span><Icon name="pin_loc" size={13}/>{prof.location}</span>
+                <span><Icon name="clock" size={13}/>{prof.tz}</span>
+                <span><Icon name="calendar" size={13}/>Member since {p.joined}</span>
+              </div>
+              {langRole && prof.langs && prof.langs.length>0 && <div className="mp-card__meta"><span><Icon name="globe" size={13}/>{prof.langs.map(l=>l.lang+' ('+l.level.toLowerCase()+')').join(' · ')}</span></div>}
+            </div>
+            <div className="mp-card__contact">
+              <MyInfoRow icon="mail"  label="Email" value={p.email} copyable flash={flash}/>
+              <MyInfoRow icon="phone" label="Phone" value={prof.phone} copyable flash={flash}/>
+            </div>
+          </div>
+
           {/* OVERVIEW */}
           <ProfileSection s={S.overview} sub={'Your output and quality as '+roleLabel+' · last 90 days'}>
             <div style={{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:'var(--space-3)'}}>
@@ -175,39 +169,82 @@ function MyProfile({setPage, openTask, openDevice, flash, role='investigator'}){
             <div className="card card-pad"><PfNotifications/></div>
           </ProfileSection>
 
-          {/* ACCOUNT */}
-          <ProfileSection s={S.account} sub="Contact details, preferences and security">
-            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:'var(--space-3)',alignItems:'start'}}>
-              <div className="card card-pad">
-                <div className="eyebrow" style={{marginBottom:'var(--space-1-5)'}}>Account</div>
-                <MyInfoRow icon="mail"    label="Email"      value={p.email} copyable flash={flash}/>
-                <MyInfoRow icon="phone"   label="Phone"      value={p.phone} copyable flash={flash}/>
-                <MyInfoRow icon="user"    label="Role"       value={p.role}/>
-                <MyInfoRow icon="users"   label="Department" value={p.dept}/>
-                <MyInfoRow icon="calendar" label="Joined"    value={p.joined}/>
-                <MyInfoRow icon="shield"  label="Reports to" value={p.mgr?PEOPLE[p.mgr].name:'—'}/>
-              </div>
-              <div className="card card-pad">
-                <div className="eyebrow" style={{marginBottom:'var(--space-1-5)'}}>Preferences</div>
-                <MyInfoRow icon="bell"    label="Notifications" value="Email + in‑app"/>
-                <MyInfoRow icon="clock"   label="Timezone"      value={p.tz}/>
-                <MyInfoRow icon="globe"   label="Language"      value="English (US)"/>
-                <button className="btn btn-secondary" style={{width:'100%',marginTop:'var(--space-3)'}} onClick={()=>setPage('preferences')}><Icon name="settings" size={15}/>All preferences</button>
-              </div>
-              <div className="card card-pad">
-                <div className="eyebrow" style={{marginBottom:'var(--space-3)'}}>Security</div>
-                <div style={{display:'flex',alignItems:'center',gap:'var(--space-3)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>
-                  <Icon name="shield_check" size={16} style={{color:'var(--success-foreground)',flex:'none'}}/>
-                  <span>Two‑factor authentication is <b style={{color:'var(--foreground)'}}>on</b></span>
-                </div>
-                <button className="btn btn-secondary" style={{width:'100%',marginTop:'var(--space-3)',color:'var(--destructive)'}} onClick={()=>flash&&flash('Signed out of other sessions')}><Icon name="external" size={15}/>Sign out of other sessions</button>
-              </div>
-            </div>
-          </ProfileSection>
         </div>
       </div>
+      {editing && <MyProfileEdit p={p} prof={prof} langRole={langRole} onClose={()=>setEditing(false)}
+        onSave={v=>{ setProf(v); myProfSave(v); setEditing(false); flash && flash('Profile updated'); }}/>}
     </div>
   );
+}
+
+// D-163: what you can change about yourself; job title, department, manager and email come from the directory
+const MP_KEY = 'imin_myprofile_v1';
+function myProfLoad(p){ let v = {}; try{ v = JSON.parse(localStorage.getItem(MP_KEY)||'{}'); }catch(e){}
+  return {name:p.name, phone:p.phone, location:p.location, tz:p.tz, photo:false,
+    langs:[{lang:'English', level:'Native'}, {lang:'Spanish', level:'Fluent'}, {lang:'Portuguese', level:'Working'}], ...v}; }
+function myProfSave(v){ try{ localStorage.setItem(MP_KEY, JSON.stringify(v)); }catch(e){} }
+const MP_TZ = ['PT · UTC−7','MT · UTC−6','CT · UTC−5','ET · UTC−4','GMT · UTC+0','CET · UTC+1','EET · UTC+2','GST · UTC+4','IST · UTC+5:30','SGT · UTC+8','JST · UTC+9'];
+const MP_LEVELS = ['Native','Fluent','Working'];
+const MP_LANGS = ['Arabic','Chinese (Mandarin)','English','French','German','Japanese','Korean','Portuguese','Russian','Spanish','Turkish','Ukrainian'];
+function MyProfileEdit({p, prof, langRole, onClose, onSave}){
+  const [v,setV] = React.useState(prof);
+  const [tried,setTried] = React.useState(false);
+  const set = o=>setV(x=>({...x, ...o}));
+  const err = !v.name.trim() ? 'Enter your name.' : null;
+  const locked = (label, value)=>(
+    <div><div className="field-label">{label}</div>
+      <div className="mp-locked"><span>{value||'—'}</span><Icon name="lock" size={13}/></div></div>);
+  const free = MP_LANGS.filter(l=>!v.langs.some(x=>x.lang===l));
+  return (
+    <Dialog onClose={onClose} size="md" labelledBy="mp-ed" dirty={JSON.stringify(v)!==JSON.stringify(prof)}>
+      <div className="dlg-head"><div><div id="mp-ed" className="dlg-title">Edit profile</div>
+        <div className="muted" style={{fontSize:'var(--text-sm)'}}>Your team sees these details on your profile and beside your work.</div></div>
+        <button className="btn btn-ghost btn-icon" aria-label="Close" onClick={onClose}><Icon name="x" size={17}/></button></div>
+      <div className="mp-form">
+        <div className="mp-photo">
+          <Avatar id={p.id} size={64} ring={false}/>
+          <div style={{display:'flex',gap:'var(--space-2)'}}>
+            <button className="btn btn-secondary" onClick={()=>set({photo:true})}><Icon name="upload" size={14}/>Upload photo</button>
+            {v.photo && <button className="btn btn-ghost" onClick={()=>set({photo:false})}>Remove</button>}
+          </div>
+          <span className="muted" style={{fontSize:'var(--text-xs)'}}>JPG or PNG, square, at least 256px.</span>
+        </div>
+        <div className="mp-grid">
+          <div><label htmlFor="mp-n" className="field-label">Name</label>
+            <input id="mp-n" className="tr-input" value={v.name} onChange={e=>set({name:e.target.value})} aria-invalid={tried && !v.name.trim()}/>
+            {tried && err && <div role="alert" className="cal-err" style={{marginTop:'var(--space-1)'}}>{err}</div>}</div>
+          <div><label htmlFor="mp-ph" className="field-label">Phone</label>
+            <input id="mp-ph" className="tr-input" type="tel" value={v.phone} onChange={e=>set({phone:e.target.value})}/></div>
+          <div><label htmlFor="mp-loc" className="field-label">Location</label>
+            <input id="mp-loc" className="tr-input" value={v.location} onChange={e=>set({location:e.target.value})} placeholder="City, region"/></div>
+          <div><label htmlFor="mp-tz" className="field-label">Time zone</label>
+            <ListSelect id="mp-tz" value={v.tz} label="Time zone" onChange={x=>set({tz:x})} options={MP_TZ.map(t=>({value:t, label:t}))}/></div>
+        </div>
+        {langRole && <div className="mp-langs">
+          <div className="field-label">Languages <span className="muted" style={{fontWeight:'var(--weight-regular)'}}>(the work you’re offered uses these)</span></div>
+          {v.langs.map((l,i)=>(
+            <div key={l.lang} className="mp-lang">
+              <span className="mp-lang__n">{l.lang}</span>
+              <SegControl size="sm" label={'Level for '+l.lang} value={l.level} onChange={lv=>set({langs:v.langs.map((x,k)=>k===i?{...x, level:lv}:x)})} options={MP_LEVELS.map(x=>[x,x])}/>
+              <button className="btn btn-ghost btn-icon btn-sm" aria-label={'Remove '+l.lang} onClick={()=>set({langs:v.langs.filter((_,k)=>k!==i)})}><Icon name="x" size={14}/></button>
+            </div>))}
+          {free.length>0 && <ListSelect value="" label="Add a language" onChange={x=>x && set({langs:[...v.langs, {lang:x, level:'Working'}]})}
+            options={[{value:'', label:'Add a language…'}, ...free.map(l=>({value:l, label:l}))]} minWidth={220}/>}
+        </div>}
+        <div className="mp-org">
+          <div className="mp-org__h"><Icon name="lock" size={13}/>Managed by your organization</div>
+          <div className="mp-grid">
+            {locked('Job title', p.role)}{locked('Department', p.dept)}
+            {locked('Email', p.email)}{locked('Reports to', p.mgr && PEOPLE[p.mgr] ? PEOPLE[p.mgr].name : 'No one')}
+          </div>
+          <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-2)'}}>To change these, contact your administrator.</div>
+        </div>
+      </div>
+      <div className="dlg-foot">
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={()=>{ setTried(true); if(!err) onSave(v); }}>Save</button>
+      </div>
+    </Dialog>);
 }
 
 Object.assign(window, { MyProfile });

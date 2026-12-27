@@ -172,6 +172,20 @@ const LE_TEAM_BY_ID = Object.fromEntries(LE_TEAM.map(m=>[m.id,m]));
 // {id, who, from:'yyyy-mm-dd', to:'yyyy-mm-dd', type, note}. m.leave reads it: "Back Tue, Dec 15" while away today.
 const LE_LEAVE_KEY = 'imin_le_leave_v1';
 const LE_LEAVE_TYPES = {annual:{label:'Annual leave'}, sick:{label:'Sick leave'}, training:{label:'Training'}};
+// D-160: out of office (all day, or part of a day with times) lives in the same store as leave: {type:'ooo', allDay, start, end}.
+// Holidays are set by managers for a whole team or chosen people: {id, name, from, to, who:'all'|[ids]}.
+const LE_OOO = {label:'Out of office'};
+const leEvLabel = l=>l.type==='ooo' ? LE_OOO.label+(l.allDay===false && l.start ? ' · '+leTime(l.start)+'–'+leTime(l.end) : '') : (LE_LEAVE_TYPES[l.type]||LE_OOO).label;
+function leTime(hm){ const [h,m] = (hm||'0:0').split(':').map(Number); const d = new Date(2000,0,1,h,m); return d.toLocaleTimeString('en-US',{hour:'numeric', minute: m?'2-digit':undefined}); }
+const LE_HOL_KEY = 'imin_le_holidays_v1';
+function leHolSeed(){ const n=Date.now(), DD=864e5; return [
+  {id:'hol-seed-1', name:'Christmas Day', from:leIso(n+4*DD), to:leIso(n+4*DD), who:'all'},
+  {id:'hol-seed-2', name:'Eid al-Fitr', from:leIso(n+12*DD), to:leIso(n+13*DD), who:['amira','yusuf']}]; }
+let leHolCache = null;
+function leHolLoad(){ if(leHolCache) return leHolCache; try{ const v=JSON.parse(localStorage.getItem(LE_HOL_KEY)||'null'); leHolCache = Array.isArray(v) ? v : leHolSeed(); }catch(e){ leHolCache = leHolSeed(); } return leHolCache; }
+function leHolSave(list){ leHolCache = list; try{ localStorage.setItem(LE_HOL_KEY, JSON.stringify(list)); }catch(e){}
+  try{ window.dispatchEvent(new CustomEvent('leleave:change')); window.dispatchEvent(new CustomEvent('le2:change')); }catch(e){} }
+const leHolFor = (h, id)=>h.who==='all' || (Array.isArray(h.who) && h.who.includes(id));
 const leIso = t=>{ const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const leIsoTime = iso=>new Date(iso+'T00:00').getTime();
 const leIsoLabel = iso=>new Date(iso+'T00:00').toLocaleDateString('en-US',{weekday:'short', month:'short', day:'numeric'});
@@ -186,7 +200,9 @@ if(typeof window!=='undefined' && window.addEventListener) window.addEventListen
 function useLeLeave(){ const [v,setV] = React.useState(leLeaveLoad);
   React.useEffect(()=>{ const h=()=>setV(leLeaveLoad()); window.addEventListener('leleave:change',h); return ()=>window.removeEventListener('leleave:change',h); },[]); return v; }
 // leave that covers today, or the next one coming up, for a person
-function leLeaveNow(id){ const t=leIso(Date.now()); return leLeaveLoad().find(l=>l.who===id && l.from<=t && l.to>=t) || null; }
+function leLeaveNow(id){ const t=leIso(Date.now());
+  return leLeaveLoad().find(l=>l.who===id && l.from<=t && l.to>=t && !(l.type==='ooo' && l.allDay===false))
+    || (leHolLoad ? leHolLoad().find(h=>leHolFor(h,id) && h.from<=t && h.to>=t) : null) || null; }
 function leLeaveBetween(id, fromT, toT){ const a=leIso(fromT), b=leIso(toT); return leLeaveLoad().filter(l=>l.who===id && l.from<=b && l.to>=a).sort((x,y)=>x.from<y.from?-1:1)[0] || null; }
 const leLeaveRange = l=> l.from===l.to ? leIsoLabel(l.from) : leIsoLabel(l.from)+' – '+leIsoLabel(l.to);
 LE_TEAM.forEach(m=>Object.defineProperty(m, 'leave', {configurable:true, get(){ const l=leLeaveNow(m.id); return l ? 'Back '+leIsoLabel(leIso(leIsoTime(l.to)+864e5)) : null; }}));
@@ -667,12 +683,10 @@ function LeLeaveDialog({entry, initialFrom, who=LE_ME, onClose, flash}){
         <div><label htmlFor="lv-note" className="field-label">Note <span className="muted" style={{fontWeight:'var(--weight-regular)'}}>(optional)</span></label>
           <input id="lv-note" className="tr-input" value={note} onChange={e=>setNote(e.target.value)} placeholder="e.g. Back on email in the afternoons"/></div>
         {due && due.length>0 && (
-          <div className="tr-hint" role="note" style={{background:'var(--warning-subtle)',borderColor:'color-mix(in srgb, var(--warning-foreground) 25%, transparent)'}}>
-            <Icon name="alert" size={16} style={{color:'var(--warning-foreground)',flex:'none',marginTop:1}}/>
-            <div><div style={{fontWeight:'var(--weight-semibold)',marginBottom:'var(--space-1)'}}>{due.length} {due.length===1?'task is':'tasks are'} due while you’re away</div>
-              {due.map(({i,t})=><div key={i.id+t.n} style={{fontSize:'var(--text-sm)'}}>{i.title}{i.tasks.length>1?' · Task '+t.n:''} <span className="muted">· {LE_DATE(i.dueAt)}</span></div>)}
-              <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1-5)'}}>Your translation manager will see these under Need attention.</div></div>
-          </div>)}
+          <Callout tone="warning" title={due.length+' '+(due.length===1?'task is':'tasks are')+' due while you’re away'}>
+            {due.map(({i,t})=><div key={i.id+t.n}>{i.title}{i.tasks.length>1?' · Task '+t.n:''} <span className="muted">· {LE_DATE(i.dueAt)}</span></div>)}
+            <div className="muted" style={{fontSize:'var(--text-xs)',marginTop:'var(--space-1-5)'}}>Your translation manager will see these under Need attention.</div>
+          </Callout>)}
       </div>
       <div className="dlg-foot">
         {entry && <button className="btn btn-danger" style={{marginRight:'auto'}} onClick={remove}><Icon name="trash" size={15}/>Remove leave</button>}
@@ -1078,7 +1092,7 @@ function LeQueue({items, role, onOpen, seenAt, markSeen, flash}){
 
       <Queue label="Language requests" rows={rows} rowKey={r=>r.id} actionsWidth="230px" defaultSort={{key:'due', dir:1}}
         columns={[
-          {key:'file', label:'File', w:'minmax(0,2.4fr)', value:r=>r.title},
+          {key:'file', label:'File', w:'minmax(0,3.2fr)', value:r=>r.title},
           {key:'lang', label:'Language', w:'minmax(0,1fr)', hide:760, value:r=>leLangPair(r)},
           {key:'pri', label:'Priority', w:'92px', value:r=>LE_PRI_ORDER[r.priority]},
           {key:'due', label:'Due', w:'108px', value:r=>r.stage==='complete' ? Math.max(0,...r.tasks.map(t=>t.completedAt||0)) : r.dueAt},

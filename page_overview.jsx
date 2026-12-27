@@ -227,7 +227,7 @@ function PageOverview({page}){
   React.useEffect(()=>{ let seen = {}; try{ seen = JSON.parse(localStorage.getItem(PO_SEEN_KEY)||'{}'); }catch(e){}
     const id = key || page; if(seen[id]) { setNudge(false); return; }
     let onb = {}; try{ onb = JSON.parse(localStorage.getItem('mcaap.onboarding.v1')||'{}'); }catch(e){}
-    if(!onb.seenWelcome && !onb.neverShow) return;
+    if(typeof labActive==='function' && labActive('welcome_modal') && !onb.seenWelcome && !onb.neverShow) return;   // wait for the welcome only when it's on (D-162)
     const t = setTimeout(()=>{ seen[id] = 1; try{ localStorage.setItem(PO_SEEN_KEY, JSON.stringify(seen)); }catch(e){} setNudge(true); }, 1200);
     const t2 = setTimeout(()=>setNudge(false), 11000);
     return ()=>{ clearTimeout(t); clearTimeout(t2); }; },[page, key]);

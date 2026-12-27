@@ -51,8 +51,21 @@ function useDocFile(path){
     return ()=>{ live=false; }; },[path]);
   return st;
 }
+// D-165: DESIGN_SYSTEM.md is an index; the reader loads every file it links (CLAUDE.md, then design-system/…) in order, as one document
+function useDocBundle(indexPath){
+  const [st,setSt] = React.useState({phase:'loading', text:''});
+  React.useEffect(()=>{ let live=true;
+    const get = p=>fetch(p, {cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error(p+' '+r.status); return r.text(); });
+    get(indexPath).then(idx=>{
+      const paths = [...idx.matchAll(/\]\(((?:design-system\/)?[\w./-]+\.md)\)/g)].map(m=>m[1]);
+      return Promise.all(paths.map(get)); })
+      .then(parts=>live && setSt({phase:'ready', text:parts.join('\n\n')}))
+      .catch(()=>live && setSt({phase:'error', text:''}));
+    return ()=>{ live=false; }; },[indexPath]);
+  return st;
+}
 function DsRules(){
-  const f = useDocFile('DESIGN_SYSTEM.md');
+  const f = useDocBundle('DESIGN_SYSTEM.md');
   const [q,setQ] = React.useState('');
   const body = React.useRef(null);
   const doc = React.useMemo(()=>dsMarkdown(f.text),[f.text]);
@@ -62,7 +75,7 @@ function DsRules(){
     const el=[...body.current.querySelectorAll('h1,h2,h3,h4,p,li,td,blockquote')].find(n=>n.textContent.toLowerCase().includes(w));
     if(el){ el.scrollIntoView({block:'start', behavior:'smooth'}); el.classList.add('ds-hit'); setTimeout(()=>el.classList.remove('ds-hit'),1800); } }
   if(f.phase==='loading') return <div style={{padding:'var(--space-8)'}}><SkeletonText lines={10}/></div>;
-  if(f.phase==='error') return <div style={{padding:'var(--space-8)'}}><EmptyState icon="alert" title="Couldn’t open the design system">DESIGN_SYSTEM.md didn’t load. Try again, or read it in the repo.</EmptyState></div>;
+  if(f.phase==='error') return <div style={{padding:'var(--space-8)'}}><EmptyState icon="alert" title="Couldn’t open the design system">A design system file didn’t load. Try again, or read it in the repo.</EmptyState></div>;
   return (
     <div className="ds-reader">
       <nav className="ds-toc" aria-label="Design system contents">
@@ -105,7 +118,7 @@ function DsDecisions(){
 }
 function DesignDocsModal({onClose, initial='rules'}){
   const [tab,setTab] = React.useState(initial);
-  const subs = {rules:'The written rules: tokens, components and how they behave. Source: DESIGN_SYSTEM.md.',
+  const subs = {rules:'The written rules: tokens, components and how they behave. Source: CLAUDE.md and design-system/.',
     guide:'Live examples of the components as they ship.'};
   return (
     <Dialog onClose={onClose} size="full" label="IMIN design system and style guide">

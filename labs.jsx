@@ -77,6 +77,8 @@ const LAB_GROUPS = [
     cat:'Workspace & Productivity',
     icon:'sliders',
     features:[
+      {id:'welcome_modal', name:'Welcome on first visit', status:'beta', icon:'sparkle',
+        desc:'The four-step welcome (your setup, your role, where to start) opens the first time someone signs in. Off by default; tours stay in Help › Tutorials either way.'},
       {id:'map_search', name:'Map search', status:'experimental', icon:'globe',
         desc:'Draw an area on a map to find reports, imagery and signals located inside it. Adds a Map tab to Content Explorer.'},
       {id:'command_palette', name:'Command palette', status:'beta', icon:'code',

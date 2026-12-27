@@ -156,6 +156,7 @@
   /* ── app chrome + brand moments ─────────────────────────────── */
   --header-h:64px;
   --app-top:calc(var(--header-h) + 22px);   /* D-068: what sits above a full-height page: the 22px privilege notice + the header */
+  --anchor-top:calc(var(--app-top) + var(--space-5));   /* D-164: where an in-page jump lands, and where a sticky section menu sits: clear of the notice + header */
   --maxw:1320px;
   --mesh-a:#E6F1FB;
   --mesh-b:#ECEBFF;

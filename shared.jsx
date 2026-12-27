@@ -247,7 +247,7 @@ function Spinner({size=16, label}){
   return <span className="spinner" role={label?'status':undefined} aria-label={label} aria-hidden={label?undefined:true} style={{width:size,height:size}}></span>;
 }
 
-// ---------- EmptyState (DS-031, §4.11) ----------
+// ---------- EmptyState (DS-031, design-system/components/empty-states.md §7.11) ----------
 // <EmptyState icon="inbox" title="Nothing assigned here right now" action={<button…/>}>Optional one-line explanation.</EmptyState>
 // size "md" (default): icon, title, text, action, centred, for a card body or page area.
 // size "sm": one muted line, for a short list inside a card. Says what's empty and, if possible, what to do next.
@@ -692,7 +692,7 @@ function resolveColor(c){
   document.body ? start() : document.addEventListener('DOMContentLoaded', start);
 })();
 
-// ---------- Menu: the one dropdown menu (DESIGN_SYSTEM.md §4.21, D-029) ----------
+// ---------- Menu: the one dropdown menu (design-system/components/menu.md §7.21, D-029) ----------
 // <Menu label="Row options" width={220} align="end" trigger={({props,open})=><button {...props} className="btn …">…</button>}
 //   items={[ {icon,label,description,meta,onSelect,danger,disabled,keepOpen},
 //            {type:'radio', label, checked, onSelect}, {type:'checkbox', label, checked, onSelect},
@@ -856,6 +856,23 @@ function Popover({label, trigger, width=340, align='end', children}){
 }
 
 
+// ---------- Callout (D-167): a message that stays on the page until its condition changes ----------
+// Tones: info (default), success, warning, danger. Not for results of an action (toast, §7.14) or for empty areas (EmptyState, §7.11).
+// role: 'note' when it is part of the page as it loads; pass 'status' when it appears because of something the user just did.
+const CALLOUT_ICON = {info:'info', success:'check', warning:'alert', danger:'alert'};
+function Callout({tone='info', title, icon, action, onDismiss, dismissLabel='Dismiss', size, role='note', className, style, children}){
+  return (
+    <div className={'callout callout--'+tone+(size==='sm'?' callout--sm':'')+(className?' '+className:'')} role={role} style={style}>
+      <Icon name={icon || CALLOUT_ICON[tone] || 'info'} size={size==='sm'?14:16} className="callout__icon"/>
+      <div className="callout__body">
+        {title && <div className="callout__title">{title}</div>}
+        {children && <div className="callout__text">{children}</div>}
+        {action && <div className="callout__action">{action}</div>}
+      </div>
+      {onDismiss && <button type="button" className="btn btn-ghost btn-icon btn-sm callout__x" aria-label={dismissLabel} title={dismissLabel} onClick={onDismiss}><Icon name="x" size={14}/></button>}
+    </div>);
+}
+
 // ---------- PaneResizer (D-151): click-and-drag resize for any panel ----------
 // Sits inside the panel, on the edge it shares with its neighbour. Sets a CSS variable (vname) in px on the grid (on="grid", the
 // panel's parent) or on the panel itself (on="self"); the layout reads it as var(vname, default). Width is remembered per k.
@@ -887,7 +904,7 @@ function PaneResizer({k, vname, edge='right', on='grid', min=240, max=720, maxPc
     onPointerDown={down} onDoubleClick={reset} onKeyDown={key}><span className="pane-rz__line" aria-hidden="true"></span><span className="pane-rz__grip" aria-hidden="true"></span></div>;
 }
 
-// ---------- Dialog: the one modal shell (DESIGN_SYSTEM.md §4.10) ----------
+// ---------- Dialog: the one modal shell (design-system/components/dialogs.md §7.10) ----------
 // Sizes sm 440 · md 600 · lg 880 · full. Portal + scrim; role dialog/alertdialog + aria-modal; labelled by label or labelledBy.
 // Focus moves in (first [data-autofocus] or first control), Tab is trapped, Escape closes the top dialog, focus returns on close.
 // Clicking outside closes only when nothing has been typed (or dirty={false} forces it; dirty={true} blocks it).
@@ -1114,7 +1131,7 @@ function wsTake(page) {
   if (o && o.page === page) { window.__wsOpen = null; return o.id; }
   return null;
 }
-Object.assign(window, { PaneResizer, paneGet, paneSet, PageHeader, SegControl, openInWorkspace, wsTake, personFor, Dialog, DIALOG_SIZES, withAlpha, resolveColor, Menu, StatusPill, StatCard, DropZone, usePhase, Loading, Skel, SkeletonText, SkeletonRows, SkeletonCards, SkeletonDoc, Spinner, LOAD_SHOW_AFTER, Popover, EmptyState, ListSelect });
+Object.assign(window, { Callout, PaneResizer, paneGet, paneSet, PageHeader, SegControl, openInWorkspace, wsTake, personFor, Dialog, DIALOG_SIZES, withAlpha, resolveColor, Menu, StatusPill, StatCard, DropZone, usePhase, Loading, Skel, SkeletonText, SkeletonRows, SkeletonCards, SkeletonDoc, Spinner, LOAD_SHOW_AFTER, Popover, EmptyState, ListSelect });
 
 // D-108: the filter popover (first built as LeFilter in the Language Support queue, D-0xx). A secondary "Filter · N" button
 // opens checkbox groups; "Clear all" resets. Use it wherever a list or board needs more than a SegControl can hold.
@@ -1187,6 +1204,11 @@ function FileUid({name, copy=false, style}){
   );
 }
 
+
+// D-164: jump to an in-page section so it lands below the privilege notice + sticky header (scrollIntoView ignored scroll-margin here)
+function scrollToAnchor(el, smooth=true){ if(!el) return; const m = parseFloat(getComputedStyle(el).scrollMarginTop)||0;
+  window.scrollTo({top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - m), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto'}); }
+window.scrollToAnchor = scrollToAnchor;
 Object.assign(window, { fileUid, isFileUid, FileUid, FilterPopover,
   Logo, Brand, Avatar, AvatarStack, Tag, StatusPill, PriorityFlag,
   Sparkline, AreaChart, BarChart, Donut, TrendBadge, HeroPattern, SectionHead, smoothPath

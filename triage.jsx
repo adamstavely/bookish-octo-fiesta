@@ -237,7 +237,7 @@ function TgQueue({s, reviewer, role, flash, go, initialTab}){
 
   const fileCols = [
     !reviewer && {key:'sel', label:<span className="sr-only">Select</span>, w:'20px'},
-    {key:'file', label:'File', w:'minmax(0,2.6fr)', value:x=>x.group?x.group.name:x.files[0].title},
+    {key:'file', label:'File', w:'minmax(0,3.2fr)', value:x=>x.group?x.group.name:x.files[0].title},
     {key:'type', label:'Type', w:'72px', value:x=>x.files[0].valType},
     reviewer && {key:'author', label:'Author', w:'minmax(0,1fr)', hide:860, value:x=>author(x)},
     {key:'added', label:'Added', w:'112px', hide:640, dir0:-1, value:x=>Math.max(...x.files.map(f=>f.added))},

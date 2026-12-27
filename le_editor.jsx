@@ -479,7 +479,7 @@ function LeTaskWork({item, n, role, onBack, flash, backLabel}){
             <div className="lew-bar"><span style={{fontSize:'var(--text-sm)',fontWeight:'var(--weight-semibold)'}}>Translating without segments</span>
               {mineToTranslate && <button className="btn btn-ghost" style={{marginLeft:'auto'}} onClick={()=>goFree(false)}><Icon name="sync" size={14}/>Try segmenting again</button>}</div>
             <div className="lew-list">
-              <div className="tr-hint" role="note"><Icon name="info" size={16} style={{color:'var(--accent)',flex:'none',marginTop:1}}/><div>Term matching and segment-by-segment progress aren’t available in this mode.</div></div>
+              <Callout>Term matching and segment-by-segment progress aren’t available in this mode.</Callout>
               <label htmlFor="lew-free" className="field-label">Translation into English</label>
               <textarea id="lew-free" className="tr-input tr-input--area" style={{minHeight:'50vh'}} value={freeText} readOnly={!canEdit} onChange={e=>saveFree(e.target.value)} placeholder="Type the whole translation here"/>
               <span className="muted" style={{fontSize:'var(--text-xs)'}}>{leSegWords(freeText)} words</span>

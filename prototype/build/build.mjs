@@ -44,8 +44,11 @@ const missing = sgDeps.filter((d) => !jsx.includes(d));
 if (missing.length) throw new Error('style guide needs modules the app does not load: ' + missing);
 const sgInline = sgHtml.match(/<script type="text\/babel">([\s\S]*?)<\/script>/)[1];
 const sgStyle = sgHtml.match(/<style>[\s\S]*?<\/style>/)[0];
+// DESIGN_SYSTEM.md is an index (D-165): the reader fetches every .md file it links, so embed those too (same pattern as useDocBundle)
+const dsIndex = rd('DESIGN_SYSTEM.md');
+const dsLinked = [...dsIndex.matchAll(/\]\(((?:design-system\/)?[\w./-]+\.md)\)/g)].map((m) => m[1]);
 const embedded = {
-  files: { 'DESIGN_SYSTEM.md': rd('DESIGN_SYSTEM.md'), 'ds-audit/DECISIONS.md': rd('ds-audit/DECISIONS.md') },
+  files: Object.fromEntries(['DESIGN_SYSTEM.md', 'ds-audit/DECISIONS.md', ...dsLinked].map((f) => [f, rd(f)])),
   sg: { deps: sgDeps, style: sgStyle, script: compile(sgInline, 'style-guide.html') },
 };
 // JSON inside a <script> block: escape "<" so nothing can close the tag early
