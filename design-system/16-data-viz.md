@@ -25,3 +25,10 @@
 ---
 
 *Planned production spec, not in the prototype: `design-system/future/16-data-viz.md`.*
+
+## Figures in AI answers (D-171)
+
+- Wrap every figure in `AnFig` (aisearch.jsx): title, the figure, "How to read it", its sources, and a numbered caption.
+- Charts offer Show table. Chart colours are `--cat-blue`, then `--cat-orange`.
+- Connection graphs use one hue. Show kind with an icon and a name, and certainty with a solid or dashed line.
+- Say in the figure when something is a sketch or an estimate.

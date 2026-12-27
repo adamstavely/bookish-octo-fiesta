@@ -27,7 +27,7 @@ const RX_KEYWORD_SUGG = [{n:'invoice',count:412},{n:'budget',count:298},{n:'Q3',
 const RX_DATES = ['Any time','Past 24 hours','Past week','Past month','Past year'];
 const RX_REVIEW = ['Unprocessed','Valuable','Not valuable','Blocked'];
 const RX_SORTS = ['Relevance','Date','Size','A–Z'];
-const RX_VIEWS = [['card','list','Card'],['grid','grid','Gallery'],['list','columns','Table']];
+const RX_VIEWS = [['card','list','Card'],['grid','grid','Gallery'],['list','columns','Table'],['extract','layout','Extract'],['graph','graph-outline','Graph']];
 
 // bulk mode: the results header becomes a selection bar
 function BulkBar({list, sel, setSel, onCancel, bulkSet, flash}){
@@ -209,13 +209,17 @@ function ResultsPage({query, setPage, onSearch}){
     if(it) return {calls:'sd_calls', tx:'sd_tx'}[it]||it;
     return sdVariant()!=='explore' && sdResultTabs(q).tabs.some(t=>t.id!=='sd_ds') ? 'sd_all' : 'all'; });                 // type tab, or 'overview'
   const [stab,setStab]=React.useState('all');               // status tab
-  const [view,setView]=React.useState('card');              // card | grid | list
+  const [view,setView]=React.useState(()=>window.__rxInitView||'card');   // card | grid | list | extract | graph
+  const [gxStart]=React.useState(()=>window.__gxStart||null);
+  React.useEffect(()=>{ if(window.__rxInitView){ window.__rxInitView=null; window.__gxStart=null; setTab('all'); } },[]);   // opened on a view, from an AI answer or the All tab
+  const graph = view==='graph';                             // D-170: connections, not files, so the file filters step aside
   const [sort,setSort]=React.useState('Relevance');
   // D-145: table views + header filters. Type and Status header filters ARE ftypes and review (one set of filters).
   const [hf,setHf]=React.useState({});
   const [tvs,setTvs]=React.useState(rxTvLoad);
   const [tvId,setTvId]=React.useState(()=>{ try{ return localStorage.getItem('imin_rx_table')||'std'; }catch(e){ return 'std'; } });
   const [tvEdit,setTvEdit]=React.useState(null);
+  const [exCols,setExCols]=useRxxCols();                    // D-169: Extract view columns
   const [bulk,setBulk]=React.useState(false);
   const [sel,setSel]=React.useState([]);
   const [status,setStatus]=React.useState(RX_INITIAL_STATUS);
@@ -399,14 +403,14 @@ function ResultsPage({query, setPage, onSearch}){
       </div>
 
       {sdVariant()==='analyze' && (sd.res.calls.length+sd.res.tx.length)>0 && <SdBridge icon="table" text={<span>Also in Analyze: <b>{(sd.res.calls.length+sd.res.tx.length).toLocaleString()} records</b> ({[sd.res.calls.length&&sd.res.calls.length.toLocaleString()+' calls', sd.res.tx.length&&sd.res.tx.length+' transactions'].filter(Boolean).join(' · ')}) in {sd.res.datasets.length} datasets.</span>} cta="Open in Analyze" onClick={()=>sdRunAnalyze(q)}/>}
-      {curTab==='sd_all' ? <SdAllGrouped q={q} res={sd.res} filesTotal={total} setTab={setTab} fileTop={all}/>
+      {curTab==='sd_all' ? <SdAllGrouped q={q} res={sd.res} filesTotal={total} setTab={setTab} fileTop={all} onGraph={()=>{ setTab('all'); setView('graph'); }}/>
       : String(curTab).startsWith('sd_') ? <SdResultBody tab={curTab} q={q} res={sd.res}/>
       : curTab==='overview'
         ? <ResultsOverview q={q} total={total} setTab={setTab} includes={includes} excludes={excludes} setIncludes={setIncludes} setExcludes={setExcludes} setGroup={setGroup} flash={flash}/>
         : (
         <div style={{display:'flex',height:bodyH,minHeight:420}}>
           {/* Filters */}
-          {showFilters ? (
+          {graph && !open ? null : showFilters ? (
             <aside aria-label="Filters" style={{width:'var(--rx-f, 272px)',flex:'none',borderRight:'1px solid var(--border)',background:'#fff',display:'flex',flexDirection:'column',minHeight:0}}><PaneResizer k="rx-filters" vname="--rx-f" edge="right" on="self" min={220} max={480} maxPct={.4} label="Resize filters"/>
               <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-3-5) var(--space-4) var(--space-2-5)'}}>
                 <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em'}}>Filters</span>
@@ -455,13 +459,14 @@ function ResultsPage({query, setPage, onSearch}){
                 <BulkBar list={list} sel={sel} setSel={setSel} onCancel={()=>{ setBulk(false); setSel([]); }} bulkSet={bulkSet} flash={flash}/>
               ) : (
               <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:open?'var(--space-3) var(--space-4)':'var(--space-3) var(--space-4) var(--space-0-5)'}}>
-                <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em',flex:1}}>Results</span>
+                <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em',flex:1}}>{graph&&!open?'Connections':'Results'}</span>
                 {!open && <React.Fragment>
-                  <button className="btn btn-secondary" aria-pressed={bulk} onClick={()=>{setBulk(b=>!b);setSel([]);}}><Icon name="check" size={14}/>Bulk mode</button>
+                  {!graph && <button className="btn btn-secondary" aria-pressed={bulk} onClick={()=>{setBulk(b=>!b);setSel([]);}}><Icon name="check" size={14}/>Bulk mode</button>}
                   {view==='list' && hfCount>0 && <button className="btn btn-ghost" onClick={()=>{ setHf({}); setFtypes([]); setReview([]); }}><Icon name="x" size={14}/>Clear all filters</button>}
                   {view==='list' && <RxTableViews tvs={tvs} active={tv} setActive={pickTv} onNew={()=>setTvEdit({})} onEdit={v=>setTvEdit(v)}
                     onCopy={v=>setTvEdit({name:v.name+' (copy)', cols:v.cols, sort:v.sort, shared:false})}/>}
-                  {view!=='list' && <React.Fragment>
+                  {view==='extract' && <RxExtractColumns cols={exCols} setCols={setExCols}/>}
+                  {view!=='list' && !graph && <React.Fragment>
                   <label className="sr-only" htmlFor="rx-sort" style={{position:'absolute',width:1,height:1,overflow:'hidden',clip:'rect(0 0 0 0)'}}>Sort by</label>
                   <select id="rx-sort" value={sort} onChange={e=>setSort(e.target.value)} style={{height:30,borderRadius:7,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontSize:'var(--text-sm)',fontFamily:'inherit',background:'#fff'}}>
                     {RX_SORTS.map(o=><option key={o}>{o}</option>)}
@@ -473,27 +478,31 @@ function ResultsPage({query, setPage, onSearch}){
                 {open && <IconBtn label="Hide results" onClick={()=>setShowList(false)}><PanelIcon side="left"/></IconBtn>}
               </div>
               )}
-              {!open && (
+              {!open && !graph && (
                 <div className="seg-host" style={{padding:'0 var(--space-3)'}}>
                   <SegControl variant="underline" size="sm" tabs label="Review status" value={stab} onChange={setStab}
                     options={RX_STATUS_TABS.map(t=>[t.id, t.label, null, statusCounts[t.id].toLocaleString()])}/>
                 </div>
               )}
               </div>
-              <div style={{flex:1,overflowY:'auto',padding:open?10:16,background:'rgba(248,250,252,.6)'}}>
-                <Loading phase={listPhase} label="Loading results" skeleton={open||view==='list' ? <div className="card" style={{padding:'var(--space-1) var(--space-3)'}}><SkeletonRows rows={8} action={false}/></div> : <SkeletonCards count={view==='grid'?8:4} variant={view==='grid'?'grid':'list'}/>}>
+              {graph && !open ? <GxExplorer key={q} q={q} start={gxStart}/> :
+              <div style={{flex:1,...(view==='extract'&&!open ? {display:'flex',flexDirection:'column',minHeight:0} : {overflowY:'auto',padding:open?10:16}),background:'rgba(248,250,252,.6)'}}>
+                <Loading phase={listPhase} label="Loading results" skeleton={open||view==='list'||view==='extract' ? <div className="card" style={{padding:'var(--space-1) var(--space-3)'}}><SkeletonRows rows={8} action={false}/></div> : <SkeletonCards count={view==='grid'?8:4} variant={view==='grid'?'grid':'list'}/>}>
                 <React.Fragment>
                 {list.length===0 && !(view==='list' && !open) && <EmptyState icon="search" title="No files match these filters">Try removing a filter or widening the date range.</EmptyState>}
                 {open
                   ? <div style={{display:'flex',flexDirection:'column',gap:'var(--space-2)'}}>{list.map(r=><RxCompact key={r.id} r={r} q={q} active={r.id===openId} status={status[r.id]} onOpen={()=>setOpenId(r.id)} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>)}</div>
                   : view==='grid'
                     ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:'var(--space-3)'}}>{list.map(r=><RxGrid key={r.id} r={r} status={status[r.id]} bulk={bulk} selected={sel.includes(r.id)} onSelect={()=>toggleSel(r.id)} onOpen={()=>setOpenId(r.id)}/>)}</div>
+                    : view==='extract'
+                      ? list.length>0 && <RxExtract list={list} status={status} q={q} cols={exCols} setCols={setExCols} sel={sel} onOpen={setOpenId} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}
+                          onTick={id=>{ const n=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; setSel(n); setBulk(n.length>0); }} onTickAll={ids=>{ setSel(ids); setBulk(ids.length>0); }}/>
                     : view==='list'
                       ? <RxDataTable key={tv.id} list={list} all={all} status={status} bulk={bulk} sel={sel} toggleSel={toggleSel} onOpen={id=>setOpenId(id)} tv={tv} hf={hfAll} setHf={setHfKey}/>
                       : <div style={{display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>{list.map(r=><RxCard key={r.id} r={r} q={q} status={status[r.id]} bulk={bulk} selected={sel.includes(r.id)} onSelect={()=>toggleSel(r.id)} onOpen={()=>setOpenId(r.id)} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>)}</div>}
                 </React.Fragment>
                 </Loading>
-              </div>
+              </div>}
             </section>
           ) : <Rail label="Results" onExpand={()=>setShowList(true)}/>}
           {tvEdit && <RxTableEditor view={tvEdit} onClose={()=>setTvEdit(null)} onSave={saveTv} onDelete={delTv}/>}

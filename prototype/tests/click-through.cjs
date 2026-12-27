@@ -1,13 +1,13 @@
 // Clicks through the structured-data prototype in a real browser and reports every page or script error.
 // Groups run side by side, each in its own browser context, so the whole run takes well under a minute.
-// Usage: node click-through.cjs [prototype.html] [screenshot-dir]     (npm install in ../build first; needs Google Chrome)
+// Usage: node click-through.cjs [prototype.html] [screenshot-dir]   ONLY=8,9 runs just those groups (counted from 0)     (npm install in ../build first; needs Google Chrome)
 const path = require('path'), fs = require('fs');
 const { chromium } = require('../build/node_modules/playwright-core');
 const FILE = path.resolve(process.argv[2] || path.join(__dirname, '../IMIN-prototype.html'));
 const SHOTS = process.argv[3] && path.resolve(process.argv[3]);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
-const AT_ONCE = 4;
+const AT_ONCE = Math.max(2, Math.min(6, Math.floor(require('os').cpus().length / 2)));
 // One group = one independent run with its own page and storage; returns what passed and failed
 async function group(browser, body) {
   const fails = []; let at = 'load', passed = 0;
@@ -85,12 +85,72 @@ await fresh('monitoring'); const p = page();
 await step('telemetry: label a meeting', async () => { await p.evaluate(() => sdOpenMonitor('telemetry')); await tab(/^Meetings/).click(); await btn('Planned meeting').first().click(); await btn('Save').first().click(); await has(/Sent to data science/); });
 await step('telemetry: draw an area', async () => { await tab(/^Areas/).click(); await btn(/Draw an area/).click(); const b = await p.locator('svg[aria-label^="Map of areas"]').boundingBox(); for (const [x, y] of [[.62, .55], [.75, .55], [.75, .7]]) await p.mouse.click(b.x + b.width * x, b.y + b.height * y); await p.getByLabel('Area name').fill('Test area'); await btn('Save area').click(); await has('Test area'); });
 
-// 4. The embedded design system window (split into many files, D-165)
+// 4. Content Explorer: the Extract view (D-169)
+groups.push(async ({ fresh, shot, step, btn, tab, has, go, notBlank, page }) => {
+  await fresh('explore'); const p = page(), view = (n) => p.getByRole('group', { name: 'View' }).or(p.getByRole('radiogroup', { name: 'View' })).getByLabel(n, { exact: true });
+  const table = p.getByRole('region', { name: 'Extracted details' }), want = async (loc, n, what) => { const c = await loc.count(); if (c !== n) throw new Error(what + ': expected ' + n + ', got ' + c); };
+  const openAt = async (loc) => { await loc.scrollIntoViewIfNeeded(); await p.waitForTimeout(250); await loc.click(); }; // menus in the table close when it scrolls
+  await step('extract: open the view, files are read one by one', async () => { await p.evaluate(() => __runSearch('finance')); await p.waitForTimeout(1000); await view('Extract').click(); await has(/Ask Donovan is reading 11 files/); await shot('x-1-reading'); await has(/Details pulled out by Ask Donovan/); await has(/The Q3 reforecast lowers operating costs by about 4.2%/); await shot('x-2-ready'); });
+  await step('extract: a file that failed can be read again', async () => { await has('1 file couldn’t be read.'); await btn('Try reading Q3 Investor Call.m4a again').click(); await has(/finance is expected to close the quarter/); await want(p.getByText('Couldn’t read this file.'), 0, 'failed rows'); });
+  await step('extract: source shows the passage', async () => { await openAt(btn('Source: Message of Facture — virement trimestriel.eml').first()); await has('Human translation'); await shot('x-3-source'); await p.keyboard.press('Escape'); });
+  await step('extract: ask a question of every file', async () => { await btn('Add column').click(); await btn('Ask').and(p.locator('[type=submit]')).click(); await has('Type a question first.'); await p.getByLabel('Ask every file a question').fill('Does it mention legal advice?'); await p.keyboard.press('Enter'); await has('Asks for legal review of two line items'); await has('Not found in this file'); await shot('x-4-question'); });
+  await step('extract: same question twice is refused', async () => { await btn('Add column').click(); await p.getByLabel('Ask every file a question').fill('does it mention LEGAL advice?'); await p.keyboard.press('Enter'); await has('You already have a column for this question.'); await p.keyboard.press('Escape'); });
+  await step('extract: a question with no answer shows the closest passage', async () => { await btn('Add column').click(); await p.getByLabel('Ask every file a question').fill('What colour is the logo?'); await p.keyboard.press('Enter'); await has(/No direct answer/); await btn('Remove the What colour is the logo? column').click(); });
+  await step('extract: remove a column and bring it back', async () => { await btn('Remove the Summary column').click(); await want(table.getByRole('columnheader', { name: /Summary/ }), 0, 'Summary columns'); await btn('Add column').click(); await p.getByRole('dialog').getByLabel('Summary').check(); await p.keyboard.press('Escape'); await want(table.getByRole('columnheader', { name: /Summary/ }), 1, 'Summary columns'); });
+  await step('extract: add a tag and a folder', async () => { await openAt(btn('Add a tag to finance_export.py')); await p.getByLabel('New tag').fill('Scripts'); await p.keyboard.press('Enter'); await p.keyboard.press('Escape'); await want(table.getByText('Scripts', { exact: true }), 1, 'Scripts tags'); await openAt(btn('Add finance_export.py to a folder')); await p.getByRole('menuitemcheckbox', { name: 'Engineering' }).click(); await p.keyboard.press('Escape'); await want(table.getByText('Engineering', { exact: true }), 1, 'Engineering folders'); });
+  await step('extract: tick files for bulk actions', async () => { await p.getByLabel('Select finance_export.py').check(); await p.getByRole('toolbar', { name: 'Bulk selection' }).waitFor(); await p.getByLabel('Select all files').click(); await has('11 selected'); await shot('x-5-bulk'); await btn('Cancel').click(); });
+  await step('extract: open a file and come back', async () => { await btn('finance_export.py').first().click(); await btn('Close file').click(); await table.waitFor(); });
+  await step('extract: no matches', async () => { await p.getByRole('tablist').first().getByRole('tab', { name: /^Code/ }).click(); await tab(/^Blocked/).click(); await has('No files match these filters'); });
+});
+
+// 5. The embedded design system window (split into many files, D-165)
 await step('design system window loads', async () => { await go('dashboard'); await btn('Account menu').click(); await p.getByRole('menuitem', { name: /Design system/ }).click(); await p.waitForTimeout(1200); await shot('design-system'); const t = await p.getByRole('dialog').innerText(); if (t.length < 2000 || /couldn.t|could not load/i.test(t.slice(0, 1500))) throw new Error('docs did not load (' + t.length + ' characters)'); });
+});
+
+// 5. Content Explorer: the Graph view (D-170)
+groups.push(async ({ fresh, shot, step, btn, has, page }) => {
+  await fresh('monitoring'); const p = page(), node = (n) => p.locator('.gx-main').getByRole('button', { name: new RegExp('^' + n + ', \\d+ connection') }), side = p.getByRole('complementary', { name: 'Details' });
+  const gone = async (loc, what) => { if (await loc.count()) throw new Error(what + ' is still there'); };
+  await step('graph: open it from the search results', async () => { await p.evaluate(() => __runSearch('Delacroix')); await p.waitForTimeout(600); await btn('See how these connect').click(); await shot('g-0-loading'); await side.getByText('Finance director, Meridian Logistics').waitFor(); await shot('g-1-person'); });
+  await step('graph: show more connections', async () => { await gone(node('Cabinet Martel'), 'Cabinet Martel'); await btn('Show 2 more').click(); await node('Cabinet Martel').waitFor(); await shot('g-2-more'); });
+  await step('graph: loading more can fail, then works', async () => { await node('A\\. Kyriakou').click(); await btn('Show 1 more').click(); await has('Couldn’t load more connections'); await shot('g-3-failed'); await btn('Try again').click(); await p.getByText('Couldn’t load more connections').waitFor({ state: 'detached' }); await gone(btn(/^Show \d more$/), 'the Show more button'); });
+  await step('graph: a connection shows its evidence and opens the source', async () => { await node('Limassol acct ••4471').click(); await side.getByRole('button', { name: /^Meridian Logistics/ }).click(); await side.getByRole('heading', { name: 'What this rests on' }).waitFor(); await shot('g-4-edge'); await side.getByRole('button', { name: /wire_instructions/ }).click(); await side.getByText('first thing tomorrow').waitFor(); await shot('g-5-source'); await side.getByRole('button', { name: 'Back' }).click(); });
+  await step('graph: click a line, then empty space', async () => { await btn('All connections').click(); await has('How these connect'); });
+  await step('graph: how two names link up', async () => { await node('Marcus A. Delacroix').click(); await p.getByLabel('Find how it links to').selectOption('star'); await has('The shortest route is 3 connections'); await shot('g-6-route'); });
+  await step('graph: find a name, and one that isn’t there', async () => { const f = p.getByLabel('Find a name in the graph'); await f.fill('Banque'); await f.press('Enter'); await side.getByRole('heading', { name: 'Banque Léman' }).waitFor(); await f.fill('zzz'); await f.press('Enter'); await has('No one or nothing by that name here.'); await f.fill(''); });
+  await step('graph: hide every kind, then show everything', async () => { await btn(/^Show/).first().click(); for (const i of await p.getByRole('menuitemcheckbox').all()) if (await i.getAttribute('aria-checked') === 'true') await i.click(); await p.keyboard.press('Escape'); await has('Everything is hidden'); await shot('g-7-hidden'); await btn('Show everything').first().click(); await node('Meridian Logistics').waitFor(); });
+  await step('graph: hide one name', async () => { await node('Helios Holdings').click(); await btn('Hide from graph').click(); await gone(node('Helios Holdings'), 'Helios'); await has('1 hidden'); await btn('Show everything').click(); await node('Helios Holdings').waitFor(); });
+  await step('graph: move a circle and pan with the keyboard and mouse', async () => { const n = node('KYRENIA STAR'), a = await n.boundingBox(); await n.focus(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); const b = await n.boundingBox(); if (b.x >= a.x) throw new Error('the arrow key did not move it');
+    const m = async () => (await node('Meridian Logistics').boundingBox()).x, x0 = await m(), bx = await p.locator('.gx-board').boundingBox(); await p.mouse.move(bx.x + 40, bx.y + 300); await p.mouse.down(); await p.mouse.move(bx.x + 140, bx.y + 300, { steps: 4 }); await p.mouse.up(); if (Math.abs(await m() - x0 - 100) > 3) throw new Error('dragging did not move the graph'); await btn('Zoom in').click(); await btn('Fit').click(); await p.waitForTimeout(400); });
+  await step('graph: ask about it', async () => { await node('Kyrenia Marine Ltd').click(); await btn('Ask about this').click(); await p.getByRole('heading', { name: 'Kyrenia Marine Ltd', exact: true }).waitFor({ timeout: 9000 }); });
+});
+
+// 6. AI answers (D-171)
+groups.push(async ({ fresh, shot, step, btn, has, page }) => {
+  await fresh('monitoring'); let p = page(); const refs = () => p.getByRole('complementary', { name: 'References' }), thread = () => p.getByRole('region', { name: 'Conversation' });
+  const ready = () => p.waitForFunction(() => AN.turns.length && AN.turns[AN.turns.length - 1].state !== 'work', null, { timeout: 12000 });
+  const ask = async (q) => { await p.getByLabel('Your question').fill(q); await p.keyboard.press('Enter'); };
+  await step('answers: ask from the home page, steps show while it works', async () => { await p.getByPlaceholder(/Ask anything/).fill('Who was Delacroix calling in the days before the Limassol transfer?'); await p.keyboard.press('Enter'); await has(/Searching 1,755 files/); await shot('a-1-working'); await ready(); await has('One Cyprus mobile stands out'); await shot('a-2-calls'); });
+  await step('answers: each call cites the record it is in', async () => { const r = p.locator('.an-time li li', { hasText: '22:38' }); await r.getByRole('button', { name: /call log/i }).waitFor(); await p.locator('.an-time li li', { hasText: '23:12' }).getByRole('button', { name: /Carrier records/ }).waitFor(); });
+  await step('answers: a citation opens the source', async () => { await thread().getByRole('button', { name: /^Source \d+: Lyon_office/ }).first().click(); await btn('Read in source').click(); await refs().getByText('Full text').waitFor(); await btn('Next passage').click(); await refs().getByRole('button', { name: 'R. Hale' }).click(); await has(/“R\. Hale”, 1 of/); await shot('a-3-source'); await refs().getByRole('button', { name: 'References', exact: true }).click(); });
+  await step('answers: chart as a table', async () => { await btn('Show table').first().click(); await btn('Show chart').first().waitFor(); });
+  await step('answers: add a map and pick a place', async () => { await refs().getByRole('button', { name: /^Map/ }).click(); await btn(/^Limassol, /).click(); await shot('a-4-map'); });
+  await step('answers: compare picked sources', async () => { await p.getByLabel(/^Select /).nth(0).check(); await p.getByLabel(/^Select /).nth(1).check(); await btn('Compare details').click(); await has('Key details from 2 sources'); await shot('a-5-compare'); });
+  await step('answers: follow-up weighs the sources', async () => { await ask('Did Delacroix arrange the Limassol transfer?'); await ready(); await has('He gave the instruction. Who decided isn’t clear'); await has('Supports it'); await shot('a-6-weighed'); });
+  await step('answers: how the count was made', async () => { await btn('How it was counted').first().click(); await has('not from the AI'); });
+  await step('answers: say what was wrong', async () => { await btn('Bad answer').last().click(); const s = btn('Send'); if (await s.isEnabled()) throw new Error('Send works with no reason picked'); await p.locator('.an-pop .chip').first().click(); await s.click(); });
+  await step('answers: nothing found', async () => { await ask('What colour is the sky?'); await ready(); await has('Nothing you can open answers this'); await shot('a-7-none'); });
+  await step('answers: it fails, then works', async () => { await p.evaluate(() => { window.__failNextAnswer = true; }); await ask('Where did the Q2 retainer go?'); await ready(); await has('The answer didn’t finish'); await shot('a-8-failed'); await btn('Try again').click(); await ready(); await has('It went to an account in Limassol'); });
+  await step('answers: stop, then continue', async () => { await ask('Tell me more about A. Kyriakou'); await btn('Stop').click(); await has('You stopped this answer.'); await shot('a-9-stopped'); await btn('Continue').click(); await ready(); });
+  await step('answers: new question, then back to the earlier one', async () => { await btn('New question').click(); await has('What do you want to find out?'); await shot('a-10-empty'); await btn('Earlier').click(); await p.getByRole('menuitem').first().click(); await has('One Cyprus mobile stands out'); });
+  await step('answers: a file that couldn’t be read', async () => { await btn('New question').click(); await ask('What do the Q3 finance reports say?'); await ready(); await btn(/couldn’t be read/).click(); await has(/It isn’t part of this answer/); await refs().getByText(/^Also found/).click(); await has(/Couldn’t read this file/); await shot('a-11-unread'); });
+  await step('answers: quick answer, then the full one', async () => { await btn('New question').click(); await btn('Full answer').click(); await p.getByRole('menuitemradio', { name: /Quick/ }).click(); await ask('Where did the Q2 retainer go?'); await ready(); await btn('Show the full answer').click(); await ready(); await has('Where the trail stops'); });
+  await step('answers: on a phone the references open over the thread', async () => { await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); const h = (await p.locator('.an-box').boundingBox()).height; if (h > 130) throw new Error('question box is ' + Math.round(h) + 'px tall'); const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) throw new Error('page is ' + over + 'px too wide'); await shot('a-12-phone'); await btn('References').first().click(); await p.getByRole('dialog', { name: 'References' }).waitFor(); await shot('a-13-phone-refs'); });
 });
 
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
+  const only = (process.env.ONLY || '').split(',').filter(Boolean).map(Number); if (only.length) groups.splice(0, groups.length, ...only.map((i) => groups[i]));
   const results = []; let next = 0;
   await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (next < groups.length) { const i = next++; results[i] = await group(browser, groups[i]).catch((e) => ({ passed: 0, fails: ['group ' + i + ' stopped: ' + e.message.split('\n')[0]] })); } }));
   await browser.close();

@@ -64,7 +64,7 @@ function App(){
     return ()=>{ window.removeEventListener('sdinv:toggle',t); window.removeEventListener('sdinv:open',o); }; },[]);
   React.useEffect(()=>{ window.dispatchEvent(new CustomEvent('sdinv:state',{detail:{open:invPanel}})); },[invPanel]);
   const invOn = false; // Investigations is its own space now: the header icon goes to a page
-  function runAISearch(q){ setAiQuery((q||'').trim()); setPage('aisearch'); window.scrollTo({top:0}); }
+  function runAISearch(q){ setAiQuery((q||'').trim()); if((q||'').trim()) anAsk(q,{fresh:true}); setPage('aisearch'); window.scrollTo({top:0}); }
   function openPerson(id){ setProfileId(id); setPage('profile'); }
   function openDevice(id){ setDeviceId(id); setPage('device'); }
   function openTopic(id){ setTopicId(id); setPage('topic'); }
@@ -125,7 +125,7 @@ function App(){
     preferences:{title:'Preferences', crumbs:[{label:'My profile', page:'myprofile'},{label:'Preferences'}], back:{page:'myprofile', label:'Back to My profile'}},
     'ai-search':{title:'AI Search'},
   };
-  const meta = META[page];
+  const meta = page==='aisearch' && window.__canAsk() ? null : META[page];   // the answers page draws its own header
   // what Donovan is looking at
   const wsName = (typeof WORKSPACES!=='undefined' && (WORKSPACES.find(w=>w.id===page)||{}).name);
   const ctxLabel = page==='dashboard' ? (dashRole==='translator' ? 'Dashboard › Translation queue' : 'Dashboard')
@@ -173,7 +173,7 @@ function App(){
   else if(page==='telemetry') body=<TelemetryWorkspace key={window.__sdWsOpen} setPage={setPage}/>;
   else if(page==='investigations-list') body=<InvestigationsListPage setPage={setPage}/>;
   else if(page==='lens') body=<SdLensPage key={(window.__sdLens||{}).id} setPage={setPage}/>;
-  else if(page==='ai-search' && sdInvGlobal()) body = sdAskWhere()==='hero' ? <Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/> : <SdAskPage setPage={setPage}/>;
+  else if(page==='ai-search' && sdInvGlobal()) body = sdAskWhere()==='hero' ? <Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/> : <AnswersPage setPage={setPage}/>;
   else if(page==='analyze') body=<AnalyzeHome setPage={setPage}/>;
   else if(page==='analyzesearch') body=<AnalyzeResults key={window.__sdAnalyzeQ} setPage={setPage}/>;
   else if(page==='investigation') body=<InvestigationPage setPage={setPage}/>;
@@ -181,7 +181,7 @@ function App(){
   else if(page==='dataset') body=<DatasetPage key={(window.__sdDataset||{}).id} setPage={setPage}/>;
   else if(['dataanalysis','comms','finance','investigations'].includes(page)) body=<SdWorkspace key={page} ws={page} setPage={setPage}/>;
   else if(page==='search') body=<ResultsPage key={searchQuery} query={searchQuery} setPage={setPage} onSearch={runSearch}/>;
-  else if(page==='aisearch' && labActive('ai_search_mode')) body=<AISearchPage query={aiQuery} setPage={setPage} onSearch={runSearch} openEntity={openEntity} flash={flash}/>;
+  else if(page==='aisearch' && window.__canAsk()) body=<AnswersPage setPage={setPage}/>;
   else if(page==='review') body=<TriageWorkspace setPage={setPage} flash={flash} role={dashRole}/>;
   else if(page==='agentrun') body=<Dashboard setPage={setPage} openTask={openTask} openCreate={openNewRequest} role={dashRole}/>;
   else if(page==='ai-search') body=<AiSearchSoon setPage={setPage}/>;

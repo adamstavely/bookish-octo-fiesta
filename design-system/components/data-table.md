@@ -58,6 +58,17 @@ Always apply when the table height exceeds its container:
 
 > **Results table (D-145).** The Content Explorer Table view uses `RxDataTable` (results_table.jsx). Table views (`RxTableViews` split button + `RxTableEditor` dialog) save columns, order and default sort only, never filters; Standard is built in and read-only; Name is always first and sticky. Header filters sit in a second header row, fitted to the column (text contains, pick list, date/size presets), each with an inline ×, plus Clear all filters. Type and Status header filters are the same state as the left filter panel; every other header filter also shows as a page-header chip. Reordering always has a keyboard path (up/down buttons) beside drag.
 
+> **Extract view (D-169).** The fourth Content Explorer view, for reading across files rather than scanning them. It uses `RxExtract` (results_extract.jsx): one roomy row per file, with the file's own details in a sticky first column and one column for each detail Ask Donovan pulled out.
+>
+> - **Use Table** to sort and filter by facts the system already has. **Use Extract** to compare what the files say.
+> - **Columns:** Key takeaway, Summary, Folders and tags, and People and organizations to start; Amounts, Dates, and Actions and requests can be added. A typed question becomes a column answered for every file. Each header has an × to remove it. Columns are remembered.
+> - **Every extracted value shows its source** (page, time, line or message). The source opens the passage, with its translation when there is one, and then the file.
+> - **A cell is never blank:** skeleton while reading, "Not found in this file", or "Couldn't read this file" with Try again. A question with no direct answer shows the closest passage and says so.
+> - **Checkboxes are always shown.** Ticking one opens the bulk bar.
+> - A `Popover` or `Menu` inside the table closes when the table scrolls (`closeOnScroll`).
+
+> **Graph view (D-170).** The fifth Content Explorer view, for how the names in the results connect rather than the files themselves. It uses `GxExplorer` (graph_view.jsx). Its side panel must list every connection the lines show, so the graph can be read without seeing it.
+
 ---
 
 *Planned production spec, not in the prototype: `design-system/future/components/data-table.md`.*

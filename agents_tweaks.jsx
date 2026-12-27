@@ -46,6 +46,9 @@ function AgentTweaks({ t, setTweak }){
         options={['off','0.8s','2.5s']}
         onChange={(v)=>setTweak('latency', v)}/>
 
+      <TweakSection label="AI answers — show the error state"/>
+      <TweakButton label="Make the next answer fail" onClick={()=>{ window.__failNextAnswer=true; window.__flash&&window.__flash('The next AI answer will fail once'); }}/>
+
       <TweakSection label="Agent glyph"/>
       <TweakRadio label="Token shape" value={t.glyph}
         options={['diamond','square','mono']}

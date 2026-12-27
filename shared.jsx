@@ -813,7 +813,9 @@ function Menu({label, items, trigger, width=240, align='end', header, footer, on
 // <Popover label="Share" width={360} trigger={({props,open})=><button {...props}>…</button>}>{close => …}</Popover>
 // Portaled at --z-popover, opens under the button (flips above), focus moves in, Escape closes and returns focus,
 // clicking outside closes. role="dialog" without aria-modal: the page behind stays usable.
-function Popover({label, trigger, width=340, align='end', children}){
+// closeOnScroll: for a trigger inside a scrolling area, so the panel never hangs away from it (Menu always does this).
+// Only a scroll that moves the trigger counts; another panel scrolling beside it doesn't close it.
+function Popover({label, trigger, width=340, align='end', closeOnScroll, children}){
   const [open,setOpen] = React.useState(false);
   const [pos,setPos] = React.useState(null);
   const btn = React.useRef(null), pop = React.useRef(null);
@@ -822,7 +824,7 @@ function Popover({label, trigger, width=340, align='end', children}){
     const r = b.getBoundingClientRect(), h = pop.current ? pop.current.offsetHeight : 0;
     const below = window.innerHeight - r.bottom, up = h && below < h + 14 && r.top > below;
     setPos({top: up ? Math.max(8, r.top - 6 - h) : r.bottom + 6,
-      ...(align==='end' ? {right: document.documentElement.clientWidth - r.right} : {left: r.left})});
+      ...(align==='end' ? {right: document.documentElement.clientWidth - r.right} : {left: Math.max(8, Math.min(r.left, document.documentElement.clientWidth - width - 8))})});
   }
   function hide(refocus){ setOpen(false); setPos(null); if(refocus && btn.current) btn.current.focus({preventScroll:true}); }
   React.useLayoutEffect(()=>{ if(open) place(); },[open]);
@@ -834,8 +836,9 @@ function Popover({label, trigger, width=340, align='end', children}){
   React.useEffect(()=>{
     if(!open) return;
     const down = e=>{ if(!pop.current?.contains(e.target) && !btn.current?.contains(e.target)) hide(false); };
-    document.addEventListener('mousedown', down); window.addEventListener('resize', place);
-    return ()=>{ document.removeEventListener('mousedown', down); window.removeEventListener('resize', place); };
+    const scroll = e=>{ if(closeOnScroll && e.target.contains(btn.current)) hide(false); };
+    document.addEventListener('mousedown', down); window.addEventListener('resize', place); window.addEventListener('scroll', scroll, true);
+    return ()=>{ document.removeEventListener('mousedown', down); window.removeEventListener('resize', place); window.removeEventListener('scroll', scroll, true); };
   },[open]);
   const props = {ref:btn, 'aria-haspopup':'dialog', 'aria-expanded':open, onClick:()=> open ? hide(false) : setOpen(true)};
   return (

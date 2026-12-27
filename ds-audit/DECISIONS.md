@@ -176,6 +176,9 @@ Every decision with its status. **Current** decisions are in force. **Amended** 
 | D-166 | Design system regrouped and renumbered; prototype-only pages; planned spec in future/; style guide grouped and linked | Current |
 | D-167 | Shared Callout; working hours removed from My profile; duplicate component pages merged | Current |
 | D-168 | §11 rewritten as current-state guidance; every UI colour in styles.css is a token | Current |
+| D-169 | Content Explorer: Extract view | Proposed |
+| D-170 | Content Explorer: Graph view | Proposed |
+| D-171 | AI answers: one rich conversation page | Proposed |
 
 ---
 
@@ -1576,3 +1579,34 @@ Status: Approved (2026-12-24). The two smaller jobs left after D-167.
   - **Kept on purpose (18):** the pictures of paper documents in the task editor (a printed page stays white with black ink in any theme) and the high-contrast preference's own value.
   - No visible change; checked on the dashboard, the Language Support queue and the Tasks board.
 - **Working alongside someone else.** Tyler mentioned another person may be changing the same files. GitHub shows nothing from them yet: main ends at PR #5 (D-155), and every commit is Tyler's. Pushing small, separate commits keeps any merge easy, and the colour change can be redone mechanically with the script rather than merged by hand.
+
+### D-169 — Content Explorer: Extract view
+Status: Proposed (2026-12-27). Asked for: a view beside the card, gallery and table views with more detail about each file, like the extraction tables in research tools (a file column, a key takeaway, folders, an abstract).
+- **Name:** "Extract" is a working name. It says what the view does and doesn't clash with Table.
+- **Rows** hold the file's name, author, date, size, path, ID and status, with Add to folder and flags. The name opens the file.
+- **Columns** are what Ask Donovan read in the file, plus Folders and tags. Readers can add ready-made columns or ask every file a question, and remove any column.
+- **Trust:** every extracted value carries a source that opens the passage first. Not found, still reading and couldn't read are three different messages.
+- Extracted text, answers and the one failed file are demo data. A typed question is matched to that data by keyword; anything else shows the closest passage.
+- Changed: results_extract.jsx (new), results.jsx (fourth view), styles.css (`.rxx-*`), shared.jsx (`Popover` gains `closeOnScroll`, and a left-aligned one stays inside the window), page_overview.jsx, components/data-table.md.
+
+### D-170 — Content Explorer: Graph view
+Status: Proposed (2026-12-27). Asked for: a graph explorer view in Explore, like a node-link graph with a panel that explains the picked connection.
+- **Where:** the fifth Content Explorer view, and "See how these connect" on the All tab. File filters, sorting and bulk actions step aside, because the graph shows names, not files.
+- **Reading it:** a bigger circle has more connections, a thicker line has more evidence, a dashed line is possible but not confirmed. One hue: strong when picked, pale when not. Kind is an icon and a label, never a colour.
+- **The panel** explains a name, a connection or the shortest route between two names. Every connection lists what it rests on, and says what isn't known.
+- **Without a mouse:** circles are buttons, arrow keys move them, and the panel lists every connection the lines show.
+- **States:** loading, everything hidden, no such name, loading more, and couldn't load more.
+- Names, connections and wording are demo data; the counts come from the demo records. The graph isn't narrowed by the search beyond picking the matching name first.
+- Changed: graph_view.jsx and sources_data.jsx (new), results.jsx, sd_explore.jsx, page_overview.jsx, styles.css (`.gx-*`), components/data-table.md.
+
+### D-171 — AI answers: one rich conversation page
+Status: Proposed (2026-12-27). Asked for: AI search results and the conversation to be as rich as research tools, with figures, inline citations and a references panel.
+- **One page** (aisearch.jsx) replaces the separate AI Mode page and the older question page. Every AI question opens it.
+- **An answer** has a title, cited text, and figures that suit the question: chart, ranking, timeline, map, connections, table, or a count of which sources support the point. Charts have a table view.
+- **Citations** name the source and its number. They open the passage first, then the whole source beside the thread. A figure lists its sources underneath.
+- **References** show the takeaway, the passages used, and what was found but not used. Readers can add a map, timeline or connections, and compare picked sources in a table.
+- **Honest limits:** each answer says what it doesn't show. Restricted sources are named but not read, unread files are listed, and counts come from the records with the search shown.
+- **States:** working (step by step), stopped, failed, nothing found, unread file, restricted source, empty. Quick answer shows only the main point.
+- Answers are written in advance and matched to the question by keyword. The map is a sketch.
+- `Popover` with `closeOnScroll` now closes only when its own trigger scrolls.
+- Changed: aisearch.jsx (rewritten), answers_data.jsx (new), sd_ask.jsx, app.jsx, agents_tweaks.jsx (a switch to make the next answer fail), shared.jsx, styles.css (`.an-*`).

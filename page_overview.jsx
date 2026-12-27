@@ -37,7 +37,7 @@ const PO_PAGES = {
   ]},
   search: {title:'Search results', items:[
     {p:1, t:{q:'aside[aria-label="Filters"]'}, h:'Filters', b:'Narrow by keyword, date, file type, folder, source and review status.', tour:true},
-    {p:1, t:{q:'section[aria-label="Results"] [aria-label="View"]', up:'.seg-control'}, h:'Views', b:'Cards with snippets, a gallery, or a table you can set up and filter by column.'},
+    {p:1, t:{q:'section[aria-label="Results"] [aria-label="View"]', up:'.seg-control'}, h:'Views', b:'Cards with snippets, a gallery, a table you can filter by column, Extract, which pulls the key details out of every file, or Graph, which shows how the names in them connect.'},
     {p:1, t:{q:'button[aria-pressed]', text:/Bulk mode/}, h:'Bulk mode', b:'Select many files and mark, tag or send them together.'},
     {p:2, t:{q:'[aria-label="Review status"]'}, h:'Review status', b:'Every file, or only those not yet looked at, kept, set aside or blocked.'},
     {p:2, t:{q:'.rxt-group'}, h:'Table views', b:'Choose which columns the table shows, or make your own with +.'},

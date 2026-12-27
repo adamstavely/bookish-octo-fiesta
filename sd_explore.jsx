@@ -262,7 +262,7 @@ function SdDatasetCard({ds, matches, q, wide}){
 }
 
 // ---------- the grouped All tab ----------
-function SdAllGrouped({q, res, filesTotal, setTab, fileTop}){
+function SdAllGrouped({q, res, filesTotal, setTab, fileTop, onGraph}){
   const sec=(title, n, tab, body)=>(
     <section className="card" style={{padding:0,overflow:'hidden'}}>
       <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-3) var(--space-4)',borderBottom:'1px solid var(--border)'}}>
@@ -273,7 +273,8 @@ function SdAllGrouped({q, res, filesTotal, setTab, fileTop}){
   const row={display:'flex',alignItems:'center',gap:'var(--space-3)',padding:'var(--space-2-5) var(--space-4)',borderTop:'1px solid var(--border)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'};
   return (
     <div className="page" style={{paddingTop:'var(--space-5)',paddingBottom:'var(--space-8)',display:'flex',flexDirection:'column',gap:'var(--space-4)'}}>
-      <p className="muted" style={{margin:0,fontSize:'var(--text-sm)'}}>Results for <b style={{color:'var(--foreground)'}}>{q}</b>, grouped by kind. Each tab has the columns and filters that suit it.</p>
+      <div style={{display:'flex',alignItems:'center',gap:'var(--space-3)'}}><p className="muted" style={{margin:0,flex:1,fontSize:'var(--text-sm)'}}>Results for <b style={{color:'var(--foreground)'}}>{q}</b>, grouped by kind. Each tab has the columns and filters that suit it.</p>
+        {onGraph && <button type="button" className="btn btn-secondary" onClick={onGraph}><Icon name="graph-outline" size={14}/>See how these connect</button>}</div>
       {filesTotal>0 && sec('Files', filesTotal, 'all', <div>{(sdFiles(q)||fileTop).slice(0,3).map((r,i)=><div key={r.id} style={{...row,borderTop:i?row.borderTop:0}}><Icon name="file" size={15}/><span style={{flex:1,color:'var(--foreground)',fontWeight:'var(--weight-medium)'}}>{r.title}</span><span className="muted">{r.folder||r.source||''}</span></div>)}</div>)}
       {res.calls.length>0 && sec('Calls', res.calls.length, 'sd_calls', <div>{res.calls.slice(0,4).map((c,i)=><div key={c.id} style={{...row,borderTop:i?row.borderTop:0}}><span style={{width:110,flex:'none'}}>{sdWhen(c.t)}</span><span style={{width:150,flex:'none',color:'var(--foreground)'}}>{c.from}</span><Icon name="arrow_right" size={13}/><span style={{flex:1}}>{c.to} <span className="muted">· {c.who}</span></span><span style={{fontVariantNumeric:'tabular-nums'}}>{c.type==='SMS'?'SMS':sdDur(c.dur)}</span></div>)}</div>)}
       {res.tx.length>0 && sec('Transactions', res.tx.length, 'sd_tx', <div>{res.tx.slice(0,4).map((t,i)=><div key={t.id} style={{...row,borderTop:i?row.borderTop:0}}><span style={{width:110,flex:'none'}}>{sdDate(t.t)}</span><span style={{flex:1,color:'var(--foreground)'}}>{t.from} → {t.to}</span><span className="muted">{t.ref}</span><b style={{fontWeight:'var(--weight-semibold)',fontVariantNumeric:'tabular-nums',color:'var(--foreground)'}}>{sdMoney(t.amt,t.ccy)}</b></div>)}</div>)}
