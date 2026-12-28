@@ -127,7 +127,7 @@
 .chk{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#64748B;cursor:pointer;user-select:none}\
 .chk input{width:15px;height:15px;accent-color:#1D3557;cursor:pointer}\
 .kbd{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;background:#F1F5F9;border:1px solid #E2E8F0;border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:#64748B}\
-/* ---- IMIN welcome (4-step) ---- */\
+/* ---- IMIN welcome (5-step) ---- */\
 .wz{width:540px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);background:#fff;border-radius:12px;box-shadow:0 30px 70px rgba(13,25,42,.36);overflow:hidden;display:flex;flex-direction:column;animation:pop .34s cubic-bezier(.2,.8,.3,1) both}\
 .wz-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid #E2E8F0;flex:none}\
 .wz-brand{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;letter-spacing:-.02em;color:#24272D}\
@@ -279,7 +279,7 @@
       this.step = 0;
       this.menuTab = 'role';         // role | all
       this.selectedRole = null;
-      this.wStep = 0;                // welcome slide 0..3
+      this.wStep = 0;                // welcome slide 0..4
       this.learnOpen = false;
       this._onKey = this._onKey.bind(this);
       this._onScroll = this._onScroll.bind(this);
@@ -365,7 +365,7 @@
       if (this.mode === 'welcome') {
         var tag = ((e.composedPath && e.composedPath()[0]) || e.target || {}).tagName;
         if (tag === 'BUTTON' || tag === 'INPUT') return;
-        if (e.key === 'ArrowRight' && this.wStep < 3) { e.preventDefault(); this.wStep++; this.render(); }
+        if (e.key === 'ArrowRight' && this.wStep < 4) { e.preventDefault(); this.wStep++; this.render(); }
         else if (e.key === 'ArrowLeft' && this.wStep > 0) { e.preventDefault(); this.wStep--; this.render(); }
         return;
       }
@@ -389,7 +389,7 @@
       }
     }
 
-    // IMIN first-run welcome: 4 slides (welcome · your setup · your role · next step)
+    // IMIN first-run welcome: 5 slides (welcome · your setup · your role · where Explorer opens (D-173) · next step)
     welcomeData() {
       var me = { name: 'Tyler C.', initials: 'TC', email: 'tyler.chen@imin.team' };
       try { if (typeof PEOPLE !== 'undefined' && PEOPLE.tyler) me = PEOPLE.tyler; } catch (e) {}
@@ -432,7 +432,7 @@
     viewWelcome() {
       var d = this.welcomeData(), i = this.wStep, first = (d.me.name || '').split(' ')[0];
       var logo = (window.__resources && window.__resources.logo) || 'assets/logo-256.png';
-      var dots = [0, 1, 2, 3].map(function (n) { return '<span class="wz-dot' + (n === i ? ' on' : n < i ? ' done' : '') + '"></span>'; }).join('');
+      var dots = [0, 1, 2, 3, 4].map(function (n) { return '<span class="wz-dot' + (n === i ? ' on' : n < i ? ' done' : '') + '"></span>'; }).join('');
       var body;
       if (i === 0) {
         body = '<div class="wz-center">' +
@@ -458,6 +458,14 @@
           '<h1 class="wz-title" id="wz-title">As ' + (/^[AEIOU]/.test(d.role.label) ? 'an ' : 'a ') + d.role.label + ', here’s what you can do</h1>' +
           '<p class="wz-sub">' + d.role.blurb + '</p>' +
           '<div class="wz-checks">' + d.role.can.map(function (c) { return '<div><span class="wz-ck">' + svg('check', 13) + '</span><span>' + c + '</span></div>'; }).join('') + '</div></div>';
+      } else if (i === 3) {
+        var opens = (window.IMIN_PREFS || {}).exploreOpens || 'start';
+        body = '<div class="wz-center"><h1 class="wz-title" id="wz-title">Where should Explorer open?</h1>' +
+          '<p class="wz-sub">Pick what you usually start with. You can switch at any time, and change this later in Preferences.</p>' +
+          '<div class="wz-opts" role="group" aria-label="Explorer opens on">' +
+          [['data', 'database', 'Data', 'I usually have words or a question'], ['graph', 'route', 'Graph', 'I usually have a name or a number'], ['map', 'map', 'Map', 'I usually have a place'], ['start', 'info', 'Ask me each time', 'It depends, or I’m not sure yet']].map(function (o) {
+            return '<button class="wz-opt' + (opens === o[0] ? ' primary' : '') + '" data-act="wz-opens" data-id="' + o[0] + '" aria-pressed="' + (opens === o[0]) + '"><span class="wz-oi">' + svg(o[1], 20) + '</span><span><span class="wz-ot" style="display:block">' + o[2] + '</span><span class="wz-od" style="display:block">' + o[3] + '</span></span></button>'; }).join('') +
+          '</div></div>';
       } else {
         var lo = this.learnOpen;
         body = '<div class="wz-center"><h1 class="wz-title" id="wz-title">You’re all set, ' + first + '</h1>' +
@@ -477,10 +485,10 @@
       var left = (i > 0 ? '<button class="wz-btn ghost" data-act="wz-back">' + svg('chev_left', 16) + 'Back</button><span class="wz-sep"></span>' : '') +
         '<label class="chk"><input type="checkbox" data-act="never"' + (this.st.neverShow ? ' checked' : '') + '> Don’t show this again</label>';
       var right = '<button class="wz-btn text" data-act="close">Skip for now</button>' +
-        (i < 3 ? '<button class="wz-btn primary" data-act="wz-next">Continue' + svg('chev_right', 16) + '</button>' : '');
+        (i < 4 ? '<button class="wz-btn primary" data-act="wz-next">Continue' + svg('chev_right', 16) + '</button>' : '');
       return '<div class="catch"></div><div class="centerwrap"><div class="wz" role="dialog" aria-modal="true" aria-labelledby="wz-title">' +
         '<div class="wz-head"><span class="wz-brand"><img src="' + logo + '" alt="">IMIN</span>' +
-        '<span class="wz-dots" role="img" aria-label="Step ' + (i + 1) + ' of 4">' + dots + '</span></div>' +
+        '<span class="wz-dots" role="img" aria-label="Step ' + (i + 1) + ' of 5">' + dots + '</span></div>' +
         '<div class="wz-body">' + body + '</div>' +
         '<div class="wz-foot"><div class="wz-left">' + left + '</div><div class="wz-right">' + right + '</div></div>' +
         '</div></div>';
@@ -666,9 +674,10 @@
           else if (act === 'tab') { self.menuTab = btn.getAttribute('data-tab'); self.selectedRole = null; self.render(); }
           else if (act === 'pickrole') { self.selectedRole = btn.getAttribute('data-id'); self.render(); }
           else if (act === 'backroles') { self.selectedRole = null; self.render(); }
-          else if (act === 'wz-next') { self.wStep = Math.min(3, self.wStep + 1); self.render(); }
+          else if (act === 'wz-next') { self.wStep = Math.min(4, self.wStep + 1); self.render(); }
           else if (act === 'wz-back') { self.wStep = Math.max(0, self.wStep - 1); self.render(); }
           else if (act === 'wz-learn') { self.learnOpen = !self.learnOpen; self._focusAct = 'wz-learn'; self.render(); }
+          else if (act === 'wz-opens') { var id = btn.getAttribute('data-id'); window.prefSave && window.prefSave({ exploreOpens: id }); self.render(); var again = self.root.querySelector('[data-act="wz-opens"][data-id="' + id + '"]'); again && again.focus({ preventScroll: true }); }
           else if (act === 'wz-go') { self.st.seenWelcome = true; self.save(); self.close(); navigate('dashboard'); }
           else if (act === 'never') { self.st.neverShow = btn.checked; self.st.seenWelcome = true; self.save(); }
         });

@@ -180,7 +180,7 @@ function TravelWorkspace({setPage}){
   </SdQueueShell>;
   return (
     <div>
-      <PageHeader title={sdIsViewer(mode)?'Itinerary viewer':'Travel'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:SD_TR_PEOPLE[who].name}]:[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}
+      <PageHeader title={sdIsViewer(mode)?'Itinerary viewer':'Travel'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explorer',onClick:exHome},{label:SD_TR_PEOPLE[who].name}]:[{label:'Workspaces',page:'workspaces'},{label:'Travel'}]}
         action={<React.Fragment>
           {SD_V7() && <SdStartDraftBtn what={()=>({name:'Draft · travel of '+SD_TR_PEOPLE[who].name, item:{kind:'travel', title:'Travel history · '+SD_TR_PEOPLE[who].name, source:'Itinerary viewer', t:SD_U(2026,5,2), preview:sdTrTrips(who).map(t=>sdShortDate(t.start)+' '+t.places.join(', ')).join(' · ')}})}/>}
           <label style={{display:'flex',alignItems:'center',gap:'var(--space-1-5)',fontSize:'var(--text-sm)',color:'var(--secondary-foreground)'}}>Person
@@ -334,7 +334,7 @@ function TelemetryWorkspace({setPage}){
   if(SD_V8() && mode==='workspace') return <SdTelWorkspace8 setPage={setPage}/>;
   return (
     <div>
-      <PageHeader title={sdIsViewer(mode)?'Track viewer':'Telemetry'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explore',page:'explore'},{label:'Tracks'}]:[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
+      <PageHeader title={sdIsViewer(mode)?'Track viewer':'Telemetry'} setPage={setPage} wide crumbs={sdIsViewer(mode)?[{label:'Explorer',onClick:exHome},{label:'Tracks'}]:[{label:'Workspaces',page:'workspaces'},{label:'Telemetry'}]}
         action={SD_V7() && <SdStartDraftBtn what={()=>({name:'Draft · 9H-VJX and KYRENIA STAR', item:{kind:'track', title:'9H-VJX Geneva → Larnaca, 4 Jun', source:'Track viewer · ADS-B', t:SD_U(2026,6,4,7,20), preview:'Departed 07:20, 39 minutes after Delacroix passed the Geneva eGate.'}})}/>}/>
       <SdScopeBar scope={SD_TEL.scope} onClear={()=>{ SD_TEL.scope=null; sdEmit(); }}/>
       <div className="seg-host" style={{flex:'none',padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff',height:45}}>

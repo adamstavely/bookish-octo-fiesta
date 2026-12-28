@@ -79,7 +79,7 @@ function anDoc(id){
   return {id, file:n, kind:AN_FILE_KIND[r.type]||'other', title:r.title, short:AN_FILE_SHORT[n], date:r.time, by:PEOPLE[r.who].name, from:r.path.join(' › '), tags:r.lang ? [r.human?'Human translation':'Machine translation', r.lang] : [],
     take:x.take, sum:x.sum, quotes:[text.replace(/^…|…$/g,'')], at:x.src, people:x.people||[], orgs:[], amounts:x.amounts||[], dates:x.dates||[], fail:!!x.fail && !AN_FIXED.has(id), q:r.title};
 }
-// open a source where it lives: its records, or the file in Content Explorer
+// open a source where it lives: its records, or the file in Explorer
 function anOpenSource(d){
   if(d.ds) sdOpenDataset(d.ds); else if(window.__runSearch) window.__runSearch(d.q||d.title);
 }

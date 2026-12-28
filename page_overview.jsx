@@ -28,7 +28,22 @@ const PO_PAGES = {
     {p:2, t:{q:'[data-tour="tasks-new"]'}, h:'New request', b:'Start a request for any workflow your teams run.', tour:true},
     {p:3, t:{q:'.kcol'}, h:'A stage', b:'Each column is one stage, with its count.'},
   ]},
-  explore: {title:'Content Explorer', items:[
+  explore_start: {title:'Explorer', items:[
+    {p:1, t:{q:'.ex-card'}, h:'Start from what you have', b:'Words, a name or a place. Each opens the view that suits it.'},
+    {p:2, t:{q:'.ex-back'}, h:'Pick up again', b:'What you were last looking at, in the view you used.'},
+  ]},
+  explore_graph: {title:'Explorer: Graph', items:[
+    {p:1, t:{q:'[aria-label="Explorer view"]'}, h:'Data, Graph, Map', b:'The same search, seen three ways. What you picked comes with you.'},
+    {p:1, t:{q:'.gx-side'}, h:'What’s behind it', b:'Pick a circle or a line to see what it rests on.'},
+    {p:2, t:{q:'.gx-bar .btn'}, h:'Show', b:'Hide kinds of names, or connections we’re less sure of.'},
+  ]},
+  explore_map: {title:'Explorer: Map', items:[
+    {p:1, t:{q:'[aria-label="Explorer view"]'}, h:'Data, Graph, Map', b:'The same search, seen three ways. What you picked comes with you.'},
+    {p:1, t:{q:'.ex-pin'}, h:'A place', b:'The number counts records there. Pick it to see them.'},
+    {p:2, t:{q:'.gx-bar .btn'}, h:'Show', b:'Travel, aircraft and vessels, or addresses and accounts.'},
+  ]},
+  explore: {title:'Explorer', items:[
+    {p:1, t:{q:'[aria-label="Explorer view"]'}, h:'Data, Graph, Map', b:'The same search, seen three ways.'},
     {p:1, t:{q:'[data-tour="explore-search"]'}, h:'Search', b:'Search files, folders and people. Query builder makes exact queries; Search history reruns old ones.', tour:true},
     {p:1, t:{q:'[aria-label="Browse"]'}, h:'Browse', b:'Your searches, folders, devices and people, without typing a query.'},
     {p:2, t:{q:'section[aria-label="Saved"]'}, h:'Saved', b:'Searches you kept. Subscribe to hear when new files match.'},
@@ -36,8 +51,9 @@ const PO_PAGES = {
     {p:3, t:{q:'section[aria-label="Recent"]'}, h:'Recent', b:'Searches you ran lately. Click one to run it again.'},
   ]},
   search: {title:'Search results', items:[
+    {p:1, t:{q:'[aria-label="Explorer view"]'}, h:'Data, Graph, Map', b:'See the same search as connections or on a map.'},
     {p:1, t:{q:'aside[aria-label="Filters"]'}, h:'Filters', b:'Narrow by keyword, date, file type, folder, source and review status.', tour:true},
-    {p:1, t:{q:'section[aria-label="Results"] [aria-label="View"]', up:'.seg-control'}, h:'Views', b:'Cards with snippets, a gallery, a table that shows file facts and what each file says, or Graph, which shows how the names in them connect.'},
+    {p:1, t:{q:'section[aria-label="Results"] [aria-label="View"]', up:'.seg-control'}, h:'Views', b:'Cards with snippets, a gallery, or a table that shows file facts and what each file says.'},
     {p:1, t:{q:'button[aria-pressed]', text:/Bulk mode/}, h:'Bulk mode', b:'Select many files and mark, tag or send them together.'},
     {p:2, t:{q:'[aria-label="Review status"]'}, h:'Review status', b:'Every file, or only those not yet looked at, kept, set aside or blocked.'},
     {p:2, t:{q:'.rxt-group'}, h:'Table views', b:'Choose which columns the table shows, or make your own with +.'},

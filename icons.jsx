@@ -36,7 +36,6 @@ const ICON_PATHS = {
   tools: <><path d="M14.5 6.5a3.5 3.5 0 0 0-4.6 4.6l-6 6 2.5 2.5 6-6a3.5 3.5 0 0 0 4.6-4.6l-2.2 2.2-2-2 2.2-2.2z"/></>,
   chart: <><path d="M4 20h16"/><rect x="5" y="11" width="3.2" height="6" rx="1"/><rect x="10.4" y="7" width="3.2" height="10" rx="1"/><rect x="15.8" y="13" width="3.2" height="4" rx="1"/></>,
   search: <><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></>,
-  rows_full: <><rect x="4" y="4.5" width="16" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="16" height="6.5" rx="1.5"/></>,
   menu: <><path d="M4 6.5h16M4 12h16M4 17.5h16"/></>,
   home: <><path d="M4 10.5L12 4l8 6.5"/><path d="M6 9v10.5h4.5v-5.5h3v5.5H18V9"/></>,
   bell: <><path d="M18 8.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5z"/><path d="M10 19a2 2 0 0 0 4 0"/></>,

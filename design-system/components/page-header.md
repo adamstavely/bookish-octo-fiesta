@@ -11,8 +11,8 @@
 
 **Spec (v2.2)**
 - Height **62px**, white background, 1px `--border` bottom divider; full-bleed background, content constrained to the page width.
-- **Breadcrumb on top, title (H1) below.** Title: 17px / 700, single line, truncates. The title names the **area** you're in and stays put as you go deeper: the workspace name (e.g. *Clearance*), *Content Explorer*, or the page itself for single pages (*Tasks*, *Metrics*, *Labs*).
-- **Breadcrumb** — 11.5px / 400 (light) — shows **where you are inside that area**, starting at its first page: workspaces start at *Queue*, Content Explorer at *Search* (e.g. *Search › Results for “finance”*, *Search › Delacroix*). Never repeat the title as the first crumb.
+- **Breadcrumb on top, title (H1) below.** Title: 17px / 700, single line, truncates. The title names the **area** you're in and stays put as you go deeper: the workspace name (e.g. *Clearance*), *Explorer*, or the page itself for single pages (*Tasks*, *Metrics*, *Labs*).
+- **Breadcrumb** — 11.5px / 400 (light) — shows **where you are inside that area**, starting at its first page: workspaces start at *Queue*, Explorer's results at *Search*; its start page, Data, Graph and Map have none (e.g. *Search › Results for “finance”*, *Search › Delacroix*). Never repeat the title as the first crumb.
 - Earlier crumbs are links in `--link`; the **last crumb is the current subpage, in `--accent` at 500 weight, with `aria-current="page"`** — shown even on an area's first page.
 - **Single pages with no subpages have no breadcrumb**, just the title.
 - Actions: right-aligned, `.btn-sm` or `.btn` size, vertically centred.

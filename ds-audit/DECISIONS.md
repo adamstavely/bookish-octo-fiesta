@@ -177,9 +177,11 @@ Every decision with its status. **Current** decisions are in force. **Amended** 
 | D-167 | Shared Callout; working hours removed from My profile; duplicate component pages merged | Current |
 | D-168 | §11 rewritten as current-state guidance; every UI colour in styles.css is a token | Current |
 | D-169 | Content Explorer: Extract view | Superseded by D-172 |
-| D-170 | Content Explorer: Graph view | Proposed |
+| D-170 | Content Explorer: Graph view | Amended by D-173 |
 | D-171 | AI answers: one rich conversation page | Proposed |
-| D-172 | Content Explorer: Extract folded into Table | Proposed |
+| D-172 | Content Explorer: Extract folded into Table | Amended by D-174 |
+| D-173 | Explorer: start page, one search in three views, and a preference | Proposed |
+| D-174 | Results table: the table view sets the row size | Proposed |
 
 ---
 
@@ -1591,7 +1593,7 @@ Status: Superseded by D-172 (2026-12-27). First proposed the same day. Asked for
 - Changed: results_extract.jsx (new), results.jsx (fourth view), styles.css (`.rxx-*`), shared.jsx (`Popover` gains `closeOnScroll`, and a left-aligned one stays inside the window), page_overview.jsx, components/data-table.md.
 
 ### D-170 — Content Explorer: Graph view
-Status: Proposed (2026-12-27). Asked for: a graph explorer view in Explore, like a node-link graph with a panel that explains the picked connection.
+Status: Proposed (2026-12-27), amended by D-173. Asked for: a graph explorer view in Explore, like a node-link graph with a panel that explains the picked connection.
 - **Where:** the last Content Explorer view, and "See how these connect" on the All tab. File filters, sorting and bulk actions step aside, because the graph shows names, not files.
 - **Reading it:** a bigger circle has more connections, a thicker line has more evidence, a dashed line is possible but not confirmed. One hue: strong when picked, pale when not. Kind is an icon and a label, never a colour.
 - **The panel** explains a name, a connection or the shortest route between two names. Every connection lists what it rests on, and says what isn't known.
@@ -1613,7 +1615,7 @@ Status: Proposed (2026-12-27). Asked for: AI search results and the conversation
 - Changed: aisearch.jsx (rewritten), answers_data.jsx (new), sd_ask.jsx, app.jsx, agents_tweaks.jsx (a switch to make the next answer fail), shared.jsx, styles.css (`.an-*`).
 
 ### D-172 — Content Explorer: Extract folded into Table
-Status: Proposed (2026-12-27). Asked for: a way to converge the Extract and Table views. Extends D-145 and replaces D-169.
+Status: Proposed (2026-12-27), amended by D-174. Asked for: a way to converge the Extract and Table views. Extends D-145 and replaces D-169.
 - **Why:** both were one row per file with columns you choose. Apart, readers couldn't filter by date or status and read the takeaways in the same place.
 - **One table, two kinds of column:** file facts, and details read from the content. Extract is now the built-in table view "Key details". Views are Card, Gallery, Table and Graph.
 - **Row size** (Compact or Full) is a switch, remembered for each table view and saved with your own.
@@ -1623,3 +1625,23 @@ Status: Proposed (2026-12-27). Asked for: a way to converge the Extract and Tabl
 - **Fixed on the way:** typing in a header filter no longer redraws the table and loses the cursor. File names are buttons, so the table works from the keyboard. Both header rows stay visible when scrolling.
 - Reading the rest is simulated: the count moves, but no more sample files appear.
 - Changed: results_extract.jsx became results_content.jsx, results_table.jsx, results.jsx, icons.jsx (`rows_full`), styles.css, answers_data.jsx, page_overview.jsx, components/data-table.md.
+
+### D-173 — Explorer: start page, one search in three views, and a preference
+Status: Proposed (2026-12-27). Asked for: pull the graph out of the search results to the top level, add graph-led and map-led ways to explore beside the data-led one, keep power users off any extra page, and drop "Content" from the name. Amends D-170. Chosen from four mockups (G, H, I and M; this is M).
+- **Name:** "Content Explorer" is now "Explorer", because people explore names and places too. Older decisions keep the old name.
+- **Three views, one search:** Data, Graph and Map share a switch at the end of the page header, on search results as well. A search or a picked name stays when you switch. Graph is no longer one of the results views.
+- **Start page:** three cards ask what you have: words, a name or number, or a place. It is what Explore opens on until you set a preference.
+- **Preference:** "Explorer opens on" (Start page, Data, Graph, Map) is in Preferences, in the welcome as a new step, and offered once after the first start. Switching view never changes it. A dropdown for it on the page itself was tried and removed as clutter: the switch already covers a one-off change.
+- **Deep links skip it:** searches, names, AI answers and breadcrumbs go straight to what they name.
+- **Map:** places from the travel, aircraft, vessel, account and address records, with a list of what happened at each and the source behind it. Unconfirmed matches say so. States: loading, couldn't load, everything hidden, no match, and a name with no place (with the reason).
+- **Searching for a name** in the graph moved from its own box to the page header, so there is one search box.
+- **Results header:** when there isn't room, the actions fold into More actions and the switch stays.
+- The map is a sketch of the Mediterranean. The start page's "Pick up where you left off" items are demo data. The Labs map (draw an area) is unchanged and separate.
+- Changed: explorer.jsx (new), graph_view.jsx, results.jsx, app.jsx, header.jsx, preferences.jsx, onboarding.js, page_overview.jsx, labs.jsx, aisearch.jsx, agents_tweaks.jsx (a switch to make the next map fail), styles.css (`.ex-*`), and links in several pages. Docs: §11.9, components/page-header.md, components/data-table.md.
+
+### D-174 — Results table: the table view sets the row size
+Status: Proposed (2026-12-28). Asked for: remove the Compact / Full switch above the table. Amends D-172.
+- **Why:** the table view already answers it. People open Key details to read the detail, and Standard is already condensed, so the switch only repeated the choice.
+- Standard is always compact and Key details is always full. Your own views keep a Row size setting, in Edit table view.
+- Row sizes remembered from the old switch are ignored.
+- Changed: results.jsx, icons.jsx (`rows_full` removed), components/data-table.md.

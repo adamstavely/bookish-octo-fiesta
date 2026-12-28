@@ -995,7 +995,7 @@ function SectionHead({title, sub, action, icon}){
 }
 
 // ---- 56px page header (every page except the dashboard) ----
-// breadcrumb (light) on top, title below. title = the area you're in (a workspace, Content Explorer, or a single page) and stays put;
+// breadcrumb (light) on top, title below. title = the area you're in (a workspace, Explorer, or a single page) and stays put;
 // crumbs = where you are inside it. The last crumb is the current subpage (darker grey, weight 500, aria-current);
 // earlier crumbs are links. Single pages with no subpages pass no crumbs.
 // lead: a control before the breadcrumb and title, e.g. an icon-only Back button (D-068)

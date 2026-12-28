@@ -332,7 +332,7 @@ function DashFavorites({ setPage }) {
   return (
     <div className="card card-pad">
       <SectionHead title="Favorited collections" icon="star_fill" sub="Folders you starred, for quick access"
-        action={<button className="btn btn-ghost" onClick={() => setPage('explore')}>Open Explore<Icon name="arrow_right" size={14} /></button>} />
+        action={<button className="btn btn-ghost" onClick={exHome}>Open Explorer<Icon name="arrow_right" size={14} /></button>} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 'var(--space-2-5)' }}>
         {favs.map((f) =>
         <button key={f.id} onClick={() => setPage('explore')}

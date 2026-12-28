@@ -286,7 +286,7 @@ function SubjectDossier({id, setPage, openEntity, flash}){
         <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',fontSize:'var(--text-sm)',color:'var(--muted-foreground)',fontWeight:'var(--weight-medium)',marginBottom:'var(--space-4)'}}>
           <span style={{cursor:'pointer'}} onClick={()=>setPage('dashboard')}>Home</span>
           <Icon name="chevron_right" size={13} style={{opacity:.6}}/>
-          <span style={{cursor:'pointer'}} onClick={()=>setPage('explore')}>Explore</span>
+          <span style={{cursor:'pointer'}} onClick={exHome}>Explorer</span>
           <Icon name="chevron_right" size={13} style={{opacity:.6}}/>
           <span style={{cursor:'pointer'}} onClick={()=>setPage('explore')}>Entities</span>
           <Icon name="chevron_right" size={13} style={{opacity:.6}}/>

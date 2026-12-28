@@ -8,7 +8,7 @@ const PREF_DEFAULTS = {
   theme: 'light', density: 'comfortable', startPage: 'dashboard', sort: 'newest', dateFmt: 'mdy', clock: '12',
   tz: 'auto', openFiles: 'panel', confirmDestructive: true, rememberFilters: true, autosave: true,
   // page
-  dashRole: 'investigator', tasksView: 'board', tasksScope: 'mine', exploreLayout: 'grid', resultsPerPage: '50',
+  dashRole: 'investigator', tasksView: 'board', tasksScope: 'mine', exploreOpens: 'start', exploreLayout: 'grid', resultsPerPage: '50',
   viewerVersion: 'original', fullWidth: false, detailsOpen: true, detailsTab: 'meta', leFilter: 'unassigned', triageNext: true, showSummaries: true,
   // notifications
   chInApp: true, chEmail: true, chDesktop: false, sound: false, digest: 'daily', quiet: false, quietFrom: '19:00', quietTo: '07:00',
@@ -28,6 +28,9 @@ function prefsApply(p) {
   b.classList.toggle('pref-motion-off', p.motion === 'reduce');
   document.body && (document.body.style.zoom = p.textSize === '100' ? '' : (+p.textSize / 100));
 }
+// change a preference from anywhere else in the app (D-173)
+function prefSave(patch) { const n = { ...prefsLoad(), ...patch }; try { localStorage.setItem(PREF_KEY, JSON.stringify(n)); } catch (e) {} window.IMIN_PREFS = n; prefsApply(n); }
+window.prefSave = prefSave;
 window.IMIN_PREFS = prefsLoad();
 prefsApply(window.IMIN_PREFS);
 
@@ -164,7 +167,7 @@ function PreferencesPage({ setPage }) {
             <Sub t="Behavior" />
             <PrefRow label="Start page" desc="Where IMIN opens when you sign in." htmlFor="pf-start">
               <PrefSelect id="pf-start" value={p.startPage} onChange={(v) => set({ startPage: v })}
-                options={[['dashboard', 'Dashboard'], ['tasks', 'Tasks'], ['explore', 'Content Explorer'], ['review', 'File Triage'], ['le2', 'Language Support']]} />
+                options={[['dashboard', 'Dashboard'], ['tasks', 'Tasks'], ['explore', 'Explorer'], ['review', 'File Triage'], ['le2', 'Language Support']]} />
             </PrefRow>
             <PrefRow label="Default sort order" desc="How lists and queues are sorted until you change it." htmlFor="pf-sort">
               <PrefSelect id="pf-sort" value={p.sort} onChange={(v) => set({ sort: v })}
@@ -211,7 +214,10 @@ function PreferencesPage({ setPage }) {
             <PrefRow label="Show">
               <SegControl overflow={false} size="sm" label="Tasks scope" value={p.tasksScope} onChange={(v) => set({ tasksScope: v })} options={[['mine', 'Only mine'], ['teams', 'My teams']]} />
             </PrefRow>
-            <Sub t="Content Explorer and search" />
+            <Sub t="Explorer and search" />
+            <PrefRow label="Explorer opens on" desc="When you choose Explore in the top bar. A search, a name or an alert still goes straight to it.">
+              <SegControl overflow={false} size="sm" label="Explorer opens on" value={p.exploreOpens} onChange={(v) => set({ exploreOpens: v })} options={[['start', 'Start page', 'home'], ['data', 'Data', 'database'], ['graph', 'Graph', 'graph-outline'], ['map', 'Map', 'map']]} />
+            </PrefRow>
             <PrefRow label="Folder layout">
               <SegControl overflow={false} size="sm" label="Folder layout" value={p.exploreLayout} onChange={(v) => set({ exploreLayout: v })} options={[['grid', 'Grid', 'grid'], ['list', 'List', 'list']]} />
             </PrefRow>

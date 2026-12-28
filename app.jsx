@@ -6,7 +6,10 @@ function App(){
   const [reqDrawer, setReqDrawer] = React.useState(null);      // {id, focus}
   const [reqPageId, setReqPageId] = React.useState(() => location.hash.startsWith('#req-') ? location.hash.slice(5) : null);
   window.__openRequest = (id, o) => setReqDrawer({ id, focus: o && o.focus });
-  const [page, setPage] = React.useState(() => location.hash === '#transversion' ? 'tools' : location.hash.startsWith('#req-') ? 'request' : ((window.IMIN_PREFS||{}).startPage) || 'dashboard');
+  const [page, setPageRaw] = React.useState(() => location.hash === '#transversion' ? 'tools' : location.hash.startsWith('#req-') ? 'request' : ((window.IMIN_PREFS||{}).startPage) || 'dashboard');
+  // D-173: Explorer has three views, so 'explore' also says which one to land on
+  const setPage = (p) => { exLanding(p); setPageRaw(p); };
+  useExTick();
   window.__openRequestPage = (id) => { window.__reqBack = page === 'request' ? (window.__reqBack || 'dashboard') : page; setReqPageId(id); setPage('request'); };
   const [tasks, setTasks] = React.useState(TASKS);
   const [selectedTask, setSelectedTask] = React.useState(null);
@@ -103,11 +106,11 @@ function App(){
   const task = tasks.find(t=>t.id===selectedTask);
 
   // page header (breadcrumbs + name) for every page except the dashboard; workspace pages draw their own via WsHeader
-  const CEX = 'Content Explorer', ROOT = {label:'Search', page:'explore'};
+  const CEX = 'Explorer', ROOT = {label:'Search', page:'explore'};
   const nameOf = (list,id)=>((list||[]).find(x=>x.id===id)||{}).name;
   const META = {
-    // Content Explorer: title stays, crumbs show the subpage
-    explore:  {title:CEX, crumbs:[ROOT]},
+    // Explorer: title stays, crumbs show the subpage
+    explore:  {title:CEX, crumbs:[{label:{start:'Start page',data:'Search',graph:'Graph',map:'Map'}[exView()]}]},
     aisearch: {title:CEX, crumbs:[ROOT,{label:'AI answer'}]},
     entity:   {title:CEX, crumbs:[ROOT,{label:((typeof SUBJ_BY_ID!=='undefined'&&SUBJ_BY_ID[entityId])||{}).name||'Entity profile'}]},
     device:   {title:CEX, crumbs:[ROOT,{label:nameOf(typeof DEVICES!=='undefined'&&DEVICES, deviceId)||'Device'}]},
@@ -125,19 +128,20 @@ function App(){
     preferences:{title:'Preferences', crumbs:[{label:'My profile', page:'myprofile'},{label:'Preferences'}], back:{page:'myprofile', label:'Back to My profile'}},
     'ai-search':{title:'AI Search'},
   };
+  const ownHead = page==='explore';   // the views draw their own header, with the search box and the switch
   const meta = page==='aisearch' && window.__canAsk() ? null : META[page];   // the answers page draws its own header
   // what Donovan is looking at
   const wsName = (typeof WORKSPACES!=='undefined' && (WORKSPACES.find(w=>w.id===page)||{}).name);
   const ctxLabel = page==='dashboard' ? (dashRole==='translator' ? 'Dashboard › Translation queue' : 'Dashboard')
     : meta ? meta.title + (meta.crumbs && meta.crumbs.length ? ' › ' + meta.crumbs[meta.crumbs.length-1].label : '')
     : (wsName ? wsName + ' › Queue' : 'This page');
-  const donovanCtx = {page, role:dashRole, focus, label: page==='search' ? 'Content Explorer › '+(focus||'Results for “'+searchQuery+'”') : ctxLabel};
+  const donovanCtx = {page, role:dashRole, focus, label: page==='search' ? 'Explorer › '+(focus||'Results for “'+searchQuery+'”') : ctxLabel};
   // available width for page content → stack layouts when the panel squeezes it
   const mainW = vw - (donovan ? donovanW : 0) - (invOn ? 400 : 0);
   // D-159: each page has a layout width. fluid = work surfaces; wide (≤1600) = overviews; narrow (≤960) = settings and forms
   const PAGE_WIDTH = {review:'fluid', le2:'fluid', tasks:'fluid', search:'fluid', aisearch:'fluid', clearance:'fluid', memos:'fluid', briefings:'fluid', upload:'fluid',
     preferences:'narrow'};
-  const pw = PAGE_WIDTH[page] || 'wide';
+  const pw = page==='explore' && ['graph','map'].includes(exView()) ? 'fluid' : PAGE_WIDTH[page] || 'wide';
   const mainCls = 'main-col pw-'+pw + (mainW < 1100 ? ' lt1100' : '') + (mainW < 860 ? ' lt860' : '') + (mainW < 640 ? ' lt640' : '') + (mainW >= 1480 ? ' gt1440' : '');
 
   useLabsTick();
@@ -148,7 +152,7 @@ function App(){
   else if(page==='tasks') body=<TasksPage tasks={tasks} moveTask={moveTask} openTask={openTask} openCreate={openNewRequest} openKickoff={openKickoff} openRun={openRun} flash={flash} role={dashRole} {...agentProps}/>;
   else if(page==='metrics') body=<MetricsPage/>;
   else if(page==='tools') body=<ToolsPage setPage={setPage} flash={flash}/>;
-  else if(page==='explore') body=<ExplorePage setPage={setPage} openCreate={openNewRequest} flash={flash} onSearch={runSearch} openPerson={openPerson} openDevice={openDevice} openTopic={openTopic} openEntity={openEntity} onAISearch={runAISearch}/>;
+  else if(page==='explore') body=<ExplorerPage setPage={setPage} openCreate={openNewRequest} flash={flash} onSearch={runSearch} openPerson={openPerson} openDevice={openDevice} openTopic={openTopic} openEntity={openEntity} onAISearch={runAISearch}/>;
   else if(page==='profile') body=<PersonProfile id={profileId} setPage={setPage} openTask={openTask} openDevice={openDevice} flash={flash}/>;
   else if(page==='entity') body=<EntityProfile id={entityId} setPage={setPage} openEntity={openEntity} flash={flash}/>;
   else if(page==='preferences') body=<PreferencesPage setPage={setPage}/>;
@@ -196,14 +200,14 @@ function App(){
           donovanOpen={donovan} toggleDonovan={()=>toggleDonovan()} {...agentProps}/>
         <div style={{display:'flex',alignItems:'flex-start'}}>
           <div className={mainCls} style={{flex:1,minWidth:0}}>
-            {meta && page!=='tasks' && page!=='termbase' && page!=='myprofile' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}
+            {meta && !ownHead && page!=='tasks' && page!=='termbase' && page!=='myprofile' && <PageHeader crumbs={meta.crumbs} title={meta.title} tour={meta.tour} setPage={setPage}
               lead={meta.back ? <button className="btn btn-secondary btn-icon" aria-label={meta.back.label} title={meta.back.label} onClick={()=>setPage(meta.back.page)}><Icon name="arrow_left" size={17}/></button> : null}/>}
             {(page==='dashboard'||page==='ai-search') && sdInvGlobal() && sdAskWhere()==='hero' && <SdAskHero/>}
             {page==='dashboard' && sdVariant()==='monitoring' && <SdAlertHome setPage={setPage}/>}
             {page==='dashboard' && ['requirements','monitoring'].includes(sdVariant()) && <SdReqHomeStrip setPage={setPage}/>}
             {body}
           </div>
-          <PageOverview page={page}/>
+          <PageOverview page={page==='explore' && exView()!=='data' ? 'explore_'+exView() : page}/>
           {invOn && <SdInvPanel page={page} onClose={()=>setInvPanel(false)}/>}
           {donovan && <DonovanPanel ctx={donovanCtx} width={donovanW} setWidth={setDonovanW} onClose={()=>setDonovan(false)}/>}
         </div>

@@ -37,7 +37,7 @@ const DONOVAN_KB = {
       [/subscri|new|found/, 'Your 3 subscribed searches have new files: John’s Emails 2024, Finance PDFs Q4 and Unreviewed Contracts. Open one from the Subscribed column to see what’s new.'],
       [/recent|most|largest/, '“finance” has the most results of your recent searches — 312 files, run 12 minutes ago. The contracts question returned 89.'],
     ],
-    summary: 'Content Explorer — your recent, saved and subscribed searches',
+    summary: 'Explorer — your recent, saved and subscribed searches',
   },
   search: {
     sugg: ['Summarize these results', 'Which of these are emails?', 'What’s new since I last ran this?'],

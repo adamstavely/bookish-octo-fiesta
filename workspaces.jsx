@@ -87,7 +87,7 @@ function ContentWorkspace({w, setPage, openCreate, flash, onSearch, embed, openP
               ))}
             </div>}
 
-            {/* D-158: on Content Explorer the search opens with a question and a hint */}
+            {/* D-158: on Explorer the search opens with a question and a hint */}
             {embed && <div className="ex-ask">
               <h2 className="ex-ask__q">What are you looking for?</h2>
               <p className="ex-ask__sub">Search file names and contents, folders, people and devices.</p>

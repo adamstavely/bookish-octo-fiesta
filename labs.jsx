@@ -78,9 +78,9 @@ const LAB_GROUPS = [
     icon:'sliders',
     features:[
       {id:'welcome_modal', name:'Welcome on first visit', status:'beta', icon:'sparkle',
-        desc:'The four-step welcome (your setup, your role, where to start) opens the first time someone signs in. Off by default; tours stay in Help › Tutorials either way.'},
+        desc:'The five-step welcome (your setup, your role, where Explorer opens, where to start) opens the first time someone signs in. Off by default; tours stay in Help › Tutorials either way.'},
       {id:'map_search', name:'Map search', status:'experimental', icon:'globe',
-        desc:'Draw an area on a map to find reports, imagery and signals located inside it. Adds a Map tab to Content Explorer.'},
+        desc:'Draw an area on a map to find reports, imagery and signals located inside it. Adds a Map tab to the lists in Explorer › Data.'},
       {id:'command_palette', name:'Command palette', status:'beta', icon:'code',
         desc:'Press \u2318K anywhere to jump to any workspace, task or record and run quick actions without the mouse.'},
       {id:'voice_dictation', name:'Voice dictation', status:'beta', icon:'mic',

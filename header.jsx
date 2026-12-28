@@ -39,7 +39,7 @@ function NavDrawer({nav, page, setPage, wsItems, isWsActive, onClose, onHelp, on
     const prev = document.body.style.overflow; document.body.style.overflow='hidden';
     return ()=>{ document.removeEventListener('keydown', key); wide.removeEventListener ? wide.removeEventListener('change', onWide) : wide.removeListener(onWide); document.body.style.overflow=prev; };
   },[]);
-  const go = id=>{ setPage(id); onClose(); };
+  const go = id=>{ id==='explore'?exHome():setPage(id); onClose(); };
   return ReactDOM.createPortal(
     <div className="nav-drawer-root">
       <div className="nav-drawer__scrim" onClick={onClose} aria-hidden="true"></div>
@@ -155,7 +155,7 @@ function Header({page, setPage, onCreate, onSearch, openRun, dashRole, setDashRo
               )}
             </div>
           ) : (
-            <button key={n.id} className={'navlink'+(page===n.id||(n.id==='analyze'&&['analyzesearch','dataset','comms','finance'].includes(page))?' active':'')} data-tour={'nav-'+n.id} onClick={()=>setPage(n.id)}>{n.label}</button>
+            <button key={n.id} className={'navlink'+(page===n.id||(n.id==='analyze'&&['analyzesearch','dataset','comms','finance'].includes(page))?' active':'')} data-tour={'nav-'+n.id} onClick={()=>n.id==='explore'?exHome():setPage(n.id)}>{n.label}</button>
           ))}
         </nav>
 

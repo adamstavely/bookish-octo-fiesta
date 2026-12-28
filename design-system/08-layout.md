@@ -12,7 +12,7 @@ Every page declares its width in app.jsx `PAGE_WIDTH`. The class (`pw-fluid` / `
 
 | | **Fluid** (no cap) | **Wide** (1600px, the default) | **Narrow** (960px) |
 |---|---|---|---|
-| Use for | Work surfaces: queues, tables, boards, editors, viewers (Language Support, File Triage, Tasks, Content Explorer results, AI search, Clearance, Memos, Briefings, Data Upload, the term base inside a glossary) | Overviews: Dashboard, Metrics, Explore, Knowledge Share, Tools, Labs, My profile, request page, person/device/topic/entity pages | Settings and forms: Preferences |
+| Use for | Work surfaces: queues, tables, boards, editors, viewers (Language Support, File Triage, Tasks, Explorer results, AI search, Clearance, Memos, Briefings, Data Upload, the term base inside a glossary) | Overviews: Dashboard, Metrics, Explore, Knowledge Share, Tools, Labs, My profile, request page, person/device/topic/entity pages | Settings and forms: Preferences |
 | Gutters | `clamp(--space-8, 2.5vw, --space-12)` | `--space-8` | `--space-8` |
 | "Use full width" preference | — | Becomes fluid | Stays narrow (forms stay readable) |
 

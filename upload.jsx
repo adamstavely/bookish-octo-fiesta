@@ -240,7 +240,7 @@ function UploadDone({name, files, onAnother, setPage}){
           <p className="sec" style={{fontSize:'var(--text-base)',margin:'var(--space-2) 0 0',lineHeight:1.55}}><b style={{color:'var(--foreground)'}}>{name||'Your dataset'}</b> — {files.length} file{files.length===1?'':'s'} — is now validating against the schema. You'll be notified when it's indexed.</p>
           <div style={{display:'flex',gap:'var(--space-2-5)',justifyContent:'center',marginTop:'var(--space-6)'}}>
             <button className="btn btn-primary" onClick={onAnother}><Icon name="upload" size={16} sw={2.2}/>Upload another</button>
-            <button className="btn btn-secondary" onClick={()=>setPage('explore')}><Icon name="globe" size={15}/>Go to Explore</button>
+            <button className="btn btn-secondary" onClick={exHome}><Icon name="globe" size={15}/>Go to Explorer</button>
           </div>
         </div>
       </div>

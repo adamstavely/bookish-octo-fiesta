@@ -196,6 +196,11 @@ Everyone previews a task before accepting it. The way in is the task card's butt
 - **An item** is a note first, then the quote with its classification band, file, file ID, page and version. Items are captured from the package viewer's selection toolbar, and files with items show "N team notes" [D-117].
 - **Start here.** Each binder has a numbered, pinned "Start here" path for handover [D-117].
 
-### 11.9 Content Explorer
+### 11.9 Explorer
 
+- **The name.** The page is *Explorer*; the top bar item is *Explore*. Not "Content Explorer": it covers names and places as well as files [D-173].
+- **One search, three views.** `ExSwitch` (Data, Graph, Map) is always the last control in the page header, on search results too. What the reader searched for or picked comes with them [D-173].
+- **Where it opens.** Explore in the top bar opens on the *Explorer opens on* preference. Until one is set, that is the start page. Every other link to Explorer goes straight to what it names: use `exOpen({view, …})`, `exTo(view)` or `__runSearch(q)`, and `exHome()` only for a link that means Explorer itself [D-173].
+- **The start page asks what you have**, not what tool you want. The offer to skip it next time appears once, after the first start [D-173].
+- **Map.** A number counts records at a place. A name with no place on the map says why. Matches that aren't confirmed say so [D-173].
 - **Pick, then search.** Where a breakdown lists things you can search by (folder topics, file types), each is a toggle (a chip or tile with `aria-pressed`). Picking shows Clear and "Search N …" in the card heading, and nothing runs until that button is pressed [D-111].

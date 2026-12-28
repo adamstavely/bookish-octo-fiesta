@@ -77,7 +77,7 @@ const LAND = [
 
 // ===================== Explore page =====================
 function ExplorePage({setPage, openCreate, flash, onSearch, openPerson, openDevice, openTopic, openEntity, onAISearch}){
-  // the page header (Search › Content Explorer) comes from the app shell
+  // the page header (Search › Explorer) comes from the app shell
   return (
     <div className="rise">
       <ContentWorkspace embed w={CONTENT_WS} setPage={setPage} openCreate={openCreate} flash={flash} onSearch={onSearch}

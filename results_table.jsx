@@ -1,4 +1,4 @@
-// results_table.jsx — Content Explorer results: Table view with header filters and saved table views (D-145, D-172)
+// results_table.jsx — Explorer results: Table view with header filters and saved table views (D-145, D-172)
 // - One table holds two kinds of column: facts the system has, and details read from inside the files (results_content.jsx, marked with a sparkle).
 // - Built-in views: Standard (facts, compact rows) and Key details (what the files say, full rows). Any view can mix both.
 // - Adding or removing a column changes the view for you until you save it, save it as a new view, or undo.

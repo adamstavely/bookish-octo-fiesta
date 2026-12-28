@@ -44,7 +44,7 @@
 >   - Neutral: `--secondary` background with `--secondary-foreground` text.
 > - **Not a pill:** a trend delta (↑ 12) is `.delta`, a coloured number with its arrow, no background.
 > - **Not a chip:** a control that opens a menu or dialog is a `.btn btn-secondary`. Buttons may carry icons; chips may not.
->   - **Exceptions (D-156):** a chip may open a menu **of its own tokens** (Content Explorer's "Filters N ▾", listing applied filters to switch off or remove), shown with ▾. A chip that **is a text input** (the search chip) keeps its leading search icon.
+>   - **Exceptions (D-156):** a chip may open a menu **of its own tokens** (Explorer's "Filters N ▾", listing applied filters to switch off or remove), shown with ▾. A chip that **is a text input** (the search chip) keeps its leading search icon.
 > - **Unread:** an unread marker is a dot, not a number, unless the count matters (D-006). It sits on its own, never inside a pill.
 
 ---

@@ -1,6 +1,6 @@
 # IMIN clickable prototype
 
-`IMIN-prototype.html` is a single, self-contained build of the **current app** (`index.html` and the 60 JSX modules it loads, plus `styles.css`, `tokens.css` and the onboarding tours). It also includes the files the app opens at runtime: `DESIGN_SYSTEM.md` and every file it links (`CLAUDE.md`, `design-system/…`), `ds-audit/DECISIONS.md` and `style-guide.html`. Those appear in the avatar menu under **Design system & style guide**. It is not one of the older bundled HTML exports in the repo root.
+`IMIN-prototype.html` is a single, self-contained build of the **current app** (`index.html` and the 74 JSX modules it loads, plus `styles.css`, `tokens.css` and the onboarding tours). It also includes the files the app opens at runtime: `DESIGN_SYSTEM.md` and every file it links (`CLAUDE.md`, `design-system/…`), `ds-audit/DECISIONS.md` and `style-guide.html`. Those appear in the avatar menu under **Design system & style guide**. It is not one of the older bundled HTML exports in the repo root.
 
 Open it in any browser by double-clicking. It needs no server and no network: React, the compiled JSX, the fonts (Inter, Bricolage Grotesque, Plus Jakarta Sans, Source Serif 4, Material Design Icons) and the logo are all inlined.
 

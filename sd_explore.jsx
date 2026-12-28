@@ -285,7 +285,7 @@ function SdAllGrouped({q, res, filesTotal, setTab, fileTop, onGraph}){
   );
 }
 
-// the record tabs a search adds to Content Explorer, by variant
+// the record tabs a search adds to Explorer, by variant
 function sdResultTabs(q){
   const res=sdSearch(q), v=sdVariant();
   const tabs=[];
@@ -335,7 +335,7 @@ function DatasetPage({setPage}){
     <div>
       {sdVariant()==='analyze'
         ? <PageHeader title="Analyze" setPage={setPage} wide crumbs={[{label:'Analyze',page:'analyze'},{label:'Datasets',page:'analyze'},{label:ds.name}]}/>
-        : <PageHeader title="Content Explorer" setPage={setPage} wide crumbs={[{label:'Search',page:'explore'},{label:'Datasets',page:'explore'},{label:ds.name}]}/>}
+        : <PageHeader title="Explorer" setPage={setPage} wide crumbs={[{label:'Search',page:'explore'},{label:'Datasets',page:'explore'},{label:ds.name}]}/>}
       <div style={{background:'#fff',borderBottom:'1px solid var(--border)',padding:'var(--space-4) var(--space-5) 0'}}>
         <div style={{display:'flex',alignItems:'center',gap:'var(--space-4)',flexWrap:'wrap'}}>
           <span style={{width:44,height:44,borderRadius:11,background:k.tint,color:k.color,display:'flex',alignItems:'center',justifyContent:'center'}}><Icon name="database" size={22}/></span>

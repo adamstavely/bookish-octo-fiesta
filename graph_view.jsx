@@ -1,5 +1,5 @@
 // graph_view.jsx — the graph explorer (D-170): people, organizations, phones, accounts, vessels and aircraft, and what connects them.
-// GxCanvas draws it (pan, zoom, drag, arrow keys). GxExplorer adds the search box, filters and side panel: Content Explorer › Graph.
+// GxCanvas draws it (pan, zoom, drag, arrow keys). GxExplorer adds the search box, filters and side panel: Explorer › Graph.
 // Every connection rests on sources; the panel says how sure we are and opens the passage. Counts are taken from the records.
 
 const GX_TYPE = {person:{label:'People', icon:'user'}, org:{label:'Organizations', icon:'domain'}, phone:{label:'Phones', icon:'phone'}, account:{label:'Bank accounts', icon:'bank'}, craft:{label:'Vessels and aircraft', icon:'ferry'}};
@@ -135,14 +135,15 @@ function GxConnRow({e, from, onPick}){
 function GxEdgeText({e}){ return <>{e.text.map(t=><p key={t}>{t}</p>)}{e.gap && <p><b>Not known:</b> {e.gap}</p>}</>; }
 
 let GX_FAILED = false;   // the first attempt to load more around Kyriakou fails, to show that state
-function GxExplorer({q, start}){
+// focus = the name picked outside (the header search); pick counts those picks. onSel reports a name picked here, so it stays when you switch view
+function GxExplorer({q, start, focus, pick=0, onSel, onMap}){
   const phase=usePhase('gx|'+q);
-  const first=start||null, hit=gxFind(q);
-  const [open,setOpen]=React.useState(()=>hit&&hit.more?[hit.more]:[]);
+  const first=start||(focus?{n:focus}:null), hit=(focus&&GX_BY[focus])||gxFind(q);
+  const [open,setOpen]=React.useState(()=>[...new Set([hit, ...(start&&start.path?start.path.nodes.map(i=>GX_BY[i]):[])].map(x=>x&&x.more).filter(Boolean))]);
   const [hide,setHide]=React.useState([]), [types,setTypes]=React.useState(Object.keys(GX_TYPE)), [conf,setConf]=React.useState(GX_CONF);
   const [sel,setSelRaw]=React.useState(first||(hit?{n:hit.id}:null));
-  const [doc,setDoc]=React.useState(null), [load,setLoad]=React.useState(null), [find,setFind]=React.useState(''), [miss,setMiss]=React.useState(false);
-  const setSel=s=>{ setSelRaw(s); setDoc(null); setLoad(null); };
+  const [doc,setDoc]=React.useState(null), [load,setLoad]=React.useState(null);
+  const setSel=s=>{ setSelRaw(s); setDoc(null); setLoad(null); if(onSel && (!s||s.n)) onSel(s?s.n:null); };
   const panel=React.useRef(null); React.useEffect(()=>{ if(panel.current) panel.current.scrollTop=0; },[sel, doc]);
   const timer=React.useRef(0); React.useEffect(()=>()=>clearTimeout(timer.current),[]);
   const all=gxEdges().filter(e=>conf.includes(e.conf)), ok=n=>types.includes(n.type)&&!hide.includes(n.id);
@@ -152,11 +153,13 @@ function GxExplorer({q, start}){
   const n=live&&live.n&&GX_BY[live.n], e=live&&live.e&&es.find(x=>x.id===live.e), path=live&&live.path;
   function expand(id){ setLoad({id}); timer.current=setTimeout(()=>{ if(id==='kyr'&&!GX_FAILED){ GX_FAILED=true; setLoad({id,err:true}); } else { setLoad(null); setOpen(o=>[...o,id]); } }, simLatency()); }
   function linkTo(to){ if(!to) return; const p=gxPath(n.id,to); if(!p) return; const need=p.nodes.map(i=>GX_BY[i].more).filter(Boolean); setOpen(o=>[...new Set([...o,...need])]); setTypes(Object.keys(GX_TYPE)); setConf(GX_CONF); setHide([]); setSel({path:p}); }
-  const go=ev=>{ ev.preventDefault(); const f=GX_NODES.find(x=>x.name.toLowerCase().includes(find.trim().toLowerCase())); if(!find.trim()) return; if(!f){ setMiss(true); return; }
-    if(f.more) setOpen(o=>[...new Set([...o,f.more])]); setHide(h=>h.filter(x=>x!==f.id)); setTypes(t=>[...new Set([...t,f.type])]); setSel({n:f.id}); setFind(''); };
+  const seen=React.useRef(pick);
+  React.useEffect(()=>{ if(seen.current===pick) return; seen.current=pick; const f=focus&&GX_BY[focus]; setDoc(null); setLoad(null); if(!f){ setSelRaw(null); return; }
+    if(f.more) setOpen(o=>[...new Set([...o,f.more])]); setHide(h=>h.filter(x=>x!==f.id)); setTypes(t=>[...new Set([...t,f.type])]); setSelRaw({n:f.id}); },[pick]);
+  const miss=q && !gxFind(q);
   const tog=(l,set,k)=>set(l.includes(k)?l.filter(x=>x!==k):[...l,k]);
   const off=(Object.keys(GX_TYPE).length-types.length)+(3-conf.length)+hide.length;
-  const lead=(title, preview)=>window.sdInvGlobal&&sdInvGlobal() && <button type="button" className="btn btn-secondary" onClick={()=>sdInvAdd({kind:'entity', title, source:'Content Explorer · Graph', preview})}><Icon name="briefcase-search" size={14}/>Add to investigation</button>;
+  const lead=(title, preview)=>window.sdInvGlobal&&sdInvGlobal() && <button type="button" className="btn btn-secondary" onClick={()=>sdInvAdd({kind:'entity', title, source:'Explorer · Graph', preview})}><Icon name="briefcase-search" size={14}/>Add to investigation</button>;
   const askAbout=t=>window.__canAsk&&window.__canAsk() && <button type="button" className="btn btn-secondary" onClick={()=>window.__runAISearch(t)}><Icon name="sparkle" size={14}/>Ask about this</button>;
   const back=(to,label)=><button type="button" className="btn btn-ghost btn-sm gx-back" onClick={to}><Icon name="chevron_left" size={14}/>{label}</button>;
 
@@ -164,13 +167,10 @@ function GxExplorer({q, start}){
     <div className="gx">
       <div className="gx-main">
         <div className="gx-bar">
-          <form onSubmit={go} className="gx-find"><Icon name="search" size={14}/><input aria-label="Find a name in the graph" placeholder="Find a name" list="gx-names" value={find} aria-invalid={miss} aria-describedby={miss?'gx-miss':undefined} onChange={x=>{ setFind(x.target.value); setMiss(false); }}/>
-            <datalist id="gx-names">{GX_NODES.map(x=><option key={x.id} value={x.name}/>)}</datalist></form>
           <Menu label="What the graph shows" width={250} align="start" trigger={({props})=><button {...props} type="button" className="btn btn-secondary"><Icon name="filter" size={14}/>Show{off>0 && <span className="gx-count">{off} hidden</span>}</button>}
             items={[{group:'Kinds'}, ...Object.entries(GX_TYPE).map(([k,t])=>({type:'checkbox', label:t.label, checked:types.includes(k), onSelect:()=>tog(types,setTypes,k)})),
               {group:'How sure we are'}, ...GX_CONF.map(c=>({type:'checkbox', label:c, checked:conf.includes(c), onSelect:()=>tog(conf,setConf,c)}))]}/>
           {off>0 && <button type="button" className="btn btn-ghost" onClick={()=>{ setTypes(Object.keys(GX_TYPE)); setConf(GX_CONF); setHide([]); }}>Show everything</button>}
-          {miss && <span id="gx-miss" role="alert" className="gx-miss">No one or nothing by that name here.</span>}
         </div>
         <Loading phase={phase} label="Loading connections" skeleton={<div className="gx-skel">{[[50,46,84],[28,60,60],[68,30,54],[74,64,50],[20,28,44],[46,78,40]].map(([l,t,s])=><Skel key={l} w={s} h={s} r="50%" style={{position:'absolute',left:l+'%',top:t+'%'}}/>)}</div>}>
           {ids.length ? <GxCanvas ids={ids} edges={es} sel={live} setSel={setSel} hiddenBy={hiddenBy} label="Graph of people, organizations and things"/>
@@ -207,6 +207,7 @@ function GxExplorer({q, start}){
             <div className="gx-field"><label className="field-label" htmlFor="gx-to">Find how it links to</label>
               <select id="gx-to" className="tr-input" value="" onChange={x=>linkTo(x.target.value)}><option value="">Choose a name</option>{GX_NODES.filter(x=>x.id!==n.id).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
             <div className="gx-acts">
+              {onMap && onMap(n.id) && <button type="button" className="btn btn-primary" onClick={onMap(n.id)}><Icon name="map" size={14}/>Show on map</button>}
               {n.ent && SD_V7() && <button type="button" className="btn btn-secondary" onClick={()=>sdOpenProfile(n.ent)}><Icon name="user" size={14}/>Open profile</button>}
               <button type="button" className="btn btn-secondary" onClick={()=>window.__runSearch(n.name.replace(/^A\. /,''))}><Icon name="search" size={14}/>Search for this</button>
               {askAbout('Tell me more about '+n.name)}{lead(n.name, n.about)}
@@ -215,7 +216,8 @@ function GxExplorer({q, start}){
           </div>
         : <div className="gx-side__in">
             <h2 className="gx-h">How these connect</h2>
-            <p className="gx-text">Names found in the files and records for this search. Pick a circle or a line to see what’s behind it.</p>
+            {miss && <p role="status" className="gx-text">No name here matches “{q}”, so this shows everyone.</p>}
+            <p className="gx-text">Names found in the files and records you can see. Pick a circle or a line to see what’s behind it.</p>
             <ul className="gx-key"><li><span className="gx-key__c"></span>Bigger circle: more connections</li><li><span className="gx-key__l"></span>Thicker line: more evidence</li><li><span className="gx-key__l is-dash"></span>Dashed line: possible, not confirmed</li></ul>
             <h3 className="gx-h3">Strongest connections</h3>
             {es.length ? <ul className="gx-list">{[...es].sort((a,b)=>b.w-a.w).slice(0,8).map(x=><GxConnRow key={x.id} e={x} onPick={y=>setSel({e:y.id})}/>)}</ul> : <EmptyState size="sm" title="No connections with these filters."/>}

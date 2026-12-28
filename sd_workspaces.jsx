@@ -116,7 +116,7 @@ function SdAnalysis({a, ws, setPage, back}){
   const uni = sdVariant()==='unified';
   return (
     <div>
-      <PageHeader title={uni?(a.fromInv?'Investigation':'Content Explorer'):sdVariant()==='analyze'?'Analyze':W.name} setPage={setPage} wide
+      <PageHeader title={uni?(a.fromInv?'Investigation':'Explorer'):sdVariant()==='analyze'?'Analyze':W.name} setPage={setPage} wide
         crumbs={uni ? (a.fromInv ? [{label:'Investigation',page:'investigation'},{label:a.name}] : [{label:'Search',page:'explore'},...(a.q?[{label:'Results for “'+a.q+'”',onClick:()=>window.__runSearch&&window.__runSearch(a.q)}]:[]),{label:a.name}])
           : sdVariant()==='analyze'?[{label:'Analyze',page:'analyze'},{label:a.name}]:[{label:'Analyses',onClick:back},{label:a.name}]}
         action={<React.Fragment>

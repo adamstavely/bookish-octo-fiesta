@@ -27,7 +27,7 @@ const RX_KEYWORD_SUGG = [{n:'invoice',count:412},{n:'budget',count:298},{n:'Q3',
 const RX_DATES = ['Any time','Past 24 hours','Past week','Past month','Past year'];
 const RX_REVIEW = ['Unprocessed','Valuable','Not valuable','Blocked'];
 const RX_SORTS = ['Relevance','Date','Size','A–Z'];
-const RX_VIEWS = [['card','list','Card'],['grid','grid','Gallery'],['list','columns','Table'],['graph','graph-outline','Graph']];
+const RX_VIEWS = [['card','list','Card'],['grid','grid','Gallery'],['list','columns','Table']];
 
 // bulk mode: the results header becomes a selection bar
 function BulkBar({list, sel, setSel, onCancel, bulkSet, flash}){
@@ -209,10 +209,10 @@ function ResultsPage({query, setPage, onSearch}){
     if(it) return {calls:'sd_calls', tx:'sd_tx'}[it]||it;
     return sdVariant()!=='explore' && sdResultTabs(q).tabs.some(t=>t.id!=='sd_ds') ? 'sd_all' : 'all'; });                 // type tab, or 'overview'
   const [stab,setStab]=React.useState('all');               // status tab
-  const [view,setView]=React.useState(()=>window.__rxInitView||'card');   // card | grid | list | graph
-  const [gxStart]=React.useState(()=>window.__gxStart||null);
-  React.useEffect(()=>{ if(window.__rxInitView){ window.__rxInitView=null; window.__gxStart=null; setTab('all'); } },[]);   // opened on a view, from an AI answer or the All tab
-  const graph = view==='graph';                             // D-170: connections, not files, so the file filters step aside
+  const [view,setView]=React.useState(()=>window.__rxInitView||'card');   // card | grid | list
+  React.useEffect(()=>{ if(window.__rxInitView){ window.__rxInitView=null; setTab('all'); } },[]);   // opened on a view, from an AI answer or the All tab
+  useExTick();
+  const [headRef,roomy]=useRoomFor(1290);                    // D-173: the Data / Graph / Map switch keeps its place; the other actions fold first
   const [sort,setSort]=React.useState('Relevance');
   // D-145: table views + header filters. Type and Status header filters ARE ftypes and review (one set of filters).
   const [hf,setHf]=React.useState({});
@@ -220,7 +220,6 @@ function ResultsPage({query, setPage, onSearch}){
   const [tvId,setTvId]=React.useState(()=>{ const it=window.__rxInitTv; window.__rxInitTv=null; if(it) return it; try{ return localStorage.getItem('imin_rx_table')||'std'; }catch(e){ return 'std'; } });
   // D-172: your own changes to a view, kept on this device: columns until saved or undone, and the row size
   const [tvCols,setTvCols]=React.useState(()=>rxxLoad('imin_rx_table_cols_v1', rxxIsObj, {}));
-  const [tvRows,setTvRows]=React.useState(()=>rxxLoad('imin_rx_table_rows_v1', rxxIsObj, {}));
   const [tvEdit,setTvEdit]=React.useState(null);
   useRxMeta();
   const [bulk,setBulk]=React.useState(false);
@@ -259,13 +258,11 @@ function ResultsPage({query, setPage, onSearch}){
   const [unvaluing,setUnvaluing]=React.useState(null);   // {id,to} while confirming that Valuable comes off
   const [valuing,setValuing]=React.useState(null);      // file id the 'What kind of valuable' dialog is open for
   const [valMeta,setValMeta]=React.useState({});        // id → {type, reasons}
-  const [editQ,setEditQ]=React.useState(false);
   const [parked,setParked]=React.useState([]);     // filters switched off in the Filters chip (D-156)
   const fOrder=React.useRef({});
-  const [qDraft,setQDraft]=React.useState(q);
 
   const all = [...RESULTS, ...RX_EXTRA];
-  // folder filter options: active folders first (e.g. one opened from Content Explorer), then the rest
+  // folder filter options: active folders first (e.g. one opened from Explorer), then the rest
   const folderOpts = [...folders.filter(n=>!SEARCH_FOLDERS.some(f=>f.n===n)).map(n=>({n,count:0})), ...SEARCH_FOLDERS].sort((a,b)=>(folders.includes(b.n)?1:0)-(folders.includes(a.n)?1:0));
   const keywords = [q, ...extraKw];
   const activeFilterCount = folders.length + ftypes.length + sources.length + review.length + (date!=='Any time'?1:0);
@@ -288,7 +285,7 @@ function ResultsPage({query, setPage, onSearch}){
   if(stab!=='all') list = list.filter(r=>(status[r.id]||'unprocessed')===stab);
   if(review.length) list = list.filter(r=>review.map(x=>x.toLowerCase().replace('not valuable','not')).includes(status[r.id]||'unprocessed'));
   const tvSaved = RX_TV_BUILTIN.find(v=>v.id===tvId) || tvs.find(v=>v.id===tvId && (v.owner===RX_ME || v.shared)) || RX_TV_STD;
-  const tvMine = tvCols[tvSaved.id], tv = tvMine ? {...tvSaved, cols:tvMine.filter(rxCol), changed:true} : tvSaved, full = (tvRows[tvSaved.id]||tvSaved.rows)==='full';
+  const tvMine = tvCols[tvSaved.id], tv = tvMine ? {...tvSaved, cols:tvMine.filter(rxCol), changed:true} : tvSaved, full = tvSaved.rows==='full';
   // facts filter first; then what's left is read, and filters on what the files say apply to the files read so far
   const hfOf = ai=>Object.fromEntries(Object.entries(hf).filter(([k,v])=>rxHfOn(v) && !!(rxCol(k)||{}).ai===ai)), hfFacts = hfOf(false), hfAi = hfOf(true);
   if(Object.keys(hfFacts).length) list = list.filter(r=>rxHfMatch(r, hfFacts, status));
@@ -299,10 +296,9 @@ function ResultsPage({query, setPage, onSearch}){
   const hfCount = Object.values(hfAll).filter(rxHfOn).length;
   function setHfKey(k,v){ if(k==='type') setFtypes(v); else if(k==='status') setReview(v); else setHf(h=>{ const n={...h}; if(rxHfOn(v)) n[k]=v; else delete n[k]; return n; }); }
   function setCols(c){ const id=tvSaved.id; setTvCols(m=>{ const n={...m}; if(!c || c.join('|')===tvSaved.cols.join('|')) delete n[id]; else n[id]=c; rxxStore('imin_rx_table_cols_v1', n); return n; }); }
-  function setRowSize(v, id=tvSaved.id){ setTvRows(m=>{ const n={...m}; if(v) n[id]=v; else delete n[id]; rxxStore('imin_rx_table_rows_v1', n); return n; }); }
   const tickFile = id=>{ const n=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; setSel(n); setBulk(n.length>0); };
   function pickTv(id){ setTvId(id); try{ localStorage.setItem('imin_rx_table', id); }catch(e){} }
-  function saveTv(v){ const l = tvs.some(x=>x.id===v.id) ? tvs.map(x=>x.id===v.id?v:x) : [...tvs, v]; setTvs(l); rxTvSave(l); setCols(null); setRowSize(null, v.id); pickTv(v.id); setTvEdit(null); window.__flash && window.__flash('Saved “'+v.name+'”'); }
+  function saveTv(v){ const l = tvs.some(x=>x.id===v.id) ? tvs.map(x=>x.id===v.id?v:x) : [...tvs, v]; setTvs(l); rxTvSave(l); setCols(null); pickTv(v.id); setTvEdit(null); window.__flash && window.__flash('Saved “'+v.name+'”'); }
   function delTv(v){ const l = tvs.filter(x=>x.id!==v.id); setTvs(l); rxTvSave(l); if(tvId===v.id) pickTv('std'); setTvEdit(null); window.__flash && window.__flash('Deleted “'+v.name+'”'); }
   const open = all.find(r=>r.id===openId);
   // simulated fetch whenever the search or its filters change (DS-021)
@@ -359,12 +355,7 @@ function ResultsPage({query, setPage, onSearch}){
   function dropF(c){ if(c.on) c.remove(); setParked(p=>p.filter(x=>x.k!==c.k)); }
   const extra = (
     <div className="rx-hchips">
-      <label className="chip on rx-qchip" title={q}>
-        <Icon name="search" size={13}/>
-        <input aria-label="Search" style={{width:Math.min(Math.max((editQ?qDraft:q).length+1, 8), editQ?40:26)+'ch'}} value={editQ?qDraft:q} onFocus={()=>{ setQDraft(q); setEditQ(true); }} onChange={e=>setQDraft(e.target.value)}
-          onBlur={()=>setEditQ(false)} onKeyDown={e=>{ if(e.key==='Enter'){ e.currentTarget.blur(); qDraft.trim() && qDraft!==q && onSearch && onSearch(qDraft.trim()); } if(e.key==='Escape'){ setQDraft(q); e.currentTarget.blur(); } }}/>
-        <button className="chip__x" aria-label="Clear the search" onMouseDown={e=>e.preventDefault()} onClick={()=>setPage('explore')}><Icon name="x" size={12}/></button>
-      </label>
+      <ExSearchBox value={q} onGo={t=>onSearch&&onSearch(t)} onClear={()=>setPage('explore')}/>
       {allF.length>0 && <Popover label="Applied filters" width={320} align="start" trigger={({props})=>{ const on = allF.filter(c=>c.on).length;
           return <button {...props} className={'chip'+(on?' on':'')} aria-label={'Filters: '+on+' on'+(on<allF.length?' of '+allF.length:'')}>
             Filters <b className="rx-fchip__n">{on<allF.length ? on+' of '+allF.length : on}</b><Icon name="chevron_down" size={12}/></button>; }}>
@@ -383,18 +374,24 @@ function ResultsPage({query, setPage, onSearch}){
       </Popover>}
     </div>
   );
+  const addInv = ()=>{ const f=openId&&all.find(r=>r.id===openId);
+    sdInvAdd(f ? {kind:'file', title:f.title, source:'Explore · '+(f.folder||'Files'), t:null, preview:'Added from Explore results for “'+q+'”.'} : {kind:'search', title:'Search: “'+q+'”', source:'Explore · linked search', t:null, linked:true, preview:total+' files. New matches will be added for review.'}); };
+  const acts = [
+    {icon:'filter', label:'Query builder', onSelect:()=>setQbOpen(true), dialog:true},
+    {icon:'save', label:'Save / Subscribe', onSelect:()=>flash('Saved and subscribed · “'+q+'”')},
+    sdInvGlobal() && {icon:'briefcase-search', label:openId?'Add file to investigation':'Add search to investigation', onSelect:addInv},
+    {icon:'history', label:'History', onSelect:()=>setPage('explore')},
+  ].filter(Boolean);
   const actions = (
     <React.Fragment>
-      <button className="btn btn-secondary" aria-haspopup="dialog" onClick={()=>setQbOpen(true)}><Icon name="filter" size={14}/>Query builder</button>
+      {roomy ? acts.map(a=><button key={a.label} className="btn btn-secondary" aria-haspopup={a.dialog?'dialog':undefined} onClick={a.onSelect}><Icon name={a.icon} size={14}/>{a.label}</button>)
+        : <Menu label="More actions" width={250} trigger={({props})=><button {...props} className="btn btn-secondary btn-icon" aria-label="More actions" title="More actions"><Icon name="dots-vertical" size={16}/></button>} items={acts.map(({dialog,...a})=>a)}/>}
       {qbOpen && <QueryBuilderModal initial={q} onClose={()=>setQbOpen(false)} onSearch={(nq)=>onSearch&&onSearch(nq)}/>}
-      <button className="btn btn-secondary" onClick={()=>flash('Saved and subscribed · “'+q+'”')}><Icon name="save" size={15}/>Save / Subscribe</button>
-      {sdInvGlobal() && <button className="btn btn-secondary" onClick={()=>{ const f=openId&&all.find(r=>r.id===openId);
-        sdInvAdd(f ? {kind:'file', title:f.title, source:'Explore · '+(f.folder||'Files'), t:null, preview:'Added from Explore results for “'+q+'”.'} : {kind:'search', title:'Search: “'+q+'”', source:'Explore · linked search', t:null, linked:true, preview:total+' files. New matches will be added for review.'}); }}><Icon name="briefcase-search" size={14}/>{openId?'Add file to investigation':'Add search to investigation'}</button>}
-      <button className="btn btn-secondary" onClick={()=>setPage('explore')}><Icon name="history" size={14}/>History</button>
+      <ExSwitch view="data" onPick={v=>v!=='data'&&exTo(v,q)}/>
     </React.Fragment>
   );
 
-  const bodyH = 'calc(100vh - var(--app-top) - 62px - 45px)';   // D-097: full-width pages fit the viewport under the notice + nav
+  const bodyH = 'calc(100vh - var(--app-top) - 62px - 45px'+(exAsking()?' - 57px':'')+')';   // D-097: full-width pages fit the viewport under the notice + nav
   // structured data prototype: record and dataset tabs beside the file types
   const sd = sdResultTabs(q);
   const sdGrouped = sdVariant()!=='explore' && sd.tabs.some(t=>t.id!=='sd_ds');
@@ -406,8 +403,9 @@ function ResultsPage({query, setPage, onSearch}){
 
   return (
     <div>
-      <PageHeader title="Content Explorer" extra={extra} action={actions} setPage={setPage}
-        crumbs={[{label:'Search',page:'explore'},{label:'Results'}]} wide/>
+      <div ref={headRef}><PageHeader title="Explorer" extra={extra} action={actions} setPage={setPage}
+        crumbs={[{label:'Search',page:'explore'},{label:'Results'}]} wide/></div>
+      <ExAsk view="data"/>
       {/* type tabs */}
       <div className="seg-host" style={{height:45,padding:'0 var(--space-5)',borderBottom:'1px solid var(--border)',background:'#fff'}}>
         <SegControl variant="underline" tabs label="Result types" value={curTab} onChange={v=>{ setTab(v); setOpenId(null); }}
@@ -415,14 +413,14 @@ function ResultsPage({query, setPage, onSearch}){
       </div>
 
       {sdVariant()==='analyze' && (sd.res.calls.length+sd.res.tx.length)>0 && <SdBridge icon="table" text={<span>Also in Analyze: <b>{(sd.res.calls.length+sd.res.tx.length).toLocaleString()} records</b> ({[sd.res.calls.length&&sd.res.calls.length.toLocaleString()+' calls', sd.res.tx.length&&sd.res.tx.length+' transactions'].filter(Boolean).join(' · ')}) in {sd.res.datasets.length} datasets.</span>} cta="Open in Analyze" onClick={()=>sdRunAnalyze(q)}/>}
-      {curTab==='sd_all' ? <SdAllGrouped q={q} res={sd.res} filesTotal={total} setTab={setTab} fileTop={all} onGraph={()=>{ setTab('all'); setView('graph'); }}/>
+      {curTab==='sd_all' ? <SdAllGrouped q={q} res={sd.res} filesTotal={total} setTab={setTab} fileTop={all} onGraph={()=>exTo('graph',q)}/>
       : String(curTab).startsWith('sd_') ? <SdResultBody tab={curTab} q={q} res={sd.res}/>
       : curTab==='overview'
         ? <ResultsOverview q={q} total={total} setTab={setTab} includes={includes} excludes={excludes} setIncludes={setIncludes} setExcludes={setExcludes} setGroup={setGroup} flash={flash}/>
         : (
         <div style={{display:'flex',height:bodyH,minHeight:420}}>
           {/* Filters */}
-          {graph && !open ? null : showFilters ? (
+          {showFilters ? (
             <aside aria-label="Filters" style={{width:'var(--rx-f, 272px)',flex:'none',borderRight:'1px solid var(--border)',background:'#fff',display:'flex',flexDirection:'column',minHeight:0}}><PaneResizer k="rx-filters" vname="--rx-f" edge="right" on="self" min={220} max={480} maxPct={.4} label="Resize filters"/>
               <div style={{display:'flex',alignItems:'center',gap:'var(--space-2)',padding:'var(--space-3-5) var(--space-4) var(--space-2-5)'}}>
                 <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em'}}>Filters</span>
@@ -471,16 +469,15 @@ function ResultsPage({query, setPage, onSearch}){
                 <BulkBar list={list} sel={sel} setSel={setSel} onCancel={()=>{ setBulk(false); setSel([]); }} bulkSet={bulkSet} flash={flash}/>
               ) : (
               <div style={{display:'flex',flexWrap:open?'nowrap':'wrap',alignItems:'center',gap:'var(--space-2)',padding:open?'var(--space-3) var(--space-4)':'var(--space-3) var(--space-4) var(--space-0-5)'}}>
-                <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em',flex:1}}>{graph&&!open?'Connections':'Results'}</span>
+                <span style={{fontSize:'var(--text-md)',fontWeight:'var(--weight-semibold)',letterSpacing:'-.01em',flex:1}}>Results</span>
                 {!open && <React.Fragment>
-                  {!graph && view!=='list' && <button className="btn btn-secondary" aria-pressed={bulk} onClick={()=>{setBulk(b=>!b);setSel([]);}}><Icon name="check" size={14}/>Bulk mode</button>}
+                  {view!=='list' && <button className="btn btn-secondary" aria-pressed={bulk} onClick={()=>{setBulk(b=>!b);setSel([]);}}><Icon name="check" size={14}/>Bulk mode</button>}
                   {view==='list' && hfCount>0 && <button className="btn btn-ghost" onClick={()=>{ setHf({}); setFtypes([]); setReview([]); }}><Icon name="x" size={14}/>Clear all filters</button>}
                   {view==='list' && <RxTableViews tvs={tvs} active={tv} setActive={pickTv} onNew={()=>setTvEdit({})} onEdit={v=>setTvEdit(v)}
                     onCopy={v=>setTvEdit({name:v.name+' (copy)', cols:v.cols, sort:v.sort, rows:v.rows, shared:false})}
-                    onSave={()=>saveTv({...tvSaved, cols:tv.cols, rows:full?'full':'compact'})} onSaveNew={()=>setTvEdit({cols:tv.cols, sort:tv.sort, rows:full?'full':'compact', shared:false})} onUndo={()=>setCols(null)}/>}
+                    onSave={()=>saveTv({...tvSaved, cols:tv.cols})} onSaveNew={()=>setTvEdit({cols:tv.cols, sort:tv.sort, rows:tv.rows, shared:false})} onUndo={()=>setCols(null)}/>}
                   {view==='list' && <RxColumns cols={tv.cols} setCols={setCols}/>}
-                  {view==='list' && <SegControl iconOnly size="sm" label="Row size" value={full?'full':'compact'} onChange={v=>setRowSize(v)} options={[['compact','Compact rows','menu'],['full','Full rows','rows_full']]}/>}
-                  {view!=='list' && !graph && <React.Fragment>
+                  {view!=='list' && <React.Fragment>
                   <label className="sr-only" htmlFor="rx-sort" style={{position:'absolute',width:1,height:1,overflow:'hidden',clip:'rect(0 0 0 0)'}}>Sort by</label>
                   <select id="rx-sort" value={sort} onChange={e=>setSort(e.target.value)} style={{height:30,borderRadius:7,border:'1px solid var(--border-strong)',padding:'0 var(--space-2)',fontSize:'var(--text-sm)',fontFamily:'inherit',background:'#fff'}}>
                     {RX_SORTS.map(o=><option key={o}>{o}</option>)}
@@ -492,14 +489,13 @@ function ResultsPage({query, setPage, onSearch}){
                 {open && <IconBtn label="Hide results" onClick={()=>setShowList(false)}><PanelIcon side="left"/></IconBtn>}
               </div>
               )}
-              {!open && !graph && (
+              {!open && (
                 <div className="seg-host" style={{padding:'0 var(--space-3)'}}>
                   <SegControl variant="underline" size="sm" tabs label="Review status" value={stab} onChange={setStab}
                     options={RX_STATUS_TABS.map(t=>[t.id, t.label, null, statusCounts[t.id].toLocaleString()])}/>
                 </div>
               )}
               </div>
-              {graph && !open ? <GxExplorer key={q} q={q} start={gxStart}/> :
               <div style={{flex:1,...(view==='list'&&!open ? {display:'flex',flexDirection:'column',minHeight:0} : {overflowY:'auto',padding:open?10:16}),background:'rgba(248,250,252,.6)'}}>
                 <Loading phase={view==='list'&&!open?'ready':listPhase} label="Loading results" skeleton={open ? <div className="card" style={{padding:'var(--space-1) var(--space-3)'}}><SkeletonRows rows={8} action={false}/></div> : <SkeletonCards count={view==='grid'?8:4} variant={view==='grid'?'grid':'list'}/>}>
                 <React.Fragment>
@@ -514,7 +510,7 @@ function ResultsPage({query, setPage, onSearch}){
                       : <div style={{display:'flex',flexDirection:'column',gap:'var(--space-3)'}}>{list.map(r=><RxCard key={r.id} r={r} q={q} status={status[r.id]} bulk={bulk} selected={sel.includes(r.id)} onSelect={()=>toggleSel(r.id)} onOpen={()=>setOpenId(r.id)} flags={flags} setFlags={setFlags} fmap={fmap} setFmap={setFmap}/>)}</div>}
                 </React.Fragment>
                 </Loading>
-              </div>}
+              </div>
             </section>
           ) : <Rail label="Results" onExpand={()=>setShowList(true)}/>}
           {tvEdit && <RxTableEditor view={tvEdit} onClose={()=>setTvEdit(null)} onSave={saveTv} onDelete={delTv}/>}

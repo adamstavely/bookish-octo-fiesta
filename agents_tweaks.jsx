@@ -47,6 +47,7 @@ function AgentTweaks({ t, setTweak }){
         onChange={(v)=>setTweak('latency', v)}/>
 
       <TweakSection label="AI answers — show the error state"/>
+      <TweakButton label="Make the next map fail" onClick={()=>{ window.__failNextMap=true; window.__flash&&window.__flash('The next Explorer map will fail once'); }}/>
       <TweakButton label="Make the next answer fail" onClick={()=>{ window.__failNextAnswer=true; window.__flash&&window.__flash('The next AI answer will fail once'); }}/>
 
       <TweakSection label="Agent glyph"/>

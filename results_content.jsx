@@ -1,4 +1,4 @@
-// results_content.jsx — Content Explorer table: the columns whose values come from inside the files (D-172, first built as the Extract view in D-169)
+// results_content.jsx — Explorer table: the columns whose values come from inside the files (D-172, first built as the Extract view in D-169)
 // - Ask Donovan reads a file once; every ready-made detail then fills in. A typed question is asked of every file separately.
 // - Every value carries its source. Opening the source shows the passage before the reader opens the file.
 // - Outcomes per cell, never a blank: still reading (skeleton), not found in this file, couldn't read (Try again).

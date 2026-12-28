@@ -187,7 +187,7 @@ function InAppExperiments(){
 // EXAMPLE 3 — Command palette (Beta): a functional experimental feature, ⌘K.
 const CMDK_ITEMS = [
   {label:'Dashboard', icon:'grid', hint:'Go', run:()=>window.__setPage&&window.__setPage('dashboard')},
-  {label:'Explore', icon:'search', hint:'Go', run:()=>window.__setPage&&window.__setPage('explore')},
+  {label:'Explorer', icon:'search', hint:'Go', run:()=>exHome()},
   {label:'Tasks', icon:'check_square', hint:'Go', run:()=>window.__setPage&&window.__setPage('tasks')},
   {label:'Metrics', icon:'chart', hint:'Go', run:()=>window.__setPage&&window.__setPage('metrics')},
   {label:'Tools', icon:'tools', hint:'Go', run:()=>window.__setPage&&window.__setPage('tools')},

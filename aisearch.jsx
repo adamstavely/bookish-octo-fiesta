@@ -1,4 +1,4 @@
-// aisearch.jsx — AI answers (D-171): one conversation page for every AI search (the home page question box and AI Mode in Content Explorer).
+// aisearch.jsx — AI answers (D-171): one conversation page for every AI search (the home page question box and AI Mode in Explorer).
 // Left: the thread. Each answer has a title, cited text and figures (charts, map, timeline, connections, tables). Right: references, or one source open to read.
 // The answers themselves come from answers_data.jsx, the sources from sources_data.jsx.
 
@@ -152,7 +152,7 @@ function AnGraph({b}){
       : n ? <><b>{n.name}</b> <span className="muted">{n.sub}</span><p>{n.about}</p></> : sel&&sel.path ? <p>The highlighted lines are the shortest route between them.</p> : <p className="muted">Pick a name or a line to see what’s behind it.</p>}</div></div>;
 }
 const AN_FIG = {cols:AnColumns, rank:AnRank, table:({b})=><AnTable cols={b.cols} rows={b.rows}/>, verdict:AnVerdict, time:AnTime, map:AnMap, graph:AnGraph};
-function anOpenGraph(b){ window.__rxInitView='graph'; window.__gxStart=b.sel; window.__runSearch(GX_BY[b.sel&&b.sel.n||b.ids[0]].name); }
+function anOpenGraph(b){ exOpen({view:'graph', start:b.sel, sel:b.sel&&b.sel.n||null}); }
 
 function AnBlock({b, no}){
   if(b.k==='p') return <p className="an-p"><AnParts parts={b.parts}/></p>;
@@ -258,7 +258,7 @@ function AnReader({doc, at=0, onBack, backLabel='References'}){
           {rows.length>8 && <p className="muted an-read__more">Showing 8 of {rows.length.toLocaleString()}.</p>}
           {d.issues&&d.issues.length>0 && <><h3 className="an-read__h">Known gaps</h3><ul className="an-ul">{d.issues.map(i=><li key={i}>{i}</li>)}</ul></>}</>
         : <><h3 className="an-read__h">Passage used{d.at?' · '+d.at:''}</h3><blockquote className="an-quote"><p>{d.quotes[0]}</p></blockquote></>}
-        <button type="button" className="btn btn-secondary" onClick={()=>anOpenSource(d)}><Icon name={d.ds?'database':'external'} size={14}/>{d.ds?'Open the dataset':'Find it in Content Explorer'}</button>
+        <button type="button" className="btn btn-secondary" onClick={()=>anOpenSource(d)}><Icon name={d.ds?'database':'external'} size={14}/>{d.ds?'Open the dataset':'Find it in Explorer'}</button>
       </Loading>}
     </div>);
 }
